@@ -1,0 +1,12 @@
+<h2>Reset your CENTRAVITY password</h2>
+<p>We received a request to reset the password for your account. Click the button below to choose a new one.</p>
+<p>
+  <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery"
+     style="display:inline-block;padding:12px 24px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">
+    Reset Password
+  </a>
+</p>
+<p>If the button doesn't work, copy and paste this link into your browser:<br />
+  {{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery
+</p>
+<p>If you didn't request this, you can safely ignore this email.</p>

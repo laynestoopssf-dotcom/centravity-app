@@ -19,12 +19,12 @@ alter table public.activities add column if not exists bound_origin text;
 
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'policies_bound_origin_check') then
+  if not exists (select 1 from pg_constraint where conname = 'policies_bound_origin_check' and conrelid = 'public.policies'::regclass) then
     alter table public.policies
       add constraint policies_bound_origin_check
       check (bound_origin is null or bound_origin in ('call', 'text', 'inbound_other'));
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'activities_bound_origin_check') then
+  if not exists (select 1 from pg_constraint where conname = 'activities_bound_origin_check' and conrelid = 'public.activities'::regclass) then
     alter table public.activities
       add constraint activities_bound_origin_check
       check (bound_origin is null or bound_origin in ('call', 'text', 'inbound_other'));

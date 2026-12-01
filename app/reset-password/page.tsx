@@ -31,15 +31,58 @@ import { supabase } from "../../utils/supabase";
 // it, and "/" 's own onAuthStateChange listener (which hard-navigates any
 // SIGNED_IN straight to /dashboard) never gets a chance to intercept a
 // recovery session before the user has actually set a new password.
+//
+// Two link shapes are accepted:
+//   1. `?token_hash=...&type=recovery` (PREFERRED — requires the "Reset
+//      Password" email template in Supabase to link here with token_hash, see
+//      supabase/templates/recovery.html). The token is redeemed with
+//      supabase.auth.verifyOtp() ONLY when the user clicks "Continue", so:
+//        - it works in ANY browser/device (no PKCE code_verifier cookie needed
+//          — the #1 reason a PKCE link dies is being opened somewhere other
+//          than the browser that requested the reset: mail app -> default
+//          browser, phone in-app browsers, etc.), and
+//        - email security scanners (Outlook Safe Links, Gmail/Proofpoint link
+//          rewriting) that GET the URL can't burn the single-use token, since
+//          nothing is consumed until a human clicks the button.
+//   2. `?code=...` (legacy PKCE emails already in inboxes) — exchanged
+//      automatically by the Supabase client, only in the SAME browser that
+//      requested the reset.
 // =============================================================================
 
-type CatcherStatus = "checking" | "invalid" | "ready" | "success";
+type CatcherStatus = "checking" | "confirm" | "invalid" | "ready" | "success";
+
+const CROSS_BROWSER_MESSAGE =
+  "This reset link must be opened in the same browser where you requested it, or it has expired / already been used. Please request a new link and open it in the same browser.";
+
+function hasPkceVerifierCookie(): boolean {
+  return typeof document !== "undefined" && document.cookie.includes("-code-verifier");
+}
+
+// Turns Supabase Auth errors into something a user can act on.
+function describeAuthError(err: unknown, fallback: string): string {
+  const e = err as { code?: string; message?: string } | null;
+  const code = e?.code;
+  const message = e?.message || "";
+  if (code === "same_password") return "Your new password must be different from your current password.";
+  if (code === "weak_password") return message || "That password is too weak. Try a longer password with a mix of letters, numbers and symbols.";
+  if (
+    code === "session_not_found" ||
+    code === "session_expired" ||
+    code === "otp_expired" ||
+    /auth session missing|session.*(expired|not found)/i.test(message)
+  ) {
+    return "Your reset session has expired. Please request a new reset link from the sign-in page.";
+  }
+  if (code === "over_request_rate_limit" || /rate limit/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
+  return message || fallback;
+}
 
 function ResetPasswordCatcher() {
   const searchParams = useSearchParams();
 
   const [status, setStatus] = useState<CatcherStatus>("checking");
   const [linkError, setLinkError] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -57,10 +100,18 @@ function ResetPasswordCatcher() {
     const errorDescription = searchParams.get("error_description");
     const hasUrlError = !!(searchParams.get("error") || searchParams.get("error_code") || errorDescription);
     const code = searchParams.get("code");
+    const tokenHash = searchParams.get("token_hash");
+    const linkType = searchParams.get("type");
 
     if (hasUrlError) {
       setLinkError(errorDescription?.replace(/\+/g, " ") || "This password reset link is invalid or has expired.");
       setStatus("invalid");
+      return;
+    }
+
+    if (tokenHash && linkType === "recovery") {
+      // token_hash link: wait for an explicit click (see handleConfirmLink).
+      setStatus("confirm");
       return;
     }
 
@@ -92,7 +143,18 @@ function ResetPasswordCatcher() {
     // it — so also check for an already-live session up front instead of
     // relying on the event alone.
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (mounted && session) setStatus("ready");
+      if (!mounted) return;
+      if (session) {
+        setStatus("ready");
+      } else if (!hasPkceVerifierCookie()) {
+        // getSession() resolves only after the client's own initialization
+        // (incl. the automatic ?code= exchange). No session AND no
+        // code_verifier cookie means this browser never requested the reset
+        // (auth-js skips the exchange entirely without that cookie) - no point
+        // waiting out the timeout below.
+        setLinkError(CROSS_BROWSER_MESSAGE);
+        setStatus("invalid");
+      }
     });
 
     const {
@@ -111,9 +173,9 @@ function ResetPasswordCatcher() {
     const timer = setTimeout(() => {
       if (mounted) {
         setStatus((prev) => (prev === "checking" ? "invalid" : prev));
-        setLinkError((prev) => prev || "This password reset link is invalid, expired, or already used.");
+        setLinkError((prev) => prev || CROSS_BROWSER_MESSAGE);
       }
-    }, 4000);
+    }, 8000);
 
     return () => {
       mounted = false;
@@ -121,6 +183,27 @@ function ResetPasswordCatcher() {
       subscription.unsubscribe();
     };
   }, [searchParams]);
+
+  const handleConfirmLink = async () => {
+    const tokenHash = searchParams.get("token_hash");
+    if (!tokenHash) return;
+    setIsVerifying(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+      if (error) throw error;
+      // Single-use token is spent - drop it from the URL so a refresh doesn't replay it.
+      window.history.replaceState(null, "", window.location.pathname);
+      setStatus("ready");
+    } catch (err: unknown) {
+      setLinkError(
+        describeAuthError(err, "This password reset link is invalid or has expired.") ||
+          "This password reset link is invalid or has expired."
+      );
+      setStatus("invalid");
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -146,8 +229,7 @@ function ResetPasswordCatcher() {
         window.location.href = "/dashboard";
       }, 1500);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Unable to update your password. Please try again.";
-      setFormError(message);
+      setFormError(describeAuthError(err, "Unable to update your password. Please try again."));
       setIsSubmitting(false);
     }
   };
@@ -156,6 +238,35 @@ function ResetPasswordCatcher() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-900">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-label="Verifying your reset link" />
+      </div>
+    );
+  }
+
+  if (status === "confirm") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-800/90 p-8 text-center shadow-2xl shadow-black/40">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/10">
+            <KeyRound className="h-6 w-6 text-blue-400" aria-hidden />
+          </div>
+          <h1 className="text-xl font-bold text-white">Reset Your Password</h1>
+          <p className="mt-2 text-sm text-slate-400">Click below to continue and choose a new password.</p>
+          <button
+            type="button"
+            onClick={handleConfirmLink}
+            disabled={isVerifying}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Verifying…
+              </>
+            ) : (
+              "Continue"
+            )}
+          </button>
+        </div>
       </div>
     );
   }

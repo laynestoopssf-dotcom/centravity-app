@@ -243,6 +243,13 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Password recovery link: token_hash + click-to-continue (works across browsers/devices and
+# survives email link scanners). Production: paste supabase/templates/recovery.html into
+# Dashboard -> Authentication -> Email Templates -> Reset Password (or `supabase config push`).
+[auth.email.template.recovery]
+subject = "Reset your CENTRAVITY password"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

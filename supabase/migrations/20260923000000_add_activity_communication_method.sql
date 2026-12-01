@@ -28,6 +28,7 @@ do $$
 begin
   if not exists (
     select 1 from pg_constraint where conname = 'activities_communication_method_check'
+      and conrelid = 'public.activities'::regclass
   ) then
     alter table public.activities
       add constraint activities_communication_method_check

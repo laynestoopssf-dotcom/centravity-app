@@ -30,6 +30,8 @@ import { sumOfficeBookSizes, totalBookPremiumOf } from "../../../utils/officeFie
 import { resolveOfficeRates, calculateEnterpriseRenewalRevenue, calculateNewBusinessRevenue } from "../../../utils/revenueEngine";
 import InfoTooltip from "../../../components/ui/InfoTooltip";
 import FormattedNumberInput from "../../../components/ui/FormattedNumberInput";
+import { fetchAnnualPlans } from "../../../utils/annualPlanApi";
+import { aggregateAnnualPlans, type AnnualBusinessPlan } from "../../../utils/annualPlan";
 
 // =============================================================================
 // Protected route: /dashboard/cockpit — the "Executive Cockpit" What-If Engine.
@@ -176,6 +178,7 @@ interface CockpitCacheEntry {
   team: any[];
   policies: any[];
   activities: any[];
+  annualPlans: AnnualBusinessPlan[];
 }
 let cockpitCache: CockpitCacheEntry | null = null;
 
@@ -189,6 +192,9 @@ export default function CockpitPage() {
   const [team, setTeam] = useState<any[]>([]);
   const [policies, setPolicies] = useState<any[]>([]);
   const [activities, setActivities] = useState<any[]>([]);
+  // annual_business_plans rows for this agency (all years). The model below picks the row whose
+  // plan_year matches the viewed year via resolveAnnualPlan(); see utils/annualPlan.ts.
+  const [annualPlans, setAnnualPlans] = useState<AnnualBusinessPlan[]>([]);
 
   // --- Card 1: VC Tier Sniper ---
   const [targetVcInput, setTargetVcInput] = useState<string>("");
@@ -265,6 +271,7 @@ export default function CockpitPage() {
         setTeam(cached.team);
         setPolicies(cached.policies);
         setActivities(cached.activities);
+        setAnnualPlans(cached.annualPlans);
         setStatus("ready");
       } else {
         setStatus("loading");
@@ -276,7 +283,7 @@ export default function CockpitPage() {
       // this used to) cost a whole extra network round-trip for nothing. One flat Promise.all
       // fires all 5 at once.
       const startOfYear = new Date(new Date().getFullYear(), 0, 1).toISOString();
-      const [agencyRes, officesRes, teamRes, policiesRes, activitiesRes] = await Promise.all([
+      const [agencyRes, officesRes, teamRes, policiesRes, activitiesRes, annualPlansRes] = await Promise.all([
         supabase.from("agencies").select("*").eq("id", agencyId).maybeSingle(),
         supabase.from("offices").select("*").eq("agency_id", agencyId),
         supabase.from("profiles").select("*").eq("agency_id", agencyId).eq("is_archived", false),
@@ -296,6 +303,8 @@ export default function CockpitPage() {
           .in("activity_type", ["quote", "complex_res"])
           .gte("logged_at", startOfYear)
           .limit(20000),
+        // Never rejects: a missing table / failed read resolves to [] so the cockpit just keeps its legacy values.
+        fetchAnnualPlans(agencyId),
       ]);
 
       if (!mounted) return;
@@ -349,12 +358,14 @@ export default function CockpitPage() {
         team: teamRes.data || [],
         policies: policiesRes.data || [],
         activities: activitiesRes.data || [],
+        annualPlans: annualPlansRes,
       };
       setAgencySettings(fresh.agencySettings);
       setOffices(fresh.offices);
       setTeam(fresh.team);
       setPolicies(fresh.policies);
       setActivities(fresh.activities);
+      setAnnualPlans(fresh.annualPlans);
       setStatus("ready");
       cockpitCache = fresh;
     };
@@ -490,8 +501,14 @@ export default function CockpitPage() {
     const avgLapseFire = offices.length
       ? offices.reduce((s: number, o: any) => s + num(o.ytd_lapse_cancel_fire, num(agencySettings?.ytd_lapse_cancel_fire)), 0) / offices.length
       : num(agencySettings?.ytd_lapse_cancel_fire);
-    const priorPifAuto = offices.reduce((s: number, o: any) => s + num(o.prior_pif_auto), 0);
-    const priorPifFire = offices.reduce((s: number, o: any) => s + num(o.prior_pif_fire), 0);
+    // Baseline PIF comes strictly from the annual_business_plans row for the year being viewed (or, until
+    // that year's plan is finalized, the most recent earlier year's - see resolveAnnualPlan). With no plan
+    // at all, the legacy per-office prior_pif_* values still apply.
+    // Multi-location: each office resolves its OWN plan (exact year, else its latest earlier year, else its
+    // legacy prior_pif_*) and the Enterprise-wide total is the sum - see aggregateAnnualPlans().
+    const annualPlan = aggregateAnnualPlans(annualPlans, offices, currentYear);
+    const priorPifAuto = annualPlan.baseline_pif.auto;
+    const priorPifFire = annualPlan.baseline_pif.fire;
     const lostAuto = priorPifAuto * (avgLapseAuto / 100) * ytdTimeFraction;
     const lostFire = priorPifFire * (avgLapseFire / 100) * ytdTimeFraction;
     const netAutoApps = Math.round(agencyTotals.auto.apps - lostAuto);
@@ -679,6 +696,7 @@ export default function CockpitPage() {
       currentVcTotal,
       bookSize,
       totalBookPremium: bookSize.auto + bookSize.fire + bookSize.commercial + bookSize.life + bookSize.health,
+      annualPlan,
       projectedAnnualRevenue,
       totalNbRev,
       pncNbRev,
@@ -702,7 +720,7 @@ export default function CockpitPage() {
       carryOverCred,
       pendingCarryOver,
     };
-  }, [status, agencySettings, offices, team, policies, activities]);
+  }, [status, agencySettings, offices, team, policies, activities, annualPlans]);
 
   // Default the target VC input to the next reasonable milestone above where the agency stands today.
   useEffect(() => {
@@ -739,7 +757,8 @@ export default function CockpitPage() {
   useEffect(() => {
     if (!model || hasAutoDistributedOnce.current) return;
     hasAutoDistributedOnce.current = true;
-    const defaultTarget = Math.round(model.projectedAnnualRevenue * 1.2);
+    // The annual plan's Total Agency Revenue Goal (summed across locations) wins when one has been set.
+    const defaultTarget = model.annualPlan.revenue_goal > 0 ? Math.round(model.annualPlan.revenue_goal) : Math.round(model.projectedAnnualRevenue * 1.2);
     setTargetRevenueInput(String(defaultTarget));
     distributeSliders(defaultTarget);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -968,6 +987,49 @@ export default function CockpitPage() {
             <Printer size={18} /> Export to PDF
           </button>
         </header>
+
+        {/* ANNUAL BUSINESS PLAN SUMMARY - the plan row for the viewed year (or, until it's finalized, the
+            most recent earlier year's clone). Edited in Settings -> Annual Plan. */}
+        {model.annualPlan.hasPlan && (() => {
+          const ap = model.annualPlan;
+          const planLines: { key: "auto" | "fire" | "life"; label: string; ytdNet: number }[] = [
+            { key: "auto", label: "Auto", ytdNet: model.netAutoApps },
+            { key: "fire", label: "Fire", ytdNet: model.netFireApps },
+            { key: "life", label: "Life", ytdNet: model.agencyTotals.life.apps },
+          ];
+          const ytdApps = model.agencyTotals.auto.apps + model.agencyTotals.fire.apps + model.agencyTotals.life.apps + model.agencyTotals.health.apps;
+          return (
+            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-sm font-black uppercase tracking-wider text-slate-300">Annual Business Plan · {ap.viewYear}</h2>
+                {!ap.anyCloned ? (
+                  <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-400">Finalized</span>
+                ) : (
+                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-400">Cloned from {ap.clonedFromYears.join(", ")} - finalize in Settings → Annual Plan</span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {planLines.map((l) => (
+                  <div key={l.key} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{l.label} PIF</p>
+                    <p className="mt-1 text-lg font-black text-white">
+                      {ap.baseline_pif[l.key].toLocaleString()} <span className="text-slate-500 text-sm">→</span>{" "}
+                      {(ap.baseline_pif[l.key] + ap.gain_targets[l.key]).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Gain target +{ap.gain_targets[l.key].toLocaleString()} · YTD {l.ytdNet >= 0 ? "+" : ""}{l.ytdNet.toLocaleString()}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-slate-500">
+                Producer goals: <span className="font-bold text-slate-300">{ap.monthlyAppTotal.toLocaleString()}</span> apps/month
+                ({(ap.monthlyAppTotal * 12).toLocaleString()} for the year) · {ytdApps.toLocaleString()} bound YTD
+                {ap.revenue_goal > 0 && <> · Revenue goal <span className="font-bold text-slate-300">${ap.revenue_goal.toLocaleString()}</span></>}
+              </p>
+            </section>
+          );
+        })()}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* LEFT COLUMN: VC Tier Sniper stacked above the Travel & Incentive Qualifier, so this

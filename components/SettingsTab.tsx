@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Save, Plus, Trash2, MapPin, Users, Briefcase, TrendingUp, DollarSign, DownloadCloud, X, Copy, Trophy, Plane, AlertCircle, RefreshCw, Target, Tag, Shield, CheckCircle2, XCircle, Globe, Bell, Sparkles, UploadCloud, FileSpreadsheet, Archive, ArchiveRestore, Percent, HeartPulse, CreditCard, ToggleLeft, UserPlus, Mail, Send, Ban, Loader2 } from 'lucide-react';
+import { Save, Plus, Trash2, MapPin, Users, Briefcase, TrendingUp, DollarSign, DownloadCloud, X, Copy, Trophy, Plane, AlertCircle, RefreshCw, Target, Tag, Shield, CheckCircle2, XCircle, Globe, Bell, Sparkles, UploadCloud, FileSpreadsheet, Archive, ArchiveRestore, Percent, HeartPulse, CreditCard, ToggleLeft, CalendarRange, UserPlus, Mail, Send, Ban, Loader2 } from 'lucide-react';
 import { supabase } from '../utils/supabase';
 import { isOwnerLevelRole } from '../utils/roles';
 import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, type HealthSubType } from '../utils/commissionRates';
@@ -8,6 +8,8 @@ import { createTeamInvite, resendTeamInviteEmail } from '../app/actions/teamInvi
 import type { TeamInviteRole } from '../app/actions/teamInvites.types';
 import { CUSTOM_TARGET_METRICS, CUSTOM_TARGET_PERIODS, getMetricDef, type CustomTargetRow } from '../utils/customTargets';
 import InfoTooltip from './ui/InfoTooltip';
+import AnnualPlanEditor from './settings/AnnualPlanEditor';
+import { consumeSettingsSection, peekSettingsSection, SETTINGS_SECTION_EVENT } from '../utils/settingsDeepLink';
 import FormattedNumberInput from './ui/FormattedNumberInput';
 import ProfileAvatar from './ui/ProfileAvatar';
 import HistoricalYtdEditor from './dashboard/HistoricalYtdEditor';
@@ -148,6 +150,7 @@ export default function SettingsTab({
   bulkTouches, setBulkTouches, bulkData, setBulkData,
   isImporting, submitHistoricalData, bulkOfficeId, setBulkOfficeId, handleCsvUpload,
   onHistoricalDataSaved,
+  onPlanDeployed,
   archivedTeam, handleArchiveTeamMember, handleReactivateTeamMember,
   teamInvites, fetchTeamInvites, handleRevokeInvite,
   // Lets a caller deep-link straight into a section (e.g. the dashboard
@@ -164,7 +167,19 @@ export default function SettingsTab({
   const [newProductLine, setNewProductLine] = useState(""); 
   const [newProductParent, setNewProductParent] = useState("Auto"); 
   const [editingPlan, setEditingPlan] = useState<any>(null);
-  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets'>(initialSection || 'agency');
+  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets' | 'annual_plan'>(
+    // A one-shot request from outside (the Annual Plan banner) wins over `initialSection`.
+    () => (peekSettingsSection() as any) || initialSection || 'agency'
+  );
+  useEffect(() => {
+    consumeSettingsSection(); // the initializer above only peeked; clear it now that it has been applied
+    const onRequest = () => {
+      const s = consumeSettingsSection();
+      if (s) setActiveSettingsSection(s as any);
+    };
+    window.addEventListener(SETTINGS_SECTION_EVENT, onRequest);
+    return () => window.removeEventListener(SETTINGS_SECTION_EVENT, onRequest);
+  }, []);
   const [editingCustomTarget, setEditingCustomTarget] = useState<Partial<CustomTargetRow> | null>(null);
   const [customTargetPendingDelete, setCustomTargetPendingDelete] = useState<CustomTargetRow | null>(null);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
@@ -656,6 +671,7 @@ export default function SettingsTab({
       {/* Settings Navigation */}
       <div className="flex flex-wrap gap-2 mb-6 p-1 bg-gray-200/50 rounded-xl overflow-x-auto hide-scroll">
         <button onClick={() => setActiveSettingsSection('agency')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'agency' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Globe size={16}/> Global Settings</button>
+        <button onClick={() => setActiveSettingsSection('annual_plan')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'annual_plan' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CalendarRange size={16}/> Annual Plan</button>
         <button onClick={() => setActiveSettingsSection('team')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'team' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Users size={16}/> Team Management</button>
         <button onClick={() => setActiveSettingsSection('roles')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'roles' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Shield size={16}/> Roles & Permissions</button>
         <button onClick={() => setActiveSettingsSection('compplans')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'compplans' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DollarSign size={16}/> Compensation Plans</button>
@@ -881,6 +897,19 @@ export default function SettingsTab({
       )}
 
       {/* --- SECTION: ROLES & PERMISSIONS CONTROL --- */}
+      {/* --- SECTION: ANNUAL PLAN (annual_business_plans) --- */}
+      {activeSettingsSection === 'annual_plan' && agencySettings && (
+        <AnnualPlanEditor
+          agencyId={agencySettings.id}
+          agencySettings={agencySettings}
+          offices={offices}
+          team={team}
+          showToast={showToast}
+          conversionMetricsData={conversionMetricsData}
+          onPlanDeployed={onPlanDeployed}
+        />
+      )}
+
       {activeSettingsSection === 'roles' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-200">
           <div className="lg:col-span-1 space-y-4">

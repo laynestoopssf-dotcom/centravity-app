@@ -18,12 +18,12 @@ alter table public.activities add column if not exists quote_origin text;
 
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'policies_quote_origin_check') then
+  if not exists (select 1 from pg_constraint where conname = 'policies_quote_origin_check' and conrelid = 'public.policies'::regclass) then
     alter table public.policies
       add constraint policies_quote_origin_check
       check (quote_origin is null or quote_origin in ('call', 'text', 'inbound_other'));
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'activities_quote_origin_check') then
+  if not exists (select 1 from pg_constraint where conname = 'activities_quote_origin_check' and conrelid = 'public.activities'::regclass) then
     alter table public.activities
       add constraint activities_quote_origin_check
       check (quote_origin is null or quote_origin in ('call', 'text', 'inbound_other'));

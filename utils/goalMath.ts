@@ -81,11 +81,21 @@ export function resolveQuoteToAppRatio(input: {
 export function resolveCallToQuoteRatio(input: {
   ytdTouches?: number | null;
   ytdQuotes?: number | null;
+  /** OPTIONAL agency-wide sample (same window). When the producer is under the minimums, a qualifying
+   * agency sample is used before the hardcoded baseline - see suggestTouchesForTarget. Existing callers
+   * omit these and behave exactly as before. */
+  agencyTouches?: number | null;
+  agencyQuotes?: number | null;
 }): ResolvedRatio {
   const touches = Number(input.ytdTouches) || 0;
   const quotes = Number(input.ytdQuotes) || 0;
   if (touches >= MIN_TOUCHES_FOR_LIVE_RATIO && quotes >= MIN_QUOTES_FOR_LIVE_RATIO) {
     return { ratio: clampRatio(quotes / touches), source: "live" };
+  }
+  const agencyTouches = Number(input.agencyTouches) || 0;
+  const agencyQuotes = Number(input.agencyQuotes) || 0;
+  if (agencyTouches >= MIN_TOUCHES_FOR_LIVE_RATIO && agencyQuotes >= MIN_QUOTES_FOR_LIVE_RATIO) {
+    return { ratio: clampRatio(agencyQuotes / agencyTouches), source: "agency" };
   }
   return { ratio: BASELINE_CALL_TO_QUOTE, source: "baseline" };
 }
@@ -218,4 +228,76 @@ export function resolveGoalFieldsToSave(
   const stored = {} as DailyWeeklyGoalFields;
   DAILY_WEEKLY_GOAL_FIELDS.forEach((f) => { stored[f] = Math.round(Number(member[f]) || 0); });
   return stored;
+}
+
+// -----------------------------------------------------------------------------
+// Predictive target suggestions (Settings -> Annual Plan Editor).
+//
+// "If I set this producer's Monthly App Target to N, how many daily touches does that really take for
+// THEM?" - answered by running N through the SAME reverse funnel as everything above (Apps -> Quotes ->
+// Touches) using the producer's RAW prior-calendar-year counts. The same sample-size minimums apply
+// (MIN_TOUCHES_FOR_LIVE_RATIO = 50 touches, MIN_QUOTES_FOR_LIVE_RATIO = 10 quotes), so a new hire
+// (or anyone with a thin prior year) never gets a number built on a handful of activities - each ratio
+// that fails its minimum falls back to the AGENCY's prior-year ratio (itself only trusted above the
+// minimums), then to the agency's configured close rate / the hardcoded baselines.
+//
+// The producer's manual close-rate override is intentionally NOT applied here: this is a prediction from
+// historical performance, not a restatement of a hand-set goal.
+// -----------------------------------------------------------------------------
+
+export interface PriorYearCounts {
+  touches: number;
+  quotes: number;
+  bound: number;
+}
+
+export interface TouchSuggestion {
+  dailyTouches: number;
+  weeklyTouches: number;
+  quoteToApp: ResolvedRatio;
+  callToQuote: ResolvedRatio;
+  /** True when the PRODUCER's own history was thin and an agency/baseline ratio stood in for either step. */
+  usedAgencyBaseline: boolean;
+}
+
+export function suggestTouchesForTarget(input: {
+  monthlyAppTarget: number;
+  /** The producer's raw prior-year counts; null/undefined (no data at all) falls straight to the agency baseline. */
+  producer?: PriorYearCounts | null;
+  /** The whole agency's raw prior-year counts, used as the fallback sample. */
+  agency?: PriorYearCounts | null;
+  /** agencies.global_close_rate (percent) - last stop before the hardcoded baseline for Quote -> App. */
+  agencyCloseRatePct?: number | string | null;
+  productionDays: number;
+}): TouchSuggestion {
+  // Agency Quote -> App from its own prior-year data, only once it clears the quote minimum.
+  const agencyHasCloseSample = !!input.agency && input.agency.quotes >= MIN_QUOTES_FOR_LIVE_RATIO && input.agency.bound > 0;
+  const agencyCloseRatePct = agencyHasCloseSample
+    ? (input.agency!.bound / input.agency!.quotes) * 100
+    : input.agencyCloseRatePct;
+
+  const quoteToApp = resolveQuoteToAppRatio({
+    ytdQuotes: input.producer?.quotes,
+    ytdBound: input.producer?.bound,
+    agencyCloseRatePct,
+  });
+  const callToQuote = resolveCallToQuoteRatio({
+    ytdTouches: input.producer?.touches,
+    ytdQuotes: input.producer?.quotes,
+    agencyTouches: input.agency?.touches,
+    agencyQuotes: input.agency?.quotes,
+  });
+  const goals = calculateReverseGoals({
+    monthlyAppTarget: input.monthlyAppTarget,
+    quoteToApp: quoteToApp.ratio,
+    callToQuote: callToQuote.ratio,
+    productionDays: input.productionDays,
+  });
+  return {
+    dailyTouches: goals.dailyCalls,
+    weeklyTouches: goals.weeklyCalls,
+    quoteToApp,
+    callToQuote,
+    usedAgencyBaseline: quoteToApp.source !== "live" || callToQuote.source !== "live",
+  };
 }

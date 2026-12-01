@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../../utils/supabase";
 import { isOwnerLevelRole, isManagerLevelRole } from "../../utils/roles";
 import { DashboardShellContext, type DashboardTabId } from "../../components/dashboard/DashboardShellContext";
@@ -9,6 +9,8 @@ import DashboardSidebar, { type DashboardSidebarPermissions } from "../../compon
 import DashboardTopHeader, { type DashboardShellUser } from "../../components/dashboard/DashboardTopHeader";
 import AiSupportChat from "../../components/dashboard/AiSupportChat";
 import BetaCompleteModal from "../../components/dashboard/BetaCompleteModal";
+import AnnualPlanBanner from "../../components/dashboard/AnnualPlanBanner";
+import { requestSettingsSection, requestAnnualPlanYear } from "../../utils/settingsDeepLink";
 import { isBetaAccessLocked } from "../../utils/billing";
 
 // =============================================================================
@@ -59,10 +61,15 @@ const emptyPermissions: DashboardSidebarPermissions = {
 interface ShellData {
   user: DashboardShellUser;
   permissions: DashboardSidebarPermissions;
+  // profiles.role / agency_id of the signed-in user, straight from loadShellData()'s profiles read.
+  // Used by <AnnualPlanBanner> to decide (owner/admin only) whether to render at all.
+  role: string | null;
+  agencyId: string | null;
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isShellRoute = pathname === "/dashboard" || pathname === "/dashboard/help";
 
   const [activeTab, setActiveTab] = useState<DashboardTabId>("dashboard");
@@ -174,6 +181,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     setShellData({
+      role: (profileRow.role as string | null) ?? null,
+      agencyId: (profileRow.agency_id as string | null) ?? null,
       user: {
         firstName: profileRow.first_name || "",
         lastName: profileRow.last_name || "",
@@ -324,6 +333,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col md:flex-row">
         <DashboardSidebar permissions={shellData.permissions || emptyPermissions} />
         <div className="flex-1 flex flex-col min-w-0">
+          {/* Owner/admin-only (role check lives inside the component) - see AnnualPlanBanner.tsx. */}
+          <AnnualPlanBanner
+            role={shellData.role}
+            agencyId={shellData.agencyId}
+            canManageSettings={shellData.permissions.canManageSettings}
+            onFinalizeClick={(year) => {
+              requestAnnualPlanYear(year);
+              requestSettingsSection("annual_plan");
+              setActiveTab("settings");
+              if (pathname !== "/dashboard") router.push("/dashboard");
+            }}
+          />
           <DashboardTopHeader user={shellData.user} />
           <div className="flex-1">{children}</div>
         </div>

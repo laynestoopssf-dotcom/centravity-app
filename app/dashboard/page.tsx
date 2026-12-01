@@ -1984,6 +1984,15 @@ export default function Home() {
     }
   };
 
+  // Called by Settings -> Annual Plan after "Push to Live": the deploy RPC just rewrote producers'
+  // monthly_target_bound and this office's live targets server-side, so re-pull everything that reads them.
+  const refreshAfterPlanDeploy = () => {
+    if (!profile) return;
+    fetchOffices(profile.agency_id);
+    fetchTeam(profile.agency_id);
+    refreshAfterHistoricalEdit();
+  };
+
   const handleUpdateRole = async (memberId: string, newRole: string) => {
     try {
       const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', memberId);
@@ -2490,7 +2499,9 @@ export default function Home() {
     setAuthError("");
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/dashboard?recovery=true`,
+        // Must land on the standalone /reset-password catcher (same as app/page.tsx): /dashboard is
+        // proxy-gated, so a recovery link that lands there is bounced to "/" before it can be redeemed.
+        redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
       showToast("Recovery email sent! Check your inbox.", "success");
@@ -3917,6 +3928,7 @@ export default function Home() {
             bulkOfficeId={bulkOfficeId} setBulkOfficeId={setBulkOfficeId}
             handleCsvUpload={handleCsvUpload}
             onHistoricalDataSaved={refreshAfterHistoricalEdit}
+            onPlanDeployed={refreshAfterPlanDeploy}
           />
         )}
         {activeTab === 'training' && !isBookkeeper && <TrainingTab profile={profile} />}
