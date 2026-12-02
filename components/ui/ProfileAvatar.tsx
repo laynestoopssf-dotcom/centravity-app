@@ -15,7 +15,7 @@ const SIZE_CLASSES: Record<"xs" | "sm" | "md" | "lg" | "xl", string> = {
 // every table/card they show up in (Scoreboard, Ledger, Commission, header) instead of a random
 // one on every render.
 const PALETTE = [
-  "bg-blue-100 text-blue-700",
+  "bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300",
   "bg-purple-100 text-purple-700",
   "bg-emerald-100 text-emerald-700",
   "bg-amber-100 text-amber-700",
@@ -56,7 +56,7 @@ export default function ProfileAvatar({
 
   if (stealth) {
     return (
-      <div className={`shrink-0 rounded-full flex items-center justify-center bg-gray-200 text-gray-400 font-bold ${sizeClass} ${className}`}>
+      <div className={`shrink-0 rounded-full flex items-center justify-center bg-gray-200 dark:bg-slate-700 text-gray-400 font-bold ${sizeClass} ${className}`}>
         <User size={size === "xs" || size === "sm" ? 12 : 18} />
       </div>
     );
@@ -68,7 +68,7 @@ export default function ProfileAvatar({
       <img
         src={src}
         alt={name}
-        className={`shrink-0 rounded-full object-cover bg-gray-100 ${sizeClass} ${className}`}
+        className={`shrink-0 rounded-full object-cover bg-gray-100 dark:bg-slate-800 ${sizeClass} ${className}`}
       />
     );
   }

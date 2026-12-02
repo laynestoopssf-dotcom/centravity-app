@@ -439,14 +439,14 @@ export default function ReportsTab({ team, profile, agencySettings }: any) {
               <button
                 key={preset}
                 onClick={() => applyPreset(preset)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors border ${activePreset === preset ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-blue-300 hover:text-blue-600'}`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors border ${activePreset === preset ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-500/50 hover:text-blue-600 dark:hover:text-blue-400'}`}
               >
                 {preset}
               </button>
             ))}
             <button
               onClick={() => { setShowCustomRange(prev => !prev); setActivePreset('custom'); }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors border ${activePreset === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600'}`}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors border ${activePreset === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-400'}`}
             >
               Custom Range
             </button>
@@ -471,14 +471,14 @@ export default function ReportsTab({ team, profile, agencySettings }: any) {
           Showing <span className="text-gray-700 dark:text-slate-200 font-bold">{selectedName}</span> from <span className="text-gray-700 dark:text-slate-200 font-bold">{startDate}</span> to <span className="text-gray-700 dark:text-slate-200 font-bold">{endDate}</span>
         </div>
         {fetchError && (
-          <div className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{fetchError}</div>
+          <div className="text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg px-3 py-2">{fetchError}</div>
         )}
       </div>
 
       {/* SCREEN CONTENT — chart + interactive table (hidden from PDF) */}
       <div className="space-y-6 relative print:hidden">
         {loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 rounded-2xl">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 dark:bg-slate-900 rounded-2xl">
             <div className="flex items-center gap-2 bg-white dark:bg-slate-900 shadow-md border border-gray-100 dark:border-slate-800 rounded-xl px-4 py-2.5">
               <Loader2 size={16} className="animate-spin text-blue-600" />
               <span className="text-sm font-bold text-gray-600 dark:text-slate-300">Loading report data...</span>

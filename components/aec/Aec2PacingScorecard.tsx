@@ -13,22 +13,22 @@ type Tone = "light" | "dark";
 
 const TONES = {
   light: {
-    panel: "bg-gray-50 rounded-xl border border-gray-200 p-6",
-    card: "bg-white border border-gray-200 rounded-xl shadow-sm",
-    title: "text-gray-800",
-    strong: "text-gray-900",
+    panel: "bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 p-6",
+    card: "bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm",
+    title: "text-gray-800 dark:text-slate-200",
+    strong: "text-gray-900 dark:text-slate-100",
     muted: "text-gray-400",
-    sub: "text-gray-500",
-    track: "bg-gray-100",
-    divider: "border-gray-100",
-    lockedCard: "bg-gray-50 border border-dashed border-gray-300 rounded-xl",
+    sub: "text-gray-500 dark:text-slate-400",
+    track: "bg-gray-100 dark:bg-slate-800",
+    divider: "border-gray-100 dark:border-slate-800",
+    lockedCard: "bg-gray-50 dark:bg-slate-800/50 border border-dashed border-gray-300 dark:border-slate-700 rounded-xl",
   },
   dark: {
     panel: "bg-slate-900/60 rounded-xl border border-slate-800 p-5",
     card: "bg-slate-900 border border-slate-800 rounded-xl",
     title: "text-slate-100",
     strong: "text-white",
-    muted: "text-slate-500",
+    muted: "text-slate-500 dark:text-slate-400",
     sub: "text-slate-400",
     track: "bg-slate-800",
     divider: "border-slate-800",
@@ -70,7 +70,7 @@ export default function Aec2PacingScorecard({ data, tone = "light" }: { data: Ae
             </p>
             <div className={`text-2xl font-black ${pace.capped ? "text-green-500" : "text-blue-500"}`}>+{pct(pace.total)}</div>
           </div>
-          <div className={`mt-4 text-[10px] font-bold uppercase rounded py-1 px-2 flex items-center justify-center gap-1 ${pace.capped || ytd.capped ? "bg-green-50 text-green-700 border border-green-100" : `${t.sub} border ${t.divider}`}`}>
+          <div className={`mt-4 text-[10px] font-bold uppercase rounded py-1 px-2 flex items-center justify-center gap-1 ${pace.capped || ytd.capped ? "bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-300 border border-green-100 dark:border-green-500/30" : `${t.sub} border ${t.divider}`}`}>
             <Gauge size={12} />
             {ytd.capped ? `Capped at ${pct(cap)}` : pace.capped ? `Pacing to ${pct(cap)} cap` : `Cap ${pct(cap)} · Max attainable ${pct(scorecard.maxAttainable)}`}
           </div>
@@ -90,7 +90,7 @@ export default function Aec2PacingScorecard({ data, tone = "light" }: { data: Ae
                 {gateSpec.label}
                 <InfoTooltip text={`${gateSpec.source}. While locked, Life PIF Gain, Net Paid Life Policies, Life Premium Credits and IPS New Money earn 0% (their would-be rate is shown).`} />
               </span>
-              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${ytd.gate.unlocked ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
+              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${ytd.gate.unlocked ? "bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-300" : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}>
                 {gateMin == null ? "No gate set" : ytd.gate.unlocked ? "Unlocked" : "Locked"}
               </span>
             </div>
@@ -150,7 +150,7 @@ export default function Aec2PacingScorecard({ data, tone = "light" }: { data: Ae
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className={`text-[10px] font-bold uppercase ${t.sub}`}>Available {pct(rate)}</span>
                     {y.locked ? (
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 flex items-center gap-1">
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center gap-1">
                         <Lock size={10} /> Locked · unlocks +{pct(y.previewRate ?? 0)}
                       </span>
                     ) : y.status === "unset" ? (

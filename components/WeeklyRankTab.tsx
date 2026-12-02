@@ -33,13 +33,13 @@ const PacingBar = ({ current, target }: { current: number; target: number }) => 
 
 // Helper for individual agent WoW
 const renderWoW = (current: number, previous: number = 0) => {
-  if (previous === 0 && current === 0) return <span className="text-gray-400 dark:text-slate-400 text-xs font-semibold bg-gray-100 dark:bg-slate-700 px-2 py-0.5 rounded-full">--</span>;
-  if (previous === 0 && current > 0) return <span className="text-emerald-700 text-xs font-bold bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">+100%</span>;
+  if (previous === 0 && current === 0) return <span className="text-gray-400 dark:text-slate-300 text-xs font-semibold bg-gray-100 dark:bg-slate-700 px-2 py-0.5 rounded-full">--</span>;
+  if (previous === 0 && current > 0) return <span className="text-emerald-700 dark:text-emerald-300 text-xs font-bold bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">+100%</span>;
   
   const pct = Math.round(((current - previous) / previous) * 100);
-  if (pct > 0) return <span className="text-emerald-700 text-xs font-bold bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">+{pct}%</span>;
-  if (pct < 0) return <span className="text-red-700 text-xs font-bold bg-red-100 border border-red-200 px-2 py-0.5 rounded-full">{pct}%</span>;
-  return <span className="text-gray-500 dark:text-slate-400 text-xs font-semibold bg-gray-100 dark:bg-slate-700 border border-gray-200 dark:border-slate-800 px-2 py-0.5 rounded-full">0%</span>;
+  if (pct > 0) return <span className="text-emerald-700 dark:text-emerald-300 text-xs font-bold bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">+{pct}%</span>;
+  if (pct < 0) return <span className="text-red-700 dark:text-red-300 text-xs font-bold bg-red-100 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 px-2 py-0.5 rounded-full">{pct}%</span>;
+  return <span className="text-gray-500 dark:text-slate-300 text-xs font-semibold bg-gray-100 dark:bg-slate-700 border border-gray-200 dark:border-slate-800 px-2 py-0.5 rounded-full">0%</span>;
 };
 
 // Helper for Team-wide Cumulative WoW
@@ -158,7 +158,7 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
           <Calendar size={18} className="text-gray-400 dark:text-slate-400" />
           <span className="text-xs font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Viewing:</span>
           <select 
-            className="bg-transparent border-none text-sm font-bold outline-none focus:ring-0 text-gray-800 cursor-pointer"
+            className="bg-transparent border-none text-sm font-bold outline-none focus:ring-0 text-gray-800 dark:text-slate-200 cursor-pointer"
             value={selectedWeekStart}
             onChange={(e) => setSelectedWeekStart(e.target.value)}
           >
@@ -177,18 +177,18 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
           against. Visibility to non-owner viewers is gated by agencies.owner_visible_on_leaderboards
           - the owner/admin themselves can always see this section regardless of that toggle. */}
       {weeklyOverviewData?.ownerRows?.length > 0 && (agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role)) && (
-        <div className="bg-purple-50/60 border border-purple-100 rounded-2xl p-5">
-          <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
+        <div className="bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-2xl p-5">
+          <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
           <div className="flex flex-wrap gap-4">
             {weeklyOverviewData.ownerRows.map((member: any) => (
-              <div key={member.id} className="flex items-center gap-2.5 bg-white dark:bg-slate-900 border border-purple-100 rounded-xl px-4 py-2.5 shadow-sm">
+              <div key={member.id} className="flex items-center gap-2.5 bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-500/30 rounded-xl px-4 py-2.5 shadow-sm">
                 <ProfileAvatar src={member.avatar_url} name={`${member.first_name} ${member.last_name}`} size="xs" />
                 <div>
                   <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{member.first_name} {member.last_name}</p>
                   <p className="text-xs text-gray-500 dark:text-slate-400">
-                    <span className="font-black text-purple-600">{member.wTouches}</span> touches ·{" "}
-                    <span className="font-black text-purple-600">{member.wQuotes}</span> quotes ·{" "}
-                    <span className="font-black text-purple-600">{member.wBoundApps}</span> apps ·{" "}
+                    <span className="font-black text-purple-600 dark:text-purple-400">{member.wTouches}</span> touches ·{" "}
+                    <span className="font-black text-purple-600 dark:text-purple-400">{member.wQuotes}</span> quotes ·{" "}
+                    <span className="font-black text-purple-600 dark:text-purple-400">{member.wBoundApps}</span> apps ·{" "}
                     <span className="font-bold text-gray-700 dark:text-slate-200">${((member.pAndCPremium || 0) + (member.lAndHPremium || 0)).toLocaleString()}</span> premium
                   </p>
                 </div>
@@ -202,12 +202,12 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <PhoneCall size={20} className="text-blue-600" />
+            <PhoneCall size={20} className="text-blue-600 dark:text-blue-400" />
             <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100" title="Includes both Outbound touches and Inbound calls">Touches (WTD)</h3>
             {renderTeamWoW(teamCumulative.curT, teamCumulative.prevT)}
           </div>
           <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
-            Total Team Volume: <span className="text-blue-600 font-black">{teamCumulative.curT}</span>
+            Total Team Volume: <span className="text-blue-600 dark:text-blue-400 font-black">{teamCumulative.curT}</span>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -255,12 +255,12 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <FileText size={20} className="text-purple-600" />
+            <FileText size={20} className="text-purple-600 dark:text-purple-400" />
             <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Quotes (WTD)</h3>
             {renderTeamWoW(teamCumulative.curQ, teamCumulative.prevQ)}
           </div>
           <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
-            Total Team Volume: <span className="text-purple-600 font-black">{teamCumulative.curQ}</span>
+            Total Team Volume: <span className="text-purple-600 dark:text-purple-400 font-black">{teamCumulative.curQ}</span>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -356,18 +356,18 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
                       </div>
                     </td>
                     
-                    <td className={`px-6 py-4 text-xl font-black ${defaultMetric === 'total_apps' ? 'text-emerald-700 bg-emerald-50/70 border-x border-emerald-100/50' : 'text-emerald-600'}`}>
+                    <td className={`px-6 py-4 text-xl font-black ${defaultMetric === 'total_apps' ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-500/10 border-x border-emerald-100/50 dark:border-emerald-500/30' : 'text-emerald-600'}`}>
                       {member.wBoundApps}
                     </td>
                     
                     <td className="px-6 py-4 text-center">{renderWoW(member.wBoundApps, member.prevBoundApps)}</td>
                     <td className="px-6 py-4 text-right font-bold text-gray-500 dark:text-slate-400">${member.pAndCPremium?.toLocaleString() || 0}</td>
                     
-                    <td className={`px-6 py-4 text-right font-bold ${defaultMetric === 'life_apps' ? 'text-emerald-700 bg-emerald-50/70 border-x border-emerald-100/50' : 'text-gray-500 dark:text-slate-400'}`}>
+                    <td className={`px-6 py-4 text-right font-bold ${defaultMetric === 'life_apps' ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-500/10 border-x border-emerald-100/50 dark:border-emerald-500/30' : 'text-gray-500 dark:text-slate-400'}`}>
                       ${member.lAndHPremium?.toLocaleString() || 0}
                     </td>
                     
-                    <td className={`px-6 py-4 text-right font-bold ${defaultMetric === 'total_premium' ? 'text-emerald-700 bg-emerald-50/70 border-x border-emerald-100/50 text-[15px]' : 'text-gray-800'}`}>
+                    <td className={`px-6 py-4 text-right font-bold ${defaultMetric === 'total_premium' ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-500/10 border-x border-emerald-100/50 dark:border-emerald-500/30 text-[15px]' : 'text-gray-800 dark:text-slate-200'}`}>
                       ${totalPremium.toLocaleString()}
                     </td>
                     

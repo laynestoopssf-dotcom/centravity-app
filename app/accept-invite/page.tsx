@@ -192,7 +192,7 @@ function AcceptInviteCatcher() {
               value={invite?.email || ""}
               readOnly
               disabled
-              className="block w-full rounded-lg border border-slate-700 bg-slate-900/50 px-3.5 py-2.5 text-sm text-slate-400 outline-none"
+              className="block w-full rounded-lg border border-slate-700 bg-slate-900/50 px-3.5 py-2.5 text-sm text-slate-400 outline-none dark:text-slate-100"
             />
           </div>
 
@@ -237,8 +237,8 @@ function AcceptInviteCatcher() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={isSubmitting}
-              className="block w-full rounded-lg border border-slate-600 bg-slate-900/80 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
-              iconClassName="text-slate-500 hover:text-slate-300"
+              className="block w-full rounded-lg border border-slate-600 bg-slate-900/80 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
+              iconClassName="text-slate-400 hover:text-slate-300"
               placeholder="••••••••"
             />
           </div>
@@ -255,8 +255,8 @@ function AcceptInviteCatcher() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               disabled={isSubmitting}
-              className="block w-full rounded-lg border border-slate-600 bg-slate-900/80 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
-              iconClassName="text-slate-500 hover:text-slate-300"
+              className="block w-full rounded-lg border border-slate-600 bg-slate-900/80 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
+              iconClassName="text-slate-400 hover:text-slate-300"
               placeholder="••••••••"
             />
           </div>

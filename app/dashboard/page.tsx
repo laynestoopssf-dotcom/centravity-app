@@ -51,11 +51,11 @@ const GlobalStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
     body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
     input, select, textarea { font-weight: 600 !important; }
-    input:not(.text-white):not(.bg-gray-800), select:not(.text-white):not(.bg-gray-800), textarea:not(.text-white):not(.bg-gray-800) { color: #111827 !important; }
-    input.bg-gray-800, select.bg-gray-800, textarea.bg-gray-800, .text-white { color: #ffffff !important; }
-    input:not(.text-white):not(.bg-gray-800)::placeholder, textarea:not(.text-white):not(.bg-gray-800)::placeholder { color: #6b7280 !important; opacity: 1 !important; font-weight: 500 !important; }
-    input.text-white::placeholder, input.bg-gray-800::placeholder, textarea.text-white::placeholder, textarea.bg-gray-800::placeholder { color: #9ca3af !important; opacity: 1 !important; font-weight: 500 !important; }
-    input:not(.bg-gray-800):not(:focus), select:not(.bg-gray-800):not(:focus), textarea:not(.bg-gray-800):not(:focus) { border-color: #9ca3af !important; }
+    html:not(.dark) input:not(.text-white):not(.bg-gray-800), html:not(.dark) select:not(.text-white):not(.bg-gray-800), html:not(.dark) textarea:not(.text-white):not(.bg-gray-800) { color: #111827 !important; }
+    /* theme-audit: both-themes */ input.bg-gray-800, select.bg-gray-800, textarea.bg-gray-800, .text-white { color: #ffffff !important; }
+    html:not(.dark) input:not(.text-white):not(.bg-gray-800)::placeholder, html:not(.dark) textarea:not(.text-white):not(.bg-gray-800)::placeholder { color: #6b7280 !important; opacity: 1 !important; font-weight: 500 !important; }
+    /* theme-audit: both-themes */ input.text-white::placeholder, input.bg-gray-800::placeholder, textarea.text-white::placeholder, textarea.bg-gray-800::placeholder { color: #9ca3af !important; opacity: 1 !important; font-weight: 500 !important; }
+    html:not(.dark) input:not(.bg-gray-800):not(:focus), html:not(.dark) select:not(.bg-gray-800):not(:focus), html:not(.dark) textarea:not(.bg-gray-800):not(:focus) { border-color: #9ca3af !important; }
     .hide-scroll::-webkit-scrollbar { width: 0px; background: transparent; }
   `}} />
 );
@@ -3635,7 +3635,7 @@ export default function Home() {
     [enrichedCustomTargets]
   );
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-500">Loading Centravity HQ...</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-800/50 text-gray-500 dark:text-slate-400">Loading Centravity HQ...</div>;
 
   // Signed in, but fetchProfile hit a real Supabase error (network/RLS/etc) — NOT a
   // missing-row case, since that's now handled by the onboarding gatekeeper redirect
@@ -3643,10 +3643,10 @@ export default function Home() {
   // authenticated, we just couldn't load their row. Surface that distinctly with a retry.
   if (session && !profile && profileLoadError) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4 text-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-800/50 flex flex-col items-center justify-center px-4 text-center">
         <AlertCircle className="text-amber-500 mb-4" size={48} />
-        <h2 className="text-xl font-bold text-gray-900 mb-2">We couldn't load your account</h2>
-        <p className="text-sm text-gray-500 max-w-sm mb-6">{profileLoadError}</p>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-2">We couldn't load your account</h2>
+        <p className="text-sm text-gray-500 dark:text-slate-400 max-w-sm mb-6">{profileLoadError}</p>
         <div className="flex gap-3">
           <button
             onClick={() => { setLoading(true); fetchProfile(session.user?.id); }}
@@ -3656,7 +3656,7 @@ export default function Home() {
           </button>
           <button
             onClick={async () => { await supabase.auth.signOut(); }}
-            className="px-4 py-2 rounded-lg border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-50 transition"
+            className="px-4 py-2 rounded-lg border border-gray-200 dark:border-slate-800 text-gray-600 dark:text-slate-400 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-slate-800 transition"
           >
             Sign Out
           </button>
@@ -3667,7 +3667,7 @@ export default function Home() {
 
   if (!session || !profile) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-800/50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
         <GlobalStyles />
         {toastMessage && (
           // z-[200]: must always render above every modal backdrop in the app (the highest of
@@ -3686,29 +3686,29 @@ export default function Home() {
           <div className="flex justify-center mb-6">
             <ShieldCheck className="text-blue-600" size={48} />
           </div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-slate-100">
             {authMode === 'login' ? 'Sign in to Centravity' : 
              authMode === 'register_owner' ? 'Register New Agency' : 
              authMode === 'forgot_password' ? 'Reset Password' :
              authMode === 'reset_password' ? 'Set New Password' :
              'Join Existing Agency'}
           </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
+          <p className="mt-2 text-center text-sm text-gray-600 dark:text-slate-400">
             {authMode === 'login' ? (
-              <>Don't have an account? <button onClick={() => setAuthMode('register_owner')} className="font-medium text-blue-600 hover:text-blue-500">Register as Agency Owner</button> or <button onClick={() => setAuthMode('register_producer')} className="font-medium text-blue-600 hover:text-blue-500">Join as Producer</button></>
+              <>Don't have an account? <button onClick={() => setAuthMode('register_owner')} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-400">Register as Agency Owner</button> or <button onClick={() => setAuthMode('register_producer')} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-400">Join as Producer</button></>
             ) : authMode === 'forgot_password' ? (
-              <>Remembered it? <button onClick={() => setAuthMode('login')} className="font-medium text-blue-600 hover:text-blue-500">Back to Sign In</button></>
+              <>Remembered it? <button onClick={() => setAuthMode('login')} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-400">Back to Sign In</button></>
             ) : authMode === 'reset_password' ? (
               "Please enter your new password below."
             ) : (
-              <>Already have an account? <button onClick={() => setAuthMode('login')} className="font-medium text-blue-600 hover:text-blue-500">Sign in</button></>
+              <>Already have an account? <button onClick={() => setAuthMode('login')} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-400">Sign in</button></>
             )}
           </p>
         </div>
 
         <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-          <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-            {authError && <div className="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{authError}</div>}
+          <div className="bg-white dark:bg-slate-900 py-8 px-4 shadow sm:rounded-lg sm:px-10">
+            {authError && <div className="mb-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 px-4 py-3 rounded-lg text-sm">{authError}</div>}
             
             <form onSubmit={
               authMode === 'forgot_password' ? handleForgotPassword :
@@ -3719,47 +3719,47 @@ export default function Home() {
               {(authMode === 'register_owner' || authMode === 'register_producer') && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">First Name</label>
-                    <input type="text" required value={firstName} onChange={e => setFirstName(e.target.value)} className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">First Name</label>
+                    <input type="text" required value={firstName} onChange={e => setFirstName(e.target.value)} className="mt-1 block w-full border border-gray-300 dark:border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm dark:text-slate-100" />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">Last Name</label>
-                    <input type="text" required value={lastName} onChange={e => setLastName(e.target.value)} className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">Last Name</label>
+                    <input type="text" required value={lastName} onChange={e => setLastName(e.target.value)} className="mt-1 block w-full border border-gray-300 dark:border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm dark:text-slate-100" />
                   </div>
                 </div>
               )}
 
               {authMode === 'register_owner' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Agency Name</label>
-                  <input type="text" required value={agencyName} onChange={e => setAgencyName(e.target.value)} className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">Agency Name</label>
+                  <input type="text" required value={agencyName} onChange={e => setAgencyName(e.target.value)} className="mt-1 block w-full border border-gray-300 dark:border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm dark:text-slate-100" />
                 </div>
               )}
 
               {authMode === 'register_producer' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Agency Invite Code (Required)</label>
-                  <input type="text" required value={inviteCode} onChange={e => setInviteCode(e.target.value)} className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm font-mono text-center" placeholder="e.g. f47ac10b-58cc-4372-a567-0e02b2c3d479" />
-                  <p className="mt-2 text-xs text-gray-500 text-center">Get this UUID from your Agency Owner.</p>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">Agency Invite Code (Required)</label>
+                  <input type="text" required value={inviteCode} onChange={e => setInviteCode(e.target.value)} className="mt-1 block w-full border border-gray-300 dark:border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm font-mono text-center dark:text-slate-100" placeholder="e.g. f47ac10b-58cc-4372-a567-0e02b2c3d479" />
+                  <p className="mt-2 text-xs text-gray-500 dark:text-slate-400 text-center">Get this UUID from your Agency Owner.</p>
                 </div>
               )}
 
               {authMode !== 'reset_password' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Email address</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">Email address</label>
                   <div className="mt-1">
-                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm dark:text-slate-100" />
                   </div>
                 </div>
               )}
 
               {authMode !== 'forgot_password' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                     {authMode === 'reset_password' ? 'New Password' : 'Password'}
                   </label>
                   <div className="mt-1">
-                    <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                    <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 sm:text-sm dark:text-slate-100" />
                   </div>
                 </div>
               )}
@@ -3767,7 +3767,7 @@ export default function Home() {
               {authMode === 'login' && (
                 <div className="flex items-center justify-between mt-2">
                    <div className="text-sm">
-                      <button type="button" onClick={() => setAuthMode('forgot_password')} className="font-medium text-blue-600 hover:text-blue-500">
+                      <button type="button" onClick={() => setAuthMode('forgot_password')} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-500">
                         Forgot your password?
                       </button>
                    </div>
@@ -3802,14 +3802,14 @@ export default function Home() {
       {/* GLOBAL BIND CELEBRATION */}
       {bindCelebration && (
         <div className="fixed inset-0 pointer-events-none z-[100] flex items-start justify-center pt-8">
-          <div className="bg-white px-8 py-6 rounded-3xl shadow-2xl border-[3px] border-emerald-500 animate-in slide-in-from-top-10 zoom-in-95 duration-500 flex items-center gap-5">
-            <div className="h-16 w-16 bg-emerald-100 rounded-full flex items-center justify-center animate-bounce">
+          <div className="bg-white dark:bg-slate-900 px-8 py-6 rounded-3xl shadow-2xl border-[3px] border-emerald-500 animate-in slide-in-from-top-10 zoom-in-95 duration-500 flex items-center gap-5">
+            <div className="h-16 w-16 bg-emerald-100 dark:bg-emerald-500/15 rounded-full flex items-center justify-center animate-bounce">
               <Sparkles className="text-emerald-600 w-8 h-8" />
             </div>
             <div>
-              <h3 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Policy Bound! 🔥</h3>
-              <p className="text-gray-600 font-medium text-lg mt-1">
-                <strong className="text-emerald-600">{bindCelebration.name}</strong> just crushed a new <strong className="text-gray-900">{bindCelebration.line}</strong> policy!
+              <h3 className="text-2xl font-black text-gray-900 dark:text-slate-100 tracking-tight uppercase">Policy Bound! 🔥</h3>
+              <p className="text-gray-600 dark:text-slate-400 font-medium text-lg mt-1">
+                <strong className="text-emerald-600">{bindCelebration.name}</strong> just crushed a new <strong className="text-gray-900 dark:text-slate-100">{bindCelebration.line}</strong> policy!
               </p>
             </div>
           </div>
@@ -3859,7 +3859,7 @@ export default function Home() {
                 setGlobalOfficeFilter(e.target.value);
                 setSelectedOffice(e.target.value); 
               }}
-              className="w-full p-2 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+              className="w-full p-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl text-sm font-bold text-gray-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
             >
               <option value="all">🌍 All Locations</option>
               {offices.map((o: any) => <option key={o.id} value={o.id}>📍 {o.name}</option>)}
@@ -4002,9 +4002,9 @@ export default function Home() {
 
       {isBackdateModalOpen && (
         <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
-            <h2 className="text-xl font-bold text-gray-900 mb-1 flex items-center gap-2"><CalendarDays className="text-blue-600" size={22}/> Log Past Data</h2>
-            <p className="text-sm text-gray-500 mb-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-1 flex items-center gap-2"><CalendarDays className="text-blue-600" size={22}/> Log Past Data</h2>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
               {profile?.role === 'service'
                 ? 'Forgot to log a complex resolution or a cross-sell? Pick the date, then choose which one below — it opens the full form pre-dated.'
                 : 'Forgot to log a quote or a bound app? Pick the date, then choose which one below — it opens the full form pre-dated.'}
@@ -4012,12 +4012,12 @@ export default function Home() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Date</label>
-                <input type="date" required max={todayDateStr()} value={backdateDate} onChange={e => setBackdateDate(e.target.value)} className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold" />
+                <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Date</label>
+                <input type="date" required max={todayDateStr()} value={backdateDate} onChange={e => setBackdateDate(e.target.value)} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold dark:text-slate-100" />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">What are you logging?</label>
+                <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">What are you logging?</label>
                 {/* Mirrors DashboardTab.tsx's "Log Activity" menu, which relabels the same two
                     slots to Complex Resolution/Cross-Sell for Service - producers/managers keep
                     Quote/Bound. Without this, a Service rep backdating an entry only ever saw
@@ -4025,19 +4025,19 @@ export default function Home() {
                 <div className="flex gap-3">
                   {profile?.role === 'service' ? (
                     <>
-                      <button type="button" onClick={() => startBackdatedEntry('complex_res')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-purple-200 hover:border-purple-500 hover:bg-purple-50 text-purple-700 font-bold text-sm transition-all">
+                      <button type="button" onClick={() => startBackdatedEntry('complex_res')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-purple-200 dark:border-purple-500/30 hover:border-purple-500 dark:hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-bold text-sm transition-all">
                         <RefreshCw size={18}/> Complex Resolution
                       </button>
-                      <button type="button" onClick={() => startBackdatedEntry('cross_sell')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50 text-emerald-700 font-bold text-sm transition-all">
+                      <button type="button" onClick={() => startBackdatedEntry('cross_sell')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-emerald-200 dark:border-emerald-500/30 hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-sm transition-all">
                         <Users size={18}/> Cross-Sell
                       </button>
                     </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => startBackdatedEntry('quote')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-purple-200 hover:border-purple-500 hover:bg-purple-50 text-purple-700 font-bold text-sm transition-all">
+                      <button type="button" onClick={() => startBackdatedEntry('quote')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-purple-200 dark:border-purple-500/30 hover:border-purple-500 dark:hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-bold text-sm transition-all">
                         <FileText size={18}/> Quote
                       </button>
-                      <button type="button" onClick={() => startBackdatedEntry('bound')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50 text-emerald-700 font-bold text-sm transition-all">
+                      <button type="button" onClick={() => startBackdatedEntry('bound')} className="flex-1 flex flex-col items-center gap-1.5 py-3.5 rounded-lg border-2 border-emerald-200 dark:border-emerald-500/30 hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-sm transition-all">
                         <ShieldCheck size={18}/> Bound (App)
                       </button>
                     </>
@@ -4052,7 +4052,7 @@ export default function Home() {
               </p>
 
               <div className="pt-2">
-                <button type="button" onClick={() => setIsBackdateModalOpen(false)} className="w-full py-3 px-4 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors">Cancel</button>
+                <button type="button" onClick={() => setIsBackdateModalOpen(false)} className="w-full py-3 px-4 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">Cancel</button>
               </div>
             </div>
           </div>

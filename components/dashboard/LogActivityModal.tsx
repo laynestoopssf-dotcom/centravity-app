@@ -403,22 +403,22 @@ export default function LogActivityModal({
 
   return (
     <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 capitalize flex items-center gap-2">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 mb-6 capitalize flex items-center gap-2">
           {loggingType === "bound" ? <ShieldCheck className="text-emerald-600" /> : loggingType === "complex_res" ? <RefreshCw className="text-blue-600" /> : <FileText className="text-purple-600" />}
           Log New {loggingType.replace("_", " ")}
         </h2>
 
         <form onSubmit={submit} className="space-y-4">
-          <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl mb-4">
-            <label className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider flex items-center gap-1.5"><CalendarDays size={13} /> Date Logged</label>
+          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl mb-4">
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 mb-1 uppercase tracking-wider flex items-center gap-1.5"><CalendarDays size={13} /> Date Logged</label>
             <input
               type="date"
               required
               max={todayDateStr()}
               value={logDate}
               onChange={(e) => setLogDate(e.target.value)}
-              className="w-full p-2 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900"
+              className="w-full p-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100"
             />
             {logDate !== todayDateStr() && <p className="text-[11px] font-semibold text-amber-600 mt-1.5">Backdating this entry to {new Date(`${logDate}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.</p>}
           </div>
@@ -441,15 +441,15 @@ export default function LogActivityModal({
           )}
 
           {profile?.is_floater && offices.length > 1 && (
-            <div className="p-3 bg-indigo-50 border border-indigo-100 rounded-xl mb-4">
-              <label className="flex items-center gap-1 text-xs font-bold text-indigo-900 mb-1 uppercase tracking-wider">
+            <div className="p-3 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/30 rounded-xl mb-4">
+              <label className="flex items-center gap-1 text-xs font-bold text-indigo-900 dark:text-indigo-300 mb-1 uppercase tracking-wider">
                 Logging Destination
                 <InfoTooltip text="Which office this activity counts toward. You're seeing this because your profile is marked as a floater with access to more than one office." />
               </label>
               <select
                 value={logOfficeId}
                 onChange={(e) => setLogOfficeId(e.target.value)}
-                className="w-full p-2 bg-white border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-600 text-sm font-bold text-indigo-900"
+                className="w-full p-2 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-500/30 rounded-lg outline-none focus:ring-2 focus:ring-indigo-600 text-sm font-bold text-indigo-900 dark:text-indigo-300"
               >
                 {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
@@ -489,7 +489,7 @@ export default function LogActivityModal({
           )}
 
           {loggingType === "bound" && (
-            <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl mb-4">
+            <div className="p-3 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl mb-4">
               <div className="flex items-center gap-2 mb-2">
                 <input
                   type="checkbox"
@@ -502,9 +502,9 @@ export default function LogActivityModal({
                       setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
                     }
                   }}
-                  className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                  className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded border-gray-300 dark:border-slate-600 focus:ring-blue-600"
                 />
-                <label htmlFor="existingQuoteToggle" className="text-sm font-semibold text-blue-900 cursor-pointer">Bind from existing Household Quote?</label>
+                <label htmlFor="existingQuoteToggle" className="text-sm font-semibold text-blue-900 dark:text-blue-300 cursor-pointer">Bind from existing Household Quote?</label>
                 <InfoTooltip text="Check this if you already logged this client as a Quote earlier - it pre-fills the product line, premium, and term below from that quote instead of you re-typing them, and marks the original quote as bound." />
               </div>
               {isExistingQuote && (
@@ -514,7 +514,7 @@ export default function LogActivityModal({
                       identifierCache if this same device typed the quote, otherwise to product
                       lines/premium/date, which is still enough to tell households apart. */}
                   <select
-                    className="w-full p-2 bg-white border border-blue-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900"
+                    className="w-full p-2 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100"
                     onChange={(e) => {
                       const groupKey = e.target.value;
                       if (!groupKey) return;
@@ -571,7 +571,7 @@ export default function LogActivityModal({
 
           <div className="mb-2">
             <div className="flex items-center gap-1.5 mb-1">
-              <label className="block text-sm font-semibold text-gray-700">Identifier (Optional)</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">Identifier (Optional)</label>
               <span title="For compliance, this identifier is cryptographically scrambled before leaving your browser and is never stored in plain text." className="cursor-help shrink-0">
                 <ShieldCheck size={14} className="text-blue-500" />
               </span>
@@ -581,19 +581,19 @@ export default function LogActivityModal({
               placeholder="e.g. Lead #459 (used only to search your own Pipeline later)"
               value={custIdentifier}
               onChange={(e) => setCustIdentifier(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 dark:text-slate-100"
             />
           </div>
 
           {loggingType === "complex_res" ? (
-            <div className="pt-4 border-t border-gray-100">
-              <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 text-center">Resolution Sentiment</label>
+            <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
+              <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-3 text-center">Resolution Sentiment</label>
               <div className="flex gap-4">
-                <button type="button" onClick={() => setResolutionStatus("negative")} className={`flex-1 py-4 flex flex-col items-center justify-center rounded-xl border-2 transition-all ${resolutionStatus === "negative" ? "border-red-500 bg-red-50 text-red-700" : "border-gray-200 text-gray-400 hover:bg-gray-50"}`}>
+                <button type="button" onClick={() => setResolutionStatus("negative")} className={`flex-1 py-4 flex flex-col items-center justify-center rounded-xl border-2 transition-all ${resolutionStatus === "negative" ? "border-red-500 bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300" : "border-gray-200 dark:border-slate-800 text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800"}`}>
                   <ThumbsDown size={28} className="mb-2" />
                   <span className="font-bold text-sm">Negative</span>
                 </button>
-                <button type="button" onClick={() => setResolutionStatus("positive")} className={`flex-1 py-4 flex flex-col items-center justify-center rounded-xl border-2 transition-all ${resolutionStatus === "positive" ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-gray-200 text-gray-400 hover:bg-gray-50"}`}>
+                <button type="button" onClick={() => setResolutionStatus("positive")} className={`flex-1 py-4 flex flex-col items-center justify-center rounded-xl border-2 transition-all ${resolutionStatus === "positive" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-gray-200 dark:border-slate-800 text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800"}`}>
                   <ThumbsUp size={28} className="mb-2" />
                   <span className="font-bold text-sm">Positive</span>
                 </button>
@@ -603,12 +603,12 @@ export default function LogActivityModal({
             <>
               <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
                 {lineItems.map((item) => (
-                  <div key={item.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl relative">
-                    {lineItems.length > 1 && <button type="button" onClick={() => removeLineItem(item.id)} className="absolute top-3 right-3 text-red-400 hover:text-red-600 bg-white rounded-full p-1 shadow-sm"><X size={16} /></button>}
+                  <div key={item.id} className="p-4 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl relative">
+                    {lineItems.length > 1 && <button type="button" onClick={() => removeLineItem(item.id)} className="absolute top-3 right-3 text-red-400 hover:text-red-600 dark:hover:text-red-400 bg-white dark:bg-slate-800 rounded-full p-1 shadow-sm"><X size={16} /></button>}
 
                     <div className="grid grid-cols-3 gap-4 mb-4">
                       <div>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                           Category
                           <InfoTooltip text="The broad line of business (Auto, Fire, Life, etc.) this policy rolls up into for commission and Scoreboard reporting. Choosing a Category filters the specific Product options to the right." />
                         </label>
@@ -621,7 +621,7 @@ export default function LogActivityModal({
                             const newProd = available.length > 0 ? available[0].name : newParent;
                             setLineItems((prev) => prev.map((li) => (li.id === item.id ? { ...li, parentCategory: newParent, productLine: newProd } : li)));
                           }}
-                          className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-700"
+                          className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-700 dark:text-slate-300"
                         >
                           <option value="Auto">Auto</option>
                           <option value="Fire">Fire</option>
@@ -632,14 +632,14 @@ export default function LogActivityModal({
                         </select>
                       </div>
                       <div>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                           Product
                           <InfoTooltip text="The specific product within the Category selected to the left. For Health, pick Medicare Supplemental when the policy is Medigap/Medicare Supp — everything else is Health (Base). Your agency's custom product lines (Settings → Custom Product Lines) also show up here." />
                         </label>
                         <select
                           value={item.productLine}
                           onChange={(e) => updateLineItem(item.id, "productLine", e.target.value)}
-                          className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900"
+                          className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100"
                         >
                           {(() => {
                             const catalog = agencySettings?.custom_product_lines || DEFAULT_PRODUCT_LINES;
@@ -651,30 +651,30 @@ export default function LogActivityModal({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Quantity</label>
-                        <input type="number" min="1" required value={item.count} onChange={(e) => updateLineItem(item.id, "count", Math.max(1, parseInt(e.target.value) || 1))} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold" />
+                        <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Quantity</label>
+                        <input type="number" min="1" required value={item.count} onChange={(e) => updateLineItem(item.id, "count", Math.max(1, parseInt(e.target.value) || 1))} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold dark:text-slate-100" />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
-                      <div><label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Total Term Premium</label><FormattedNumberInput allowDecimal placeholder="$0.00" value={item.premiumAmount === "" ? "" : Number(item.premiumAmount)} onChange={(v) => updateLineItem(item.id, "premiumAmount", v === "" ? "" : String(v))} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm" /></div>
+                      <div><label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Total Term Premium</label><FormattedNumberInput allowDecimal placeholder="$0.00" value={item.premiumAmount === "" ? "" : Number(item.premiumAmount)} onChange={(v) => updateLineItem(item.id, "premiumAmount", v === "" ? "" : String(v))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm dark:text-slate-100" /></div>
                       {isLifeItem(item) ? (
                         <div>
-                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                             Billing Frequency
                             <InfoTooltip text="How the client pays this Life premium. Annual credits the full premium in the issue year; Monthly, Quarterly and Semi-Annual credit the payments due in the issue year and carry the rest into next year's Life premium credit." />
                           </label>
-                          <select value={item.billingFrequency} onChange={(e) => updateLineItem(item.id, "billingFrequency", e.target.value as BillingFrequency)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900">
+                          <select value={item.billingFrequency} onChange={(e) => updateLineItem(item.id, "billingFrequency", e.target.value as BillingFrequency)} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100">
                             {BILLING_FREQUENCY_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                           </select>
                         </div>
                       ) : (
                         <div>
-                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                             Renewal Cycle
                             <InfoTooltip text="How often this policy's term premium is billed/renewed. This affects how the 'Total Term Premium' amount you entered gets annualized for commission math - pick the term length that matches the actual policy." />
                           </label>
-                          <select value={item.paymentCycle} onChange={(e) => updateLineItem(item.id, "paymentCycle", e.target.value)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm"><option value="monthly">6-Month Term</option><option value="annual">12-Month Term</option></select>
+                          <select value={item.paymentCycle} onChange={(e) => updateLineItem(item.id, "paymentCycle", e.target.value)} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm dark:text-slate-100"><option value="monthly">6-Month Term</option><option value="annual">12-Month Term</option></select>
                         </div>
                       )}
                     </div>
@@ -682,34 +682,34 @@ export default function LogActivityModal({
                 ))}
               </div>
 
-              <button type="button" onClick={addLineItem} className="w-full mt-2 py-2.5 border-2 border-dashed border-gray-300 text-blue-600 font-bold rounded-xl hover:bg-blue-50 transition-colors text-sm">+ Add Another Product Line</button>
+              <button type="button" onClick={addLineItem} className="w-full mt-2 py-2.5 border-2 border-dashed border-gray-300 dark:border-slate-700 text-blue-600 dark:text-blue-400 font-bold rounded-xl hover:bg-blue-50 dark:hover:bg-blue-500/20 transition-colors text-sm">+ Add Another Product Line</button>
 
               {canLogVul && lifeUnitCount > 0 && (
-                <div className="p-3 mt-2 bg-teal-50 border border-teal-200 rounded-xl">
+                <div className="p-3 mt-2 bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 rounded-xl">
                   <div className="flex items-center gap-2">
-                    <input type="checkbox" id="vulToggle" checked={vulEnabled} disabled={lifeUnitCount !== 1} onChange={(e) => setVulEnabled(e.target.checked)} className="w-4 h-4 text-teal-600 rounded border-gray-300 focus:ring-teal-600" />
-                    <label htmlFor="vulToggle" className="text-sm font-semibold text-teal-900 cursor-pointer flex items-center gap-1.5"><PiggyBank size={14} /> VUL Policy — Also log IPS New Money</label>
+                    <input type="checkbox" id="vulToggle" checked={vulEnabled} disabled={lifeUnitCount !== 1} onChange={(e) => setVulEnabled(e.target.checked)} className="w-4 h-4 text-teal-600 dark:text-teal-400 rounded border-gray-300 dark:border-slate-600 focus:ring-teal-600" />
+                    <label htmlFor="vulToggle" className="text-sm font-semibold text-teal-900 dark:text-teal-300 cursor-pointer flex items-center gap-1.5"><PiggyBank size={14} /> VUL Policy — Also log IPS New Money</label>
                     <InfoTooltip text="For a Variable Universal Life sale: the policy still counts as one Life app, and this also creates a linked IPS account so the invested money counts toward IPS New Money. Nothing is double-counted." />
                   </div>
-                  {lifeUnitCount !== 1 && <p className="text-[11px] font-semibold text-teal-800 mt-1.5">Log one Life policy at a time to link IPS New Money.</p>}
+                  {lifeUnitCount !== 1 && <p className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 mt-1.5">Log one Life policy at a time to link IPS New Money.</p>}
                   {vulActive && (
                     <div className="mt-3 space-y-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Client / Household Reference</label>
-                        <input type="text" maxLength={120} value={vulReference} onChange={(e) => setVulReference(e.target.value)} placeholder="e.g. Smith Household (no SSNs or account numbers)" className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold" />
+                        <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Client / Household Reference</label>
+                        <input type="text" maxLength={120} value={vulReference} onChange={(e) => setVulReference(e.target.value)} placeholder="e.g. Smith Household (no SSNs or account numbers)" className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold dark:text-slate-100" />
                       </div>
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Initial Lump Sum</label>
-                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulLumpSum} onChange={setVulLumpSum} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm" />
+                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Initial Lump Sum</label>
+                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulLumpSum} onChange={setVulLumpSum} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm dark:text-slate-100" />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Monthly $/mo</label>
-                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulMonthly} onChange={setVulMonthly} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm" />
+                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Monthly $/mo</label>
+                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulMonthly} onChange={setVulMonthly} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm dark:text-slate-100" />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Funded Date</label>
-                          <input type="date" max={todayDateStr()} value={vulFundedDate} onChange={(e) => setVulFundedDate(e.target.value)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold" />
+                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Funded Date</label>
+                          <input type="date" max={todayDateStr()} value={vulFundedDate} onChange={(e) => setVulFundedDate(e.target.value)} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold dark:text-slate-100" />
                         </div>
                       </div>
                     </div>
@@ -719,8 +719,8 @@ export default function LogActivityModal({
             </>
           )}
 
-          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100">
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
             <button type="submit" disabled={isSubmitting} className={`flex-1 py-3 px-4 text-white font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${loggingType === "bound" ? "bg-emerald-600 hover:bg-emerald-700" : loggingType === "complex_res" ? "bg-blue-600 hover:bg-blue-700" : "bg-purple-600 hover:bg-purple-700"}`}>{isSubmitting ? "Saving..." : `Save ${loggingType.replace("_", " ")}`}</button>
           </div>
         </form>

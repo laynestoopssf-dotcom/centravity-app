@@ -51,12 +51,12 @@ function ActionButton({ icon: Icon, label, colorClass, onClick, title }: ActionB
       type="button"
       onClick={onClick}
       title={title}
-      className="flex flex-col items-center justify-center gap-1 rounded-xl py-2.5 px-1 hover:bg-gray-50 active:scale-95 transition-all"
+      className="flex flex-col items-center justify-center gap-1 rounded-xl py-2.5 px-1 hover:bg-gray-50 dark:hover:bg-slate-800 active:scale-95 transition-all"
     >
       <div className={`flex h-9 w-9 items-center justify-center rounded-full ${colorClass}`}>
         <Icon size={16} />
       </div>
-      <span className="text-[10px] font-bold text-gray-600 uppercase tracking-wide truncate max-w-full">{label}</span>
+      <span className="text-[10px] font-bold text-gray-600 dark:text-slate-400 uppercase tracking-wide truncate max-w-full">{label}</span>
     </button>
   );
 }
@@ -89,22 +89,22 @@ export default function QuickActionsBar({
   standalone = false,
 }: QuickActionsBarProps) {
   const grid = (
-    <div className={`grid grid-cols-6 gap-1 rounded-2xl border border-gray-200 bg-white/95 backdrop-blur-md p-1.5 shadow-[0_8px_30px_rgb(0,0,0,0.18)] ${standalone ? "w-full" : "mx-auto max-w-md"}`}>
-      <ActionButton icon={PhoneIncoming} label="Inbound" colorClass="bg-emerald-50 text-emerald-600" onClick={onLogInboundCall} />
-      <ActionButton icon={CallEmoji} label="Call" colorClass="bg-blue-50 text-blue-600" onClick={onLogOutboundCall} />
-      <ActionButton icon={TextEmoji} label="Text" colorClass="bg-indigo-50 text-indigo-600" onClick={onLogOutboundText} />
+    <div className={`grid grid-cols-6 gap-1 rounded-2xl border border-gray-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900 backdrop-blur-md p-1.5 shadow-[0_8px_30px_rgb(0,0,0,0.18)] ${standalone ? "w-full" : "mx-auto max-w-md"}`}>
+      <ActionButton icon={PhoneIncoming} label="Inbound" colorClass="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" onClick={onLogInboundCall} />
+      <ActionButton icon={CallEmoji} label="Call" colorClass="bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400" onClick={onLogOutboundCall} />
+      <ActionButton icon={TextEmoji} label="Text" colorClass="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" onClick={onLogOutboundText} />
       {/* Solid emerald "win" button - visually distinct from the pastel outbound Call/Text touches. */}
-      <ActionButton icon={ContactEmoji} label={CONVO_LABEL} title={CONVO_GUIDANCE} colorClass="bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm ring-2 ring-emerald-200" onClick={onLogContact} />
+      <ActionButton icon={ContactEmoji} label={CONVO_LABEL} title={CONVO_GUIDANCE} colorClass="bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm ring-2 ring-emerald-200 dark:ring-emerald-500/30" onClick={onLogContact} />
       <ActionButton
         icon={isService ? RefreshCw : FileText}
         label={isService ? "Complex Res" : "Quote"}
-        colorClass="bg-purple-50 text-purple-600"
+        colorClass="bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400"
         onClick={onOpenQuoteModal}
       />
       <ActionButton
         icon={isService ? Users : ShieldCheck}
         label={isService ? "Cross-Sell" : "Bound"}
-        colorClass="bg-emerald-50 text-emerald-600"
+        colorClass="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
         onClick={onOpenBoundModal}
       />
     </div>

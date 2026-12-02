@@ -53,10 +53,10 @@ function VideoCard({ video }: { video: TrainingVideo }) {
           >
             <PlayCircle
               size={52}
-              className={`transition-transform ${canPlay ? "text-blue-600 dark:text-blue-400 group-hover:scale-110" : "text-slate-400 dark:text-slate-600"}`}
+              className={`transition-transform ${canPlay ? "text-blue-600 dark:text-blue-400 group-hover:scale-110" : "text-slate-400 dark:text-slate-400"}`}
             />
             {!canPlay && (
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Coming soon</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-400">Coming soon</span>
             )}
           </button>
         )}

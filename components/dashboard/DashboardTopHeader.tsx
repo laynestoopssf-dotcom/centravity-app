@@ -49,7 +49,7 @@ export default function DashboardTopHeader({ user }: { user: DashboardShellUser 
         <div className="flex items-center gap-2.5">
           <div className="text-right leading-tight hidden sm:block">
             <p className="text-sm font-semibold text-white truncate max-w-[220px]">{fullName || "—"}</p>
-            <p className="text-xs text-slate-500 truncate max-w-[220px]">{user.email}</p>
+            <p className="text-xs text-slate-400 truncate max-w-[220px]">{user.email}</p>
           </div>
           <ProfileAvatar src={user.avatarUrl} name={fullName || user.email} size="sm" />
         </div>

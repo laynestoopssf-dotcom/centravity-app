@@ -121,7 +121,7 @@ export default function LogIpsAccountModal({
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2">
             <PiggyBank className="text-teal-600" /> Log New IPS Account / Funding
           </h2>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-slate-800">
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800">
             <X size={20} />
           </button>
         </div>
@@ -202,7 +202,7 @@ export default function LogIpsAccountModal({
                 <InfoTooltip text="Link the Life policy this VUL was written on. The policy keeps its Life app credit; this account adds the IPS New Money. Each policy can only be linked once." />
               </label>
               {linkable === null ? (
-                <p className="flex items-center gap-1.5 text-xs text-gray-500"><Loader2 size={12} className="animate-spin" /> Loading Life policies…</p>
+                <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400"><Loader2 size={12} className="animate-spin" /> Loading Life policies…</p>
               ) : linkableForRep.length === 0 ? (
                 <p className="text-xs text-gray-500 dark:text-slate-400">No unlinked bound/issued Life policies for this rep.</p>
               ) : (
@@ -224,7 +224,7 @@ export default function LogIpsAccountModal({
           </div>
 
           <div className="flex gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
-            <button type="button" onClick={onClose} disabled={saving} className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200">
+            <button type="button" onClick={onClose} disabled={saving} className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700">
               Cancel
             </button>
             <button type="submit" disabled={saving} className="flex-1 py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center justify-center gap-2">

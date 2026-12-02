@@ -210,7 +210,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
 
       {moreItems.some((i) => i.show) && (
         <div className="mt-6 pt-6 border-t border-slate-800">
-          <p className="px-4 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">More</p>
+          <p className="px-4 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">More</p>
           <div className="space-y-1">
             {moreItems.filter((i) => i.show).map(renderButton)}
             {canManageSettings && (
@@ -231,7 +231,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
         <button
           onClick={() => goToTab("profile")}
           className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-            isOnTabbedShell && activeTab === "profile" ? "bg-blue-500/15 text-blue-300" : "text-slate-500 hover:text-slate-200 hover:bg-white/5"
+            isOnTabbedShell && activeTab === "profile" ? "bg-blue-500/15 text-blue-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
           }`}
         >
           <UserCircle size={18} /> My Profile
@@ -242,7 +242,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
           <button
             onClick={() => goToTab("feedback")}
             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-              isOnTabbedShell && activeTab === "feedback" ? "bg-purple-500/15 text-purple-300" : "text-slate-500 hover:text-slate-200 hover:bg-white/5"
+              isOnTabbedShell && activeTab === "feedback" ? "bg-purple-500/15 text-purple-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
             }`}
           >
             <MessageSquare size={18} /> Community Board
@@ -253,7 +253,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
           <button
             onClick={() => goToTab("training")}
             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-              isOnTabbedShell && activeTab === "training" ? "bg-blue-500/15 text-blue-300" : "text-slate-500 hover:text-slate-200 hover:bg-white/5"
+              isOnTabbedShell && activeTab === "training" ? "bg-blue-500/15 text-blue-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
             }`}
           >
             <PlayCircle size={18} /> Training Videos
@@ -270,7 +270,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
           <Link
             href="/dashboard/help"
             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-              pathname === "/dashboard/help" ? "bg-blue-500/15 text-blue-300" : "text-slate-500 hover:text-slate-200 hover:bg-white/5"
+              pathname === "/dashboard/help" ? "bg-blue-500/15 text-blue-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
             }`}
           >
             <LifeBuoy size={18} /> Help &amp; FAQ
@@ -284,7 +284,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
           <button
             onClick={() => goToTab("settings")}
             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-              isOnTabbedShell && activeTab === "settings" ? "bg-blue-500/15 text-blue-300" : "text-slate-500 hover:text-slate-200 hover:bg-white/5"
+              isOnTabbedShell && activeTab === "settings" ? "bg-blue-500/15 text-blue-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
             }`}
           >
             <Settings size={18} /> Settings

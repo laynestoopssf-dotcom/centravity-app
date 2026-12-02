@@ -509,8 +509,8 @@ export default function AgentDashboardTab() {
   if (status === "loading") {
     return (
       <div className="flex flex-col items-center justify-center py-24 px-4">
-        <Loader2 className="h-10 w-10 animate-spin text-indigo-600" aria-hidden="true" />
-        <p className="mt-6 text-sm font-semibold text-gray-500">Assembling your Agent Dashboard…</p>
+        <Loader2 className="h-10 w-10 animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+        <p className="mt-6 text-sm font-semibold text-gray-500 dark:text-slate-400">Assembling your Agent Dashboard…</p>
       </div>
     );
   }
@@ -519,8 +519,8 @@ export default function AgentDashboardTab() {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <ShieldAlert className="h-10 w-10 text-amber-500" aria-hidden="true" />
-        <h1 className="text-xl font-black text-gray-900">Owners Only</h1>
-        <p className="max-w-md text-sm font-semibold text-gray-500">
+        <h1 className="text-xl font-black text-gray-900 dark:text-slate-100">Owners Only</h1>
+        <p className="max-w-md text-sm font-semibold text-gray-500 dark:text-slate-400">
           The Agent Dashboard is reserved for this agency&apos;s Owner. If you believe you should have access, ask your agency owner to check your role in Settings → Team.
         </p>
         <button
@@ -537,7 +537,7 @@ export default function AgentDashboardTab() {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <AlertCircle className="h-10 w-10 text-red-500" aria-hidden="true" />
-        <p className="max-w-md text-sm font-semibold text-gray-500">{errorMsg || "We couldn't load the Agent Dashboard."}</p>
+        <p className="max-w-md text-sm font-semibold text-gray-500 dark:text-slate-400">{errorMsg || "We couldn't load the Agent Dashboard."}</p>
       </div>
     );
   }
@@ -546,13 +546,13 @@ export default function AgentDashboardTab() {
     <div className="max-w-6xl mx-auto space-y-8">
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 mb-3">
+          <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 dark:bg-indigo-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-3">
             <Crown size={14} /> Agent Dashboard · Owner Command Center
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-gray-900">
+          <h1 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-slate-100">
             {ownerFirstName ? `${ownerFirstName}'s` : "Your"} Master Command Center
           </h1>
-          <p className="text-gray-500 mt-2 max-w-2xl">
+          <p className="text-gray-500 dark:text-slate-400 mt-2 max-w-2xl">
             Everything the standalone Year-to-Date (YTD) Projections and Revenue &amp; Additional Earned Comp tabs used to
             show, combined into one continuous view — macro pacing at the top, flowing down into what it means for
             cash flow and next year&apos;s Additional Earned Comp (AEC) tier.
@@ -565,7 +565,7 @@ export default function AgentDashboardTab() {
             <select
               value={officeFilter}
               onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full p-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-600 shadow-sm"
+              className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl text-sm font-bold text-gray-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-600 shadow-sm"
             >
               <option value="all">🌍 All Locations</option>
               {offices.map((o: any) => (

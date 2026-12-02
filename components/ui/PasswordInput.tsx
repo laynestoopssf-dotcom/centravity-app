@@ -22,7 +22,7 @@ interface PasswordInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEle
 export default function PasswordInput({
   className = "",
   wrapperClassName = "",
-  iconClassName = "text-gray-400 hover:text-gray-600",
+  iconClassName = "text-gray-400 hover:text-gray-600 dark:hover:text-slate-400",
   ...rest
 }: PasswordInputProps) {
   const [visible, setVisible] = useState(false);

@@ -45,10 +45,10 @@ interface SparringSessionRow {
 const MAX_SESSIONS = 100;
 
 function scoreTone(score: number | null): string {
-  if (score == null) return "bg-gray-100 text-gray-500";
-  if (score >= 8) return "bg-emerald-100 text-emerald-700";
-  if (score >= 5) return "bg-amber-100 text-amber-700";
-  return "bg-red-100 text-red-700";
+  if (score == null) return "bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400";
+  if (score >= 8) return "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+  if (score >= 5) return "bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300";
+  return "bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-300";
 }
 
 export default function SparringHistoryPanel({ profile, team, isManagerLevel, onStartSession }: SparringHistoryPanelProps) {
@@ -97,7 +97,7 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-gray-900 flex items-center gap-2">
+          <h3 className="font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2">
             <Swords size={18} className="text-rose-600" /> Sparring History
           </h3>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -107,7 +107,7 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
       </div>
 
       {tableMissing ? (
-        <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg p-3">
           Sparring History isn&apos;t set up yet — the <code>sparring_sessions</code> migration hasn&apos;t been applied.
         </p>
       ) : loading ? (
@@ -115,11 +115,11 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
           <Loader2 size={16} className="animate-spin" /> Loading sessions...
         </div>
       ) : sessions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-center py-16 bg-white rounded-2xl border border-gray-100 shadow-sm">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+        <div className="flex flex-col items-center justify-center text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400">
             <Swords size={26} />
           </div>
-          <p className="text-sm font-bold text-gray-700">No sparring sessions found. Jump in the ring!</p>
+          <p className="text-sm font-bold text-gray-700 dark:text-slate-300">No sparring sessions found. Jump in the ring!</p>
           <p className="text-xs text-gray-400 mt-1 max-w-sm">
             Finish and grade a session in the Sparring Ring and it&apos;ll show up here with your score and AI feedback.
           </p>
@@ -135,7 +135,7 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {sessions.map((s) => (
-            <div key={s.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col">
+            <div key={s.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5 flex flex-col">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                   {new Date(s.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
@@ -145,19 +145,19 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
                 </span>
               </div>
               <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded-lg">
+                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 rounded-lg">
                   {s.product_line || "General"}
                 </span>
                 {isManagerLevel && (
-                  <span className="text-xs font-semibold text-gray-500">{nameById.get(s.user_id) || "Teammate"}</span>
+                  <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">{nameById.get(s.user_id) || "Teammate"}</span>
                 )}
               </div>
-              <p className="text-sm text-gray-600 leading-relaxed flex-1 line-clamp-4">
+              <p className="text-sm text-gray-600 dark:text-slate-400 leading-relaxed flex-1 line-clamp-4">
                 {s.summary || "No summary available."}
               </p>
               <button
                 onClick={() => setExpandedSession(s)}
-                className="mt-4 flex items-center justify-center gap-1.5 text-xs font-bold text-gray-500 hover:text-indigo-600 border border-gray-200 hover:border-indigo-200 rounded-lg px-3 py-2 transition-colors"
+                className="mt-4 flex items-center justify-center gap-1.5 text-xs font-bold text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-200 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-500/50 rounded-lg px-3 py-2 transition-colors"
               >
                 <MessageSquare size={14} /> View Transcript
               </button>
@@ -172,10 +172,10 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
           onClick={() => setExpandedSession(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] flex flex-col"
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-gray-100 flex items-start justify-between gap-3">
+            <div className="p-5 border-b border-gray-100 dark:border-slate-800 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                   {new Date(expandedSession.created_at).toLocaleDateString(undefined, {
@@ -192,15 +192,15 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
               </div>
               <button
                 onClick={() => setExpandedSession(null)}
-                className="text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 transition-colors shrink-0"
                 aria-label="Close transcript"
               >
                 <X size={20} />
               </button>
             </div>
-            <div className="p-5 overflow-y-auto space-y-3 flex-1 bg-gray-50/50">
+            <div className="p-5 overflow-y-auto space-y-3 flex-1 bg-gray-50/50 dark:bg-slate-800/50">
               {expandedSession.summary && (
-                <p className="text-sm text-gray-700 bg-white border border-gray-200 rounded-xl p-3 italic">
+                <p className="text-sm text-gray-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-3 italic">
                   {expandedSession.summary}
                 </p>
               )}
@@ -214,11 +214,11 @@ export default function SparringHistoryPanel({ profile, team, isManagerLevel, on
                   <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                     <div
                       className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
-                        m.role === "user" ? "bg-blue-600 text-white" : "bg-white border border-gray-200 text-gray-800"
+                        m.role === "user" ? "bg-blue-600 text-white" : "bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-800 dark:text-slate-200"
                       }`}
                     >
                       {gradeLine && (
-                        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 mb-1.5">{gradeLine}</p>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1.5">{gradeLine}</p>
                       )}
                       <p className="whitespace-pre-wrap leading-relaxed">{rest.join("\n").trim()}</p>
                     </div>

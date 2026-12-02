@@ -42,7 +42,7 @@ function SelectAllCheckbox({ visibleIds, selection }: { visibleIds: string[]; se
       checked={allSelected}
       onChange={() => selection.toggleAll(visibleIds)}
       aria-label="Select all rows"
-      className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+      className="w-4 h-4 rounded border-gray-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 cursor-pointer"
     />
   );
 }
@@ -54,7 +54,7 @@ function RowCheckbox({ id, selection }: { id: string; selection: RowSelection })
       checked={selection.selected.has(id)}
       onChange={(e) => { e.stopPropagation(); selection.toggle(id); }}
       aria-label="Select row"
-      className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+      className="w-4 h-4 rounded border-gray-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 cursor-pointer"
     />
   );
 }
@@ -256,12 +256,12 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
     switch (type) {
       case 'touchpoint':
         return communicationMethod === 'text'
-          ? { text: '💬 TEXT', className: 'bg-indigo-100 text-indigo-800' }
-          : { text: '📞 CALL', className: 'bg-blue-100 text-blue-800' };
-      case 'inbound_call': return { text: 'INBOUND CALL', className: 'bg-sky-100 text-sky-800' };
-      case 'contact': return { text: '🗣️ CONVO', className: 'bg-emerald-100 text-emerald-800' };
-      case 'complex_res': return { text: 'COMPLEX RESOLUTION', className: 'bg-amber-100 text-amber-800' };
-      case 'cross_sell': return { text: 'CROSS-SELL', className: 'bg-emerald-100 text-emerald-800' };
+          ? { text: '💬 TEXT', className: 'bg-indigo-100 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300' }
+          : { text: '📞 CALL', className: 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300' };
+      case 'inbound_call': return { text: 'INBOUND CALL', className: 'bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300' };
+      case 'contact': return { text: '🗣️ CONVO', className: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' };
+      case 'complex_res': return { text: 'COMPLEX RESOLUTION', className: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300' };
+      case 'cross_sell': return { text: 'CROSS-SELL', className: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' };
       default: return { text: type?.toUpperCase() || 'ACTIVITY', className: 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200' };
     }
   };
@@ -272,11 +272,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
     const colCount = showProducer ? 5 : 4;
     return (
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 flex justify-between items-center gap-3">
-           <h3 className="text-lg font-bold text-emerald-900 flex items-center gap-2"><span aria-hidden>🗣️</span> Convos</h3>
+         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 dark:bg-emerald-500/10 flex justify-between items-center gap-3">
+           <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2"><span aria-hidden>🗣️</span> Convos</h3>
            <div className="flex items-center gap-2">
              <DeleteSelectedButton selection={contactSelection} onDelete={deleteActivitiesBulk} />
-             <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">{contactActivities.length} Records</span>
+             <span className="bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">{contactActivities.length} Records</span>
            </div>
          </div>
          <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -295,8 +295,8 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>}
                        <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                        <td className="px-6 py-4 text-right">
-                         <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                         <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                         <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                         <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                        </td>
                      </tr>
                    );
@@ -318,7 +318,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm p-6 mb-6">
         <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-          <div className="flex items-center gap-2"><Filter size={20} className="text-gray-500 dark:text-slate-400" /><h3 className="font-bold text-gray-800">Filters:</h3></div>
+          <div className="flex items-center gap-2"><Filter size={20} className="text-gray-500 dark:text-slate-400" /><h3 className="font-bold text-gray-800 dark:text-slate-200">Filters:</h3></div>
           <div className="flex flex-wrap gap-4 items-center">
             
             {isManagerLevelRole(profile?.role) && (
@@ -344,7 +344,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
             <button 
               onClick={fetchLedgerData} 
               disabled={ledgerLoading}
-              className="flex items-center gap-2 text-sm font-bold bg-white dark:bg-slate-900 border border-gray-300 text-gray-700 dark:text-slate-200 px-4 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 shadow-sm transition-colors focus:ring-2 focus:ring-blue-600 outline-none disabled:opacity-50"
+              className="flex items-center gap-2 text-sm font-bold bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 px-4 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 shadow-sm transition-colors focus:ring-2 focus:ring-blue-600 outline-none disabled:opacity-50"
             >
               <RefreshCw size={16} className={ledgerLoading ? "animate-spin" : ""} /> 
               {ledgerLoading ? "Refreshing..." : "Refresh"}
@@ -358,17 +358,17 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400">Total Touches</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-slate-100">{totalTouches.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {totalOutbound} Out</span><span className="mx-2 text-gray-300 dark:text-slate-600">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {totalInbound} In</span></p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {totalOutbound} Out</span><span className="mx-2 text-gray-300 dark:text-slate-400">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {totalInbound} In</span></p>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>📞</span> Calls</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-slate-100">{totalCalls.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {outboundCalls} Out</span><span className="mx-2 text-gray-300 dark:text-slate-600">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {inboundCalls} In</span><span className="ml-2 text-gray-500 dark:text-slate-400">&middot; {touchPct(totalCalls)}%</span></p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {outboundCalls} Out</span><span className="mx-2 text-gray-300 dark:text-slate-400">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {inboundCalls} In</span><span className="ml-2 text-gray-500 dark:text-slate-400">&middot; {touchPct(totalCalls)}%</span></p>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>💬</span> Texts</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-slate-100">{totalTexts.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {outboundTexts} Out</span><span className="mx-2 text-gray-300 dark:text-slate-600">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {inboundTexts} In</span><span className="ml-2 text-gray-500 dark:text-slate-400">&middot; {touchPct(totalTexts)}%</span></p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {outboundTexts} Out</span><span className="mx-2 text-gray-300 dark:text-slate-400">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {inboundTexts} In</span><span className="ml-2 text-gray-500 dark:text-slate-400">&middot; {touchPct(totalTexts)}%</span></p>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>🗣️</span> Convos</p>
@@ -383,11 +383,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
         /* ----------------------------------------------------- */
         <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-blue-900 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600"/> Outbound Touches</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 dark:bg-blue-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600 dark:text-blue-400"/> Outbound Touches</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={serviceOutboundTouchSelection} onDelete={deleteActivitiesBulk} />
-                 <span className="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full">{serviceOutboundTouches.length} Records</span>
+                 <span className="bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300 text-xs font-bold px-3 py-1 rounded-full">{serviceOutboundTouches.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -398,13 +398,13 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={4} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : serviceOutboundTouches.length === 0 ? (<tr><td colSpan={4} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No outbound touches logged.</td></tr>) : (
                      serviceOutboundTouches.map((act: any) => (
-                       <tr key={act.id} className="hover:bg-blue-50/50 transition-colors">
+                       <tr key={act.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={serviceOutboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${activityTypeLabel(act.activity_type, act.communication_method).className}`}>{activityTypeLabel(act.activity_type, act.communication_method).text}</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -415,11 +415,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-sky-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-sky-900 flex items-center gap-2"><PhoneCall size={20} className="text-sky-600"/> Inbound Touches</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-sky-50/30 dark:bg-sky-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-sky-900 dark:text-sky-300 flex items-center gap-2"><PhoneCall size={20} className="text-sky-600"/> Inbound Touches</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={serviceInboundTouchSelection} onDelete={deleteActivitiesBulk} />
-                 <span className="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full">{serviceInboundTouches.length} Records</span>
+                 <span className="bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 text-xs font-bold px-3 py-1 rounded-full">{serviceInboundTouches.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -430,13 +430,13 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={4} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : serviceInboundTouches.length === 0 ? (<tr><td colSpan={4} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No inbound touches logged.</td></tr>) : (
                      serviceInboundTouches.map((act: any) => (
-                       <tr key={act.id} className="hover:bg-sky-50/50 transition-colors">
+                       <tr key={act.id} className="hover:bg-sky-50/50 dark:hover:bg-sky-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={serviceInboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                         <td className="px-6 py-4"><span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-100 text-sky-800">INBOUND CALL</span></td>
+                         <td className="px-6 py-4"><span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300">INBOUND CALL</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -449,11 +449,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           {renderContactsTable(false)}
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-amber-900 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 dark:bg-amber-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={serviceResolutionSelection} onDelete={deletePoliciesBulk} />
-                 <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">{serviceResolutions.length} Records</span>
+                 <span className="bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold px-3 py-1 rounded-full">{serviceResolutions.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -470,18 +470,18 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={5} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : serviceResolutions.length === 0 ? (<tr><td colSpan={5} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No resolutions logged.</td></tr>) : (
                      serviceResolutions.map((pol: any) => (
-                       <tr key={pol.id} className="hover:bg-amber-50/50 transition-colors">
+                       <tr key={pol.id} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={serviceResolutionSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4">
-                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'positive' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'positive' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300'}`}>
                              {pol.status.toUpperCase()}
                            </span>
                          </td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditResolution(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditResolution(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -492,11 +492,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-emerald-900 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Policies (Quoted, Bound & Issued)</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 dark:bg-emerald-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Policies (Quoted, Bound & Issued)</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={servicePolicySelection} onDelete={deletePoliciesBulk} />
-                 <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">{servicePolicies.length} Records</span>
+                 <span className="bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">{servicePolicies.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -507,25 +507,25 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : servicePolicies.length === 0 ? (<tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No policies found.</td></tr>) : (
                      servicePolicies.map((pol: any) => (
-                       <tr key={pol.id} className="hover:bg-emerald-50/50 transition-colors">
+                       <tr key={pol.id} className="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={servicePolicySelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleDateString()}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-emerald-600">${Number(pol.premium_amount).toLocaleString()}</div></td>
                          <td className="px-6 py-4">
                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold 
-                              ${pol.status === 'issued' ? 'bg-blue-100 text-blue-800' : 
-                                pol.status === 'bound' ? 'bg-emerald-100 text-emerald-800' : 
-                                pol.status === 'not_taken' ? 'bg-red-100 text-red-800' :
-                                pol.status === 'not_sold' ? 'bg-amber-100 text-amber-800' :
-                                'bg-purple-100 text-purple-800'}`
+                              ${pol.status === 'issued' ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300' : 
+                                pol.status === 'bound' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 
+                                pol.status === 'not_taken' ? 'bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300' :
+                                pol.status === 'not_sold' ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300' :
+                                'bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-300'}`
                             }>
                               {pol.status === 'not_taken' ? 'DECLINED' : pol.status === 'not_sold' ? 'NOT SOLD' : pol.status.toUpperCase()}
                             </span>
                          </td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -541,11 +541,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
         /* ----------------------------------------------------- */
         <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-emerald-900 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Bound Policies</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 dark:bg-emerald-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Bound Policies</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={boundSelection} onDelete={deletePoliciesBulk} />
-                 <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">{boundPolicies.length} Records</span>
+                 <span className="bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">{boundPolicies.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -556,17 +556,17 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={8} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : boundPolicies.length === 0 ? (<tr><td colSpan={8} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No bound policies found.</td></tr>) : (
                      boundPolicies.map((pol: any) => (
-                       <tr key={pol.id} className="hover:bg-emerald-50/50 transition-colors">
+                       <tr key={pol.id} className="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={boundSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleDateString()}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
-                         <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.bound_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-600 font-bold" title="Logged before Bound Origin was tracked">&mdash;</span>; })()}</td>
+                         <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.bound_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-400 font-bold" title="Logged before Bound Origin was tracked">&mdash;</span>; })()}</td>
                          <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-emerald-600">${Number(pol.premium_amount).toLocaleString()}</div></td>
-                         <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'issued' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}`}>{pol.status.toUpperCase()}</span></td>
+                         <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'issued' ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'}`}>{pol.status.toUpperCase()}</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -577,11 +577,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-purple-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-purple-900 flex items-center gap-2"><FileText size={20} className="text-purple-600"/> Quotes</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-purple-50/30 dark:bg-purple-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-purple-900 dark:text-purple-300 flex items-center gap-2"><FileText size={20} className="text-purple-600 dark:text-purple-400"/> Quotes</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={quoteSelection} onDelete={deletePoliciesBulk} />
-                 <span className="bg-purple-100 text-purple-800 text-xs font-bold px-3 py-1 rounded-full">{quotedPolicies.length} Records</span>
+                 <span className="bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-300 text-xs font-bold px-3 py-1 rounded-full">{quotedPolicies.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -592,16 +592,16 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={7} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : quotedPolicies.length === 0 ? (<tr><td colSpan={7} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No quotes found.</td></tr>) : (
                      quotedPolicies.map((pol: any) => (
-                       <tr key={pol.id} className="hover:bg-purple-50/50 transition-colors">
+                       <tr key={pol.id} className="hover:bg-purple-50/50 dark:hover:bg-purple-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={quoteSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleDateString()}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
-                         <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.quote_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-600 font-bold" title="Logged before Quote Origin was tracked">&mdash;</span>; })()}</td>
-                         <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-purple-600">${Number(pol.premium_amount).toLocaleString()}</div></td>
+                         <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.quote_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-400 font-bold" title="Logged before Quote Origin was tracked">&mdash;</span>; })()}</td>
+                         <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-purple-600 dark:text-purple-400">${Number(pol.premium_amount).toLocaleString()}</div></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditPolicy(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -612,11 +612,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-amber-900 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 dark:bg-amber-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={resolutionSelection} onDelete={deletePoliciesBulk} />
-                 <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">{standardResolutions.length} Records</span>
+                 <span className="bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold px-3 py-1 rounded-full">{standardResolutions.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -634,19 +634,19 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                  <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                    {ledgerLoading ? (<tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : standardResolutions.length === 0 ? (<tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No resolutions logged.</td></tr>) : (
                      standardResolutions.map((pol: any) => (
-                       <tr key={pol.id} className="hover:bg-amber-50/50 transition-colors">
+                       <tr key={pol.id} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={resolutionSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4">
-                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'positive' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'positive' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300'}`}>
                              {pol.status.toUpperCase()}
                            </span>
                          </td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditResolution(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditResolution(pol)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deletePolicy(pol.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                      ))
@@ -657,11 +657,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-blue-900 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600"/> Outbound Touches</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 dark:bg-blue-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600 dark:text-blue-400"/> Outbound Touches</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={outboundTouchSelection} onDelete={deleteActivitiesBulk} />
-                 <span className="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full">{outboundTouches.length} Records</span>
+                 <span className="bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300 text-xs font-bold px-3 py-1 rounded-full">{outboundTouches.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -674,14 +674,14 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                      outboundTouches.map((act: any) => {
                        const label = activityTypeLabel(act.activity_type, act.communication_method);
                        return (
-                       <tr key={act.id} className="hover:bg-blue-50/50 transition-colors">
+                       <tr key={act.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={outboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                        );
@@ -693,11 +693,11 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-sky-50/30 flex justify-between items-center gap-3">
-               <h3 className="text-lg font-bold text-sky-900 flex items-center gap-2"><PhoneCall size={20} className="text-sky-600"/> Inbound Touches</h3>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-sky-50/30 dark:bg-sky-500/10 flex justify-between items-center gap-3">
+               <h3 className="text-lg font-bold text-sky-900 dark:text-sky-300 flex items-center gap-2"><PhoneCall size={20} className="text-sky-600"/> Inbound Touches</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={inboundTouchSelection} onDelete={deleteActivitiesBulk} />
-                 <span className="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full">{inboundTouches.length} Records</span>
+                 <span className="bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 text-xs font-bold px-3 py-1 rounded-full">{inboundTouches.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -710,14 +710,14 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                      inboundTouches.map((act: any) => {
                        const label = activityTypeLabel(act.activity_type, act.communication_method);
                        return (
-                       <tr key={act.id} className="hover:bg-sky-50/50 transition-colors">
+                       <tr key={act.id} className="hover:bg-sky-50/50 dark:hover:bg-sky-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={inboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                        );
@@ -742,7 +742,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2"><PhoneCall size={20} className="text-gray-500 dark:text-slate-400"/> Other Activity</h3>
                <div className="flex items-center gap-2">
                  <DeleteSelectedButton selection={activitySelection} onDelete={deleteActivitiesBulk} />
-                 <span className="bg-gray-200 text-gray-700 dark:text-slate-200 text-xs font-bold px-3 py-1 rounded-full">{callsAndTouches.length} Records</span>
+                 <span className="bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 text-xs font-bold px-3 py-1 rounded-full">{callsAndTouches.length} Records</span>
                </div>
              </div>
              <div className="overflow-x-auto max-h-80 overflow-y-auto">
@@ -760,8 +760,8 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                          <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
-                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 transition-colors p-2 hover:bg-blue-50 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
-                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                           <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
+                           <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                          </td>
                        </tr>
                        );
@@ -797,13 +797,13 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Product Line</label>
-                      <input type="text" value={editingEntry.productLine} disabled className="w-full p-2.5 bg-gray-100 dark:bg-slate-700 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold text-gray-500 dark:text-slate-400 cursor-not-allowed" />
+                      <input type="text" value={editingEntry.productLine} disabled className="w-full p-2.5 bg-gray-100 dark:bg-slate-700 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold text-gray-500 dark:text-slate-300 cursor-not-allowed" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Premium Amount</label>
-                      <FormattedNumberInput allowDecimal value={editingEntry.premiumAmount} onChange={v => setEditingEntry({ ...editingEntry, premiumAmount: v === '' ? 0 : v })} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600" />
+                      <FormattedNumberInput allowDecimal value={editingEntry.premiumAmount} onChange={v => setEditingEntry({ ...editingEntry, premiumAmount: v === '' ? 0 : v })} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:text-slate-100" />
                     </div>
                     {editingEntry.billingFrequency ? (
                       <div>
@@ -842,8 +842,8 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                   <div>
                     <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Sentiment</label>
                     <div className="flex gap-3">
-                      <button type="button" onClick={() => setEditingEntry({ ...editingEntry, status: 'negative' })} className={`flex-1 py-2.5 rounded-lg border-2 font-bold text-sm transition-all ${editingEntry.status === 'negative' ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>Negative</button>
-                      <button type="button" onClick={() => setEditingEntry({ ...editingEntry, status: 'positive' })} className={`flex-1 py-2.5 rounded-lg border-2 font-bold text-sm transition-all ${editingEntry.status === 'positive' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>Positive</button>
+                      <button type="button" onClick={() => setEditingEntry({ ...editingEntry, status: 'negative' })} className={`flex-1 py-2.5 rounded-lg border-2 font-bold text-sm transition-all ${editingEntry.status === 'negative' ? 'border-red-500 bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300' : 'border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>Negative</button>
+                      <button type="button" onClick={() => setEditingEntry({ ...editingEntry, status: 'positive' })} className={`flex-1 py-2.5 rounded-lg border-2 font-bold text-sm transition-all ${editingEntry.status === 'positive' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>Positive</button>
                     </div>
                   </div>
                 </>
@@ -862,7 +862,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
             </div>
 
             <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
-              <button type="button" onClick={() => setEditingEntry(null)} disabled={isSavingEdit} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 transition-colors disabled:opacity-50">Cancel</button>
+              <button type="button" onClick={() => setEditingEntry(null)} disabled={isSavingEdit} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50">Cancel</button>
               <button type="button" onClick={saveEdit} disabled={isSavingEdit} className="flex-1 py-3 px-4 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50">{isSavingEdit ? 'Saving...' : 'Save Changes'}</button>
             </div>
           </div>

@@ -150,11 +150,11 @@ const TARGET_LINES: {
 ];
 
 const inputBase =
-  "w-16 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30";
+  "w-16 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30";
 const premiumInputBase =
-  "w-24 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30";
+  "w-24 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30";
 const pctInputBase =
-  "w-16 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30";
+  "w-16 rounded border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-center text-xs font-bold text-gray-900 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none transition focus:border-emerald-500 dark:focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30";
 
 function numberInput(
   value: number | "",
@@ -511,7 +511,7 @@ export default function HistoricalYtdEditor({
         ) : (
           <>
             {/* ---- Per-producer YTD Starting Line (Step 3) ---- */}
-            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400 mb-2">
               YTD Starting Line — per producer
             </p>
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-800 mb-8">
@@ -543,10 +543,10 @@ export default function HistoricalYtdEditor({
                   <tr>
                     {YTD_LINES.map((line) => (
                       <React.Fragment key={line.label}>
-                        <th className="border-b border-l border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400 dark:text-slate-500">
+                        <th className="border-b border-l border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400 dark:text-slate-400">
                           Apps
                         </th>
-                        <th className="border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400 dark:text-slate-500">
+                        <th className="border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400 dark:text-slate-400">
                           Premium ($)
                         </th>
                       </React.Fragment>
@@ -570,7 +570,7 @@ export default function HistoricalYtdEditor({
                         )}
                         <p
                           className={`text-[10px] font-semibold uppercase tracking-wide ${
-                            row.isOwner ? "text-purple-600 dark:text-purple-400" : "text-gray-400 dark:text-slate-500"
+                            row.isOwner ? "text-purple-600 dark:text-purple-400" : "text-gray-400 dark:text-slate-400"
                           }`}
                         >
                           {row.roleLabel}
@@ -612,7 +612,7 @@ export default function HistoricalYtdEditor({
             </div>
 
             {/* ---- Agency Baseline (Step 4) ---- */}
-            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400 mb-2">
               Agency Baseline — book size at onboarding
             </p>
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-800 mb-8">
@@ -653,7 +653,7 @@ export default function HistoricalYtdEditor({
                       <td className="border-b border-l border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                         {line.retention
                           ? numberInput(baseline[line.retention], (v) => updateBaseline(line.retention as keyof BaselineAndGoals, v), pctInputBase, "0.1")
-                          : <span className="block text-center text-[11px] text-gray-300 dark:text-slate-600">—</span>}
+                          : <span className="block text-center text-[11px] text-gray-300 dark:text-slate-400">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -662,7 +662,7 @@ export default function HistoricalYtdEditor({
             </div>
 
             {/* ---- Annual Targets & Compensation (Step 5) ---- */}
-            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400 mb-2">
               Annual Targets &amp; Compensation
             </p>
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-800">
@@ -692,7 +692,7 @@ export default function HistoricalYtdEditor({
                       <td className="border-b border-l border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                         {line.baseComp
                           ? numberInput(baseline[line.baseComp], (v) => updateBaseline(line.baseComp as keyof BaselineAndGoals, v), pctInputBase, "0.1")
-                          : <span className="block text-center text-[11px] text-gray-300 dark:text-slate-600">—</span>}
+                          : <span className="block text-center text-[11px] text-gray-300 dark:text-slate-400">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -702,7 +702,7 @@ export default function HistoricalYtdEditor({
                     </td>
                     <td colSpan={2} className="border-b border-l border-gray-100 dark:border-slate-800 px-1.5 py-1.5 text-center">
                       {numberInput(baseline.agencyVcTotal, (v) => updateBaseline("agencyVcTotal", v), pctInputBase, "0.1")}
-                      <span className="ml-2 text-[10px] text-gray-400 dark:text-slate-500">%</span>
+                      <span className="ml-2 text-[10px] text-gray-400 dark:text-slate-400">%</span>
                     </td>
                   </tr>
                 </tbody>
@@ -758,7 +758,7 @@ export default function HistoricalYtdEditor({
               </p>
             )}
 
-            <p className="text-[11px] text-gray-400 dark:text-slate-500 mb-4">
+            <p className="text-[11px] text-gray-400 dark:text-slate-400 mb-4">
               This immediately overwrites their password. Share it with them securely — they should
               change it after logging in.
             </p>

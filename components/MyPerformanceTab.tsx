@@ -186,7 +186,7 @@ export default function MyPerformanceTab({
             <div>
               <div className="flex justify-between text-sm font-bold mb-2">
                 <span className="text-gray-700 dark:text-slate-200">Premium Pacing</span>
-                <span className="text-blue-600">${stats.monthPremium.toLocaleString()} / ${monthlyPremTarget.toLocaleString()}</span>
+                <span className="text-blue-600 dark:text-blue-400">${stats.monthPremium.toLocaleString()} / ${monthlyPremTarget.toLocaleString()}</span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
                 <div className="bg-blue-500 h-3 rounded-full transition-all duration-1000" style={{ width: `${calcProgress(stats.monthPremium, monthlyPremTarget)}%` }}></div>
@@ -238,13 +238,13 @@ export default function MyPerformanceTab({
         {/* Conversion cards: Touch-to-Contact, Contact-to-Quote, Touch-to-Quote, then Quote-to-Bind below. All
             ratios are zero-guarded and capped at 100% (utils/ratioMath.ts). */}
         {([
-          { key: 'touchToContact', title: 'Touch-to-Convo Conversion', icon: <PhoneCall className="text-blue-500" size={20}/>, bar: 'bg-blue-500', ytdText: 'text-blue-700',
+          { key: 'touchToContact', title: 'Touch-to-Convo Conversion', icon: <PhoneCall className="text-blue-500" size={20}/>, bar: 'bg-blue-500', ytdText: 'text-blue-700 dark:text-blue-300',
             num: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, numLabel: 'Convos',
             den: { week: stats.weekTouches, month: stats.monthTouches, qtd: stats.qtdTouches, ytd: stats.ytdTouches }, denLabel: 'Touches' },
-          { key: 'contactToQuote', title: 'Convo-to-Quote Conversion', icon: <Activity className="text-emerald-500" size={20}/>, bar: 'bg-emerald-500', ytdText: 'text-emerald-700',
+          { key: 'contactToQuote', title: 'Convo-to-Quote Conversion', icon: <Activity className="text-emerald-500" size={20}/>, bar: 'bg-emerald-500', ytdText: 'text-emerald-700 dark:text-emerald-300',
             num: { week: stats.weekQuotes, month: stats.monthQuotes, qtd: stats.qtdQuotes, ytd: stats.ytdQuotes }, numLabel: 'Quotes',
             den: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, denLabel: 'Convos' },
-          { key: 'touchToQuote', title: 'Touch-to-Quote Conversion', icon: <TrendingUp className="text-sky-500" size={20}/>, bar: 'bg-sky-500', ytdText: 'text-sky-700',
+          { key: 'touchToQuote', title: 'Touch-to-Quote Conversion', icon: <TrendingUp className="text-sky-500" size={20}/>, bar: 'bg-sky-500', ytdText: 'text-sky-700 dark:text-sky-300',
             num: { week: stats.weekQuotes, month: stats.monthQuotes, qtd: stats.qtdQuotes, ytd: stats.ytdQuotes }, numLabel: 'Quotes',
             den: { week: stats.weekTouches, month: stats.monthTouches, qtd: stats.qtdTouches, ytd: stats.ytdTouches }, denLabel: 'Touches' },
         ] as const).map((card) => (
@@ -297,7 +297,7 @@ export default function MyPerformanceTab({
              <div className="p-4 bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-800 rounded-xl relative overflow-hidden">
                 <div className="absolute right-0 top-0 h-full w-1.5 bg-indigo-500"></div>
                 <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Year to Date</p>
-                <p className="text-2xl font-black text-indigo-700 mb-2">{safePercent(stats.ytdBound, stats.ytdQuotes)}%</p>
+                <p className="text-2xl font-black text-indigo-700 dark:text-indigo-300 mb-2">{safePercent(stats.ytdBound, stats.ytdQuotes)}%</p>
                 <p className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">{stats.ytdBound} Bound / {stats.ytdQuotes} Quotes</p>
              </div>
           </div>
@@ -314,7 +314,7 @@ export default function MyPerformanceTab({
           <div className="space-y-5">
              <div>
                 <div className="flex justify-between items-end mb-1.5">
-                   <span className="text-xs font-bold text-gray-800">Auto Apps</span>
+                   <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Auto Apps</span>
                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdAutoApps} / {autoTarget}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
@@ -323,7 +323,7 @@ export default function MyPerformanceTab({
              </div>
              <div>
                 <div className="flex justify-between items-end mb-1.5">
-                   <span className="text-xs font-bold text-gray-800">Fire Apps</span>
+                   <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Fire Apps</span>
                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdFireApps} / {fireTarget}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
@@ -332,7 +332,7 @@ export default function MyPerformanceTab({
              </div>
              <div>
                 <div className="flex justify-between items-end mb-1.5">
-                   <span className="text-xs font-bold text-gray-800">Commercial Apps</span>
+                   <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Commercial Apps</span>
                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdCommApps} / {commTarget}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
@@ -341,7 +341,7 @@ export default function MyPerformanceTab({
              </div>
              <div>
                 <div className="flex justify-between items-end mb-1.5">
-                   <span className="text-xs font-bold text-gray-800">Life Apps</span>
+                   <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Life Apps</span>
                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdLifeApps} / {annualLifeAppTarget}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
@@ -350,7 +350,7 @@ export default function MyPerformanceTab({
              </div>
              <div>
                 <div className="flex justify-between items-end mb-1.5">
-                   <span className="text-xs font-bold text-gray-800">Health Apps</span>
+                   <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Health Apps</span>
                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdHealthApps} / {healthTarget}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">

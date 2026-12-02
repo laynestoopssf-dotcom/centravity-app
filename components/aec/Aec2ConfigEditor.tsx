@@ -72,7 +72,7 @@ export function NullableNumberInput({
 
 const cellInput =
   "w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-sm font-bold text-gray-900 dark:text-slate-100 placeholder:text-gray-300 dark:placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-500/30";
-const naCell = "w-full p-2 rounded-lg text-xs font-bold text-center text-gray-400 dark:text-slate-500 bg-gray-100 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800 select-none";
+const naCell = "w-full p-2 rounded-lg text-xs font-bold text-center text-gray-400 dark:text-slate-400 bg-gray-100 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800 select-none";
 const labelCls = "block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1";
 
 /**
@@ -194,7 +194,7 @@ export default function Aec2ConfigEditor({
                       {spec.label}
                       {spec.gated && <span className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 dark:bg-amber-900/30 rounded px-1">Gated</span>}
                     </p>
-                    <p className="text-[10px] text-gray-400 dark:text-slate-500">
+                    <p className="text-[10px] text-gray-400 dark:text-slate-400">
                       {spec.source}
                       {spec.unit === "dollars" ? " ($)" : ""}
                     </p>
@@ -235,7 +235,7 @@ export default function Aec2ConfigEditor({
           </tbody>
         </table>
       </div>
-      <p className="text-[10px] text-gray-400 dark:text-slate-500">
+      <p className="text-[10px] text-gray-400 dark:text-slate-400">
         Leave Min or Max blank to switch a row off. Net Gain Min/Target can be negative. Each row earns linearly from Min (0%) to Max (its Available Rate); Target is a marker only. Life &amp; IPS rows pay only once the FS P&amp;C Production Min is met.
       </p>
     </div>

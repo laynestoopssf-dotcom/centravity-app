@@ -28,14 +28,14 @@ const WhatIfModeToggle = ({ mode, setMode }: { mode: WhatIfMode; setMode: (m: Wh
     <button
       type="button"
       onClick={() => setMode('ytd')}
-      className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors duration-200 ${mode === 'ytd' ? 'text-blue-700' : 'text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-300'}`}
+      className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors duration-200 ${mode === 'ytd' ? 'text-blue-700 dark:text-blue-300' : 'text-gray-400 dark:text-slate-300 hover:text-gray-600 dark:hover:text-slate-300'}`}
     >
       <LineChart size={13} /> YTD Trajectory
     </button>
     <button
       type="button"
       onClick={() => setMode('mtd')}
-      className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors duration-200 ${mode === 'mtd' ? 'text-blue-700' : 'text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-300'}`}
+      className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors duration-200 ${mode === 'mtd' ? 'text-blue-700 dark:text-blue-300' : 'text-gray-400 dark:text-slate-300 hover:text-gray-600 dark:hover:text-slate-300'}`}
     >
       <Gauge size={13} /> Last 30 Days
     </button>
@@ -48,8 +48,8 @@ const WhatIfModeToggle = ({ mode, setMode }: { mode: WhatIfMode; setMode: (m: Wh
 const DateFilterModeBanner = ({ mode, setMode }: { mode: 'written' | 'issued'; setMode: (m: 'written' | 'issued') => void }) => {
   const isIssued = mode === 'issued';
   const theme = isIssued
-    ? { bg: 'bg-emerald-50', border: 'border-emerald-200', accent: 'bg-emerald-500', text: 'text-emerald-800', subtext: 'text-emerald-600/80' }
-    : { bg: 'bg-amber-50', border: 'border-amber-200', accent: 'bg-amber-500', text: 'text-amber-800', subtext: 'text-amber-600/80' };
+    ? { bg: 'bg-emerald-50 dark:bg-emerald-500/10', border: 'border-emerald-200 dark:border-emerald-500/30', accent: 'bg-emerald-500', text: 'text-emerald-800 dark:text-emerald-300', subtext: 'text-emerald-600/80 dark:text-emerald-400' }
+    : { bg: 'bg-amber-50 dark:bg-amber-500/10', border: 'border-amber-200 dark:border-amber-500/30', accent: 'bg-amber-500', text: 'text-amber-800 dark:text-amber-300', subtext: 'text-amber-600/80 dark:text-amber-400' };
 
   return (
     <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl border shadow-sm transition-colors duration-300 ${theme.bg} ${theme.border}`}>
@@ -78,14 +78,14 @@ const DateFilterModeBanner = ({ mode, setMode }: { mode: 'written' | 'issued'; s
         <button
           type="button"
           onClick={() => setMode('written')}
-          className={`relative z-10 flex-1 h-full flex items-center justify-center gap-1.5 text-xs font-bold rounded-full transition-colors duration-200 ${!isIssued ? 'text-amber-700' : 'text-white/90 hover:text-white'}`}
+          className={`relative z-10 flex-1 h-full flex items-center justify-center gap-1.5 text-xs font-bold rounded-full transition-colors duration-200 ${!isIssued ? 'text-amber-700 dark:text-amber-300' : 'text-white/90 hover:text-white'}`}
         >
           <FileSignature size={13} /> Written Date
         </button>
         <button
           type="button"
           onClick={() => setMode('issued')}
-          className={`relative z-10 flex-1 h-full flex items-center justify-center gap-1.5 text-xs font-bold rounded-full transition-colors duration-200 ${isIssued ? 'text-emerald-700' : 'text-white/90 hover:text-white'}`}
+          className={`relative z-10 flex-1 h-full flex items-center justify-center gap-1.5 text-xs font-bold rounded-full transition-colors duration-200 ${isIssued ? 'text-emerald-700 dark:text-emerald-300' : 'text-white/90 hover:text-white'}`}
         >
           <FileCheck2 size={13} /> Issued Date
         </button>
@@ -171,7 +171,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
               setOverviewMonth(e.target.value);
               if (profile) fetchAgencyOverview(profile.agency_id, e.target.value);
             }} 
-            className="p-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600"
+            className="p-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:text-slate-100"
           />
         </div>
       </header>
@@ -186,9 +186,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           {premPacing.isValid && (
             <div className="mt-3 flex items-center gap-1 text-sm font-medium">
               {premPacing.isUp ? (
-                <span className="text-green-600 flex items-center bg-green-50 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{premPacing.text}%</span>
+                <span className="text-green-600 flex items-center bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{premPacing.text}%</span>
               ) : (
-                <span className="text-red-600 flex items-center bg-red-50 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{premPacing.text}%</span>
+                <span className="text-red-600 dark:text-red-400 flex items-center bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{premPacing.text}%</span>
               )}
               <span className="text-gray-400 dark:text-slate-400 ml-1">vs prior mo (pace)</span>
             </div>
@@ -201,9 +201,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           {boundPacing.isValid && (
             <div className="mt-3 flex items-center gap-1 text-sm font-medium">
               {boundPacing.isUp ? (
-                <span className="text-green-600 flex items-center bg-green-50 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{boundPacing.text}%</span>
+                <span className="text-green-600 flex items-center bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{boundPacing.text}%</span>
               ) : (
-                <span className="text-red-600 flex items-center bg-red-50 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{boundPacing.text}%</span>
+                <span className="text-red-600 dark:text-red-400 flex items-center bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{boundPacing.text}%</span>
               )}
               <span className="text-gray-400 dark:text-slate-400 ml-1">vs prior mo (pace)</span>
             </div>
@@ -217,9 +217,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           {quotePacing.isValid && (
             <div className="mt-3 flex items-center gap-1 text-sm font-medium">
               {quotePacing.isUp ? (
-                <span className="text-green-600 flex items-center bg-green-50 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{quotePacing.text}%</span>
+                <span className="text-green-600 flex items-center bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{quotePacing.text}%</span>
               ) : (
-                <span className="text-red-600 flex items-center bg-red-50 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{quotePacing.text}%</span>
+                <span className="text-red-600 dark:text-red-400 flex items-center bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{quotePacing.text}%</span>
               )}
               <span className="text-gray-400 dark:text-slate-400 ml-1">vs prior mo (pace)</span>
             </div>
@@ -233,9 +233,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           {touchPacing.isValid && (
             <div className="mt-3 flex items-center gap-1 text-sm font-medium">
               {touchPacing.isUp ? (
-                <span className="text-green-600 flex items-center bg-green-50 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{touchPacing.text}%</span>
+                <span className="text-green-600 flex items-center bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-full"><TrendingUp size={14} className="mr-1"/> +{touchPacing.text}%</span>
               ) : (
-                <span className="text-red-600 flex items-center bg-red-50 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{touchPacing.text}%</span>
+                <span className="text-red-600 dark:text-red-400 flex items-center bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full"><TrendingDown size={14} className="mr-1"/> -{touchPacing.text}%</span>
               )}
               <span className="text-gray-400 dark:text-slate-400 ml-1">vs prior mo (pace)</span>
             </div>
@@ -251,19 +251,19 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           <h4 className="text-xs font-bold text-gray-400 dark:text-slate-400 mb-2 uppercase tracking-wider">Projected Premium</h4>
           <div className="text-3xl font-black">${Math.round(projectedPrem).toLocaleString()}</div>
         </div>
-        <div className="bg-emerald-50 text-emerald-900 p-6 rounded-2xl border border-emerald-100 shadow-sm relative overflow-hidden">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300 p-6 rounded-2xl border border-emerald-100 dark:border-emerald-500/30 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 h-full w-2 bg-emerald-400"></div>
-          <h4 className="text-xs font-bold text-emerald-600/80 mb-2 uppercase tracking-wider">Projected Apps</h4>
+          <h4 className="text-xs font-bold text-emerald-600/80 dark:text-emerald-400 mb-2 uppercase tracking-wider">Projected Apps</h4>
           <div className="text-3xl font-black">{projectedBound.toLocaleString()}</div>
         </div>
-        <div className="bg-purple-50 text-purple-900 p-6 rounded-2xl border border-purple-100 shadow-sm relative overflow-hidden">
+        <div className="bg-purple-50 dark:bg-purple-500/10 text-purple-900 dark:text-purple-300 p-6 rounded-2xl border border-purple-100 dark:border-purple-500/30 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 h-full w-2 bg-purple-400"></div>
-          <h4 className="text-xs font-bold text-purple-600/80 mb-2 uppercase tracking-wider">Projected Quotes</h4>
+          <h4 className="text-xs font-bold text-purple-600/80 dark:text-purple-400 mb-2 uppercase tracking-wider">Projected Quotes</h4>
           <div className="text-3xl font-black">{projectedQuotes.toLocaleString()}</div>
         </div>
-        <div className="bg-blue-50 text-blue-900 p-6 rounded-2xl border border-blue-100 shadow-sm relative overflow-hidden">
+        <div className="bg-blue-50 dark:bg-blue-500/10 text-blue-900 dark:text-blue-300 p-6 rounded-2xl border border-blue-100 dark:border-blue-500/30 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 h-full w-2 bg-blue-400"></div>
-          <h4 className="text-xs font-bold text-blue-600/80 mb-2 uppercase tracking-wider">Projected Touches</h4>
+          <h4 className="text-xs font-bold text-blue-600/80 dark:text-blue-400 mb-2 uppercase tracking-wider">Projected Touches</h4>
           <div className="text-3xl font-black">{projectedTouches.toLocaleString()}</div>
         </div>
       </div>
@@ -275,9 +275,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
         </div>
         <div className="flex flex-wrap gap-3">
           {Object.entries(globalLines).map(([line, count]) => (
-            <div key={line} className={`px-4 py-2 rounded-xl border flex items-center gap-3 ${count > 0 ? 'bg-blue-50 border-blue-100' : 'bg-gray-50 dark:bg-slate-800 border-gray-100 dark:border-slate-800 opacity-70'}`}>
-              <span className={`font-semibold text-sm ${count > 0 ? 'text-blue-900' : 'text-gray-500 dark:text-slate-400'}`}>{line}</span>
-              <span className={`px-2.5 py-0.5 rounded-md text-sm font-black ${count > 0 ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'bg-gray-200 text-gray-400 dark:text-slate-400'}`}>{count}</span>
+            <div key={line} className={`px-4 py-2 rounded-xl border flex items-center gap-3 ${count > 0 ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-100 dark:border-blue-500/30' : 'bg-gray-50 dark:bg-slate-800 border-gray-100 dark:border-slate-800 opacity-70'}`}>
+              <span className={`font-semibold text-sm ${count > 0 ? 'text-blue-900 dark:text-blue-300' : 'text-gray-500 dark:text-slate-400'}`}>{line}</span>
+              <span className={`px-2.5 py-0.5 rounded-md text-sm font-black ${count > 0 ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-300'}`}>{count}</span>
             </div>
           ))}
         </div>
@@ -289,30 +289,30 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           Visibility to non-owner viewers is gated by agencies.owner_visible_on_leaderboards - the
           owner/admin themselves can always see this section regardless of that toggle. */}
       {agencyOverviewData?.ownerRows?.length > 0 && (agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role)) && (
-        <div className="bg-purple-50/60 border border-purple-100 rounded-2xl p-5">
-          <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
+        <div className="bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-2xl p-5">
+          <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
           <div className="flex flex-col gap-3">
             {agencyOverviewData.ownerRows.map((member: any) => (
-              <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-purple-100 rounded-xl px-4 py-3 shadow-sm">
+              <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-500/30 rounded-xl px-4 py-3 shadow-sm">
                 <div className="flex items-center gap-2.5">
                   <ProfileAvatar src={member.avatar_url} name={`${member.first_name} ${member.last_name}`} size="sm" />
                   <div>
                     <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{member.first_name} {member.last_name}</p>
                     <p className="text-xs text-gray-500 dark:text-slate-400">
-                      <span className="font-black text-purple-600">{member.monthTouches}</span> touches ·{" "}
-                      <span className="font-black text-purple-600">{member.monthQuotes}</span> quotes ·{" "}
-                      <span className="font-black text-purple-600">{member.monthBound}</span> bound ·{" "}
+                      <span className="font-black text-purple-600 dark:text-purple-400">{member.monthTouches}</span> touches ·{" "}
+                      <span className="font-black text-purple-600 dark:text-purple-400">{member.monthQuotes}</span> quotes ·{" "}
+                      <span className="font-black text-purple-600 dark:text-purple-400">{member.monthBound}</span> bound ·{" "}
                       <span className="font-bold text-gray-700 dark:text-slate-200">{member.closeRate}%</span> close rate
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex flex-wrap gap-1.5">
-                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Auto <span className="text-gray-800">{member.linesBreakdown?.Auto || 0}</span></span>
-                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Fire <span className="text-gray-800">{member.linesBreakdown?.Fire || 0}</span></span>
-                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Life <span className="text-gray-800">{member.linesBreakdown?.Life || 0}</span></span>
-                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Health <span className="text-gray-800">{member.linesBreakdown?.Health || 0}</span></span>
-                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Commercial <span className="text-gray-800">{member.linesBreakdown?.Commercial || 0}</span></span>
+                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Auto <span className="text-gray-800 dark:text-slate-200">{member.linesBreakdown?.Auto || 0}</span></span>
+                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Fire <span className="text-gray-800 dark:text-slate-200">{member.linesBreakdown?.Fire || 0}</span></span>
+                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Life <span className="text-gray-800 dark:text-slate-200">{member.linesBreakdown?.Life || 0}</span></span>
+                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Health <span className="text-gray-800 dark:text-slate-200">{member.linesBreakdown?.Health || 0}</span></span>
+                    <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Commercial <span className="text-gray-800 dark:text-slate-200">{member.linesBreakdown?.Commercial || 0}</span></span>
                   </div>
                   <p className="text-lg font-black text-gray-900 dark:text-slate-100 shrink-0">${member.monthPremium.toLocaleString()}</p>
                 </div>
@@ -325,7 +325,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between">
           <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Producer Leaderboard</h3>
-          <span className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full ${dateFilterMode === 'issued' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+          <span className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full ${dateFilterMode === 'issued' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
             {dateFilterMode === 'issued' ? 'Issued Date' : 'Written Date'}
           </span>
         </div>
@@ -360,7 +360,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
 
                 return (
                   <React.Fragment key={member.id}>
-                    <tr onClick={() => setExpandedProducerId(isExpanded ? null : member.id)} className={`transition-colors cursor-pointer ${isExpanded ? 'bg-blue-50/50' : 'hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
+                    <tr onClick={() => setExpandedProducerId(isExpanded ? null : member.id)} className={`transition-colors cursor-pointer ${isExpanded ? 'bg-blue-50/50 dark:bg-blue-500/10' : 'hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
                       <td className="px-6 py-5">
                         <div className="flex items-center gap-2.5">
                           <ProfileAvatar src={member.avatar_url} name={displayName} stealth={isStealth} size="sm" />
@@ -388,9 +388,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
                               <div className="flex items-center gap-2 mb-3"><span className="text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Product Line Breakdown (Bound)</span></div>
                               <div className="flex flex-wrap gap-3">
                                 {Object.entries(member.linesBreakdown).map(([line, count]: any) => (
-                                  <div key={line} className={`px-4 py-2 rounded-xl border flex items-center gap-3 ${count > 0 ? 'bg-white dark:bg-slate-900 border-blue-100 shadow-sm' : 'bg-gray-100 dark:bg-slate-700 border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-400 opacity-60'}`}>
-                                    <span className={`font-semibold text-sm ${count > 0 ? 'text-gray-900 dark:text-slate-100' : 'text-gray-500 dark:text-slate-400'}`}>{line}</span>
-                                    <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${count > 0 ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-500 dark:text-slate-400'}`}>{count}</span>
+                                  <div key={line} className={`px-4 py-2 rounded-xl border flex items-center gap-3 ${count > 0 ? 'bg-white dark:bg-slate-900 border-blue-100 dark:border-blue-500/30 shadow-sm' : 'bg-gray-100 dark:bg-slate-700 border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-300 opacity-60'}`}>
+                                    <span className={`font-semibold text-sm ${count > 0 ? 'text-gray-900 dark:text-slate-100' : 'text-gray-500 dark:text-slate-300'}`}>{line}</span>
+                                    <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${count > 0 ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300' : 'bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-300'}`}>{count}</span>
                                   </div>
                                 ))}
                               </div>
@@ -399,11 +399,11 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
                             <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
                               <div className="flex flex-col gap-3 mb-3">
                                 <div className="flex justify-between items-center">
-                                  <span className="text-sm font-bold text-gray-800 flex items-center gap-2"><Calculator size={16}/> 1-on-1 Coaching: What-If</span>
+                                  <span className="text-sm font-bold text-gray-800 dark:text-slate-200 flex items-center gap-2"><Calculator size={16}/> 1-on-1 Coaching: What-If</span>
                                   <div className="flex items-center gap-2">
                                     <span className="text-xs text-gray-500 dark:text-slate-400 font-semibold">Goal Commission:</span>
                                     <div onClick={e => e.stopPropagation()}>
-                                      <FormattedNumberInput value={whatIfCommission} onChange={(v) => setWhatIfCommission(v === '' ? 0 : v)} className="w-24 p-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold" />
+                                      <FormattedNumberInput value={whatIfCommission} onChange={(v) => setWhatIfCommission(v === '' ? 0 : v)} className="w-24 p-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold dark:text-slate-100" />
                                     </div>
                                   </div>
                                 </div>
@@ -417,9 +417,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
                                 )}
                               </p>
                               <div className="flex gap-4">
-                                  <div className="flex-1 bg-blue-50 text-blue-800 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Touches</div><div className="text-xl font-black">{wiTouches}</div></div>
-                                  <div className="flex-1 bg-purple-50 text-purple-800 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Quotes</div><div className="text-xl font-black">{wiQuotes}</div></div>
-                                  <div className="flex-1 bg-emerald-50 text-emerald-800 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Apps</div><div className="text-xl font-black">{wiApps}</div></div>
+                                  <div className="flex-1 bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Touches</div><div className="text-xl font-black">{wiTouches}</div></div>
+                                  <div className="flex-1 bg-purple-50 dark:bg-purple-500/10 text-purple-800 dark:text-purple-300 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Quotes</div><div className="text-xl font-black">{wiQuotes}</div></div>
+                                  <div className="flex-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 p-2 rounded-lg text-center"><div className="text-[10px] font-bold uppercase tracking-wider">Apps</div><div className="text-xl font-black">{wiApps}</div></div>
                               </div>
                               {activeWhatIf && (
                                 <div className="mt-3 flex items-center justify-between text-[11px] text-gray-400 dark:text-slate-400 font-medium">
@@ -432,9 +432,9 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
                           </div>
 
                           {/* SMART MANAGER AI COACHING MODULE */}
-                          <div className="mt-6 bg-gradient-to-br from-indigo-50 to-purple-50 p-5 rounded-xl border border-indigo-100 shadow-sm">
+                          <div className="mt-6 bg-gradient-to-br from-indigo-50 dark:from-indigo-500/10 to-purple-50 dark:to-purple-500/10 p-5 rounded-xl border border-indigo-100 dark:border-indigo-500/30 shadow-sm">
                             <div className="flex items-center justify-between mb-3">
-                              <h4 className="text-sm font-bold text-indigo-900 flex items-center gap-2"><Sparkles size={16} className="text-indigo-600"/> Smart Manager AI</h4>
+                              <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-2"><Sparkles size={16} className="text-indigo-600 dark:text-indigo-400"/> Smart Manager AI</h4>
                               <button 
                                 onClick={(e) => { e.stopPropagation(); generateCoachingInsight(member, activeWhatIfMode); }}
                                 disabled={isGeneratingAi[member.id]}
@@ -444,11 +444,11 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
                               </button>
                             </div>
                             {aiInsights[member.id] ? (
-                              <div className="bg-white/80 dark:bg-slate-700/80 p-4 rounded-lg border border-indigo-100 text-sm text-indigo-900 font-medium leading-relaxed shadow-sm">
+                              <div className="bg-white/80 dark:bg-slate-700/80 p-4 rounded-lg border border-indigo-100 dark:border-indigo-500/30 text-sm text-indigo-900 dark:text-indigo-300 font-medium leading-relaxed shadow-sm">
                                 {aiInsights[member.id]}
                               </div>
                             ) : (
-                              <p className="text-xs text-indigo-400/80 italic">Click the button above to generate a custom 1-on-1 coaching prompt based on {firstNameDisplay}&apos;s current conversion rates.</p>
+                              <p className="text-xs text-indigo-400/80 dark:text-indigo-300 italic">Click the button above to generate a custom 1-on-1 coaching prompt based on {firstNameDisplay}&apos;s current conversion rates.</p>
                             )}
                           </div>
                         </td>

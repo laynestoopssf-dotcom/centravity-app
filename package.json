@@ -16,7 +16,12 @@
     "verify:phase2": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/verify-aec2.mts",
     "verify:phase3": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/verify-rls.mts",
     "verify:db": "npm run verify:phase1 && npm run verify:phase2 && npm run verify:phase3 && PHASE3=1 npm run verify:phase1 && PHASE3=1 npm run verify:phase2",
-    "typecheck:verify": "tsc --noEmit -p scripts/verify"
+    "typecheck:verify": "tsc --noEmit -p scripts/verify",
+    "audit:theme": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/theme-audit.mts",
+    "audit:theme:fix": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/theme-audit.mts --fix",
+    "audit:theme:light": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/theme-audit.mts --light-invariance",
+    "audit:theme:fixture": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/theme-fixture.mts",
+    "audit:theme:chrome": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/theme-chrome.mts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.47",

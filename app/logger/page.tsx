@@ -177,20 +177,20 @@ function LoggerContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-200 bg-white">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-800/50 flex flex-col">
+      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
           <Zap size={14} />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-black text-gray-900 uppercase tracking-wide truncate">Quick Actions</p>
+          <p className="text-xs font-black text-gray-900 dark:text-slate-100 uppercase tracking-wide truncate">Quick Actions</p>
           <p className="text-[10px] text-gray-400 truncate">{agencyName}</p>
         </div>
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center gap-3 p-4">
         {!openerAvailable && (
-          <div className="w-full flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
+          <div className="w-full flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300">
             <TriangleAlert size={16} className="shrink-0 mt-0.5" />
             <p className="text-xs font-semibold leading-snug">
               Your Centravity dashboard tab isn&apos;t open anymore. Inbound/Call/Text need it open to log - Quote/Bind still work here, but won&apos;t sync back until it is.
@@ -199,7 +199,7 @@ function LoggerContent() {
         )}
 
         {dataStatus === "signed_out" && (
-          <div className="w-full flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
+          <div className="w-full flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-3 text-red-800 dark:text-red-300">
             <TriangleAlert size={16} className="shrink-0 mt-0.5" />
             <p className="text-xs font-semibold leading-snug">
               You&apos;re not signed in to Centravity in this window. Sign in on your dashboard tab, then relaunch this popup.
@@ -208,7 +208,7 @@ function LoggerContent() {
         )}
 
         {dataStatus === "error" && (
-          <div className="w-full flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
+          <div className="w-full flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-3 text-red-800 dark:text-red-300">
             <TriangleAlert size={16} className="shrink-0 mt-0.5" />
             <p className="text-xs font-semibold leading-snug">Couldn&apos;t load your profile. Close this popup and relaunch it.</p>
           </div>
@@ -226,14 +226,14 @@ function LoggerContent() {
           onOpenQuoteModal={() => dispatch("quote")}
           onOpenBoundModal={() => dispatch("bound")}
         />
-        <p className="w-full text-center text-[10px] font-semibold text-gray-500 leading-snug">
+        <p className="w-full text-center text-[10px] font-semibold text-gray-500 dark:text-slate-400 leading-snug">
           <span aria-hidden>🗣️</span> {CONVO_LABEL}: {CONVO_GUIDANCE}
         </p>
 
         {flash && (
           <div
             className={`w-full text-center rounded-xl border text-xs font-bold py-2 animate-in fade-in duration-150 ${
-              flash.type === "error" ? "bg-red-50 border-red-100 text-red-700" : "bg-emerald-50 border-emerald-100 text-emerald-700"
+              flash.type === "error" ? "bg-red-50 dark:bg-red-500/10 border-red-100 dark:border-red-500/30 text-red-700 dark:text-red-300" : "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
             }`}
           >
             {flash.msg}

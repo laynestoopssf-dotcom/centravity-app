@@ -427,23 +427,23 @@ export default function RevealPage() {
     accent: string,
     premium?: number
   ) => (
-    <div className="p-5 bg-gray-50 rounded-xl border border-gray-200 flex flex-col justify-between">
+    <div className="p-5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col justify-between">
       <div>
-        <h4 className="font-bold text-gray-700 mb-1">{label}</h4>
+        <h4 className="font-bold text-gray-700 dark:text-slate-300 mb-1">{label}</h4>
         <div className="mt-2 mb-2">
           <span className={`text-3xl font-black ${accent}`}>{apps}</span>
           <span className="text-sm font-medium text-gray-400"> apps</span>
         </div>
         {typeof premium === "number" && (
-          <p className="text-sm text-gray-600 mb-2">${money(premium)} premium</p>
+          <p className="text-sm text-gray-600 dark:text-slate-400 mb-2">${money(premium)} premium</p>
         )}
       </div>
       <div>
-        <div className="flex justify-between text-xs font-bold text-gray-500 mb-1">
+        <div className="flex justify-between text-xs font-bold text-gray-500 dark:text-slate-400 mb-1">
           <span>YTD: {apps}</span>
           <span>Goal: {targetApps || "—"}</span>
         </div>
-        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+        <div className="w-full bg-gray-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-1000 ${accent.replace("text-", "bg-")}`}
             style={{ width: `${Math.min(100, (apps / (targetApps || 1)) * 100)}%` }}
@@ -454,14 +454,14 @@ export default function RevealPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-8">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-800/50 py-12 px-4 sm:px-8">
       <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
         <header className="text-center">
-          <div className="inline-flex items-center gap-2 rounded-full bg-purple-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-purple-700 mb-4">
+          <div className="inline-flex items-center gap-2 rounded-full bg-purple-50 dark:bg-purple-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 mb-4">
             <Sparkles size={14} /> Your Agency Is Live
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-gray-900">{agencyName}&apos;s Financial Snapshot</h1>
-          <p className="text-gray-500 mt-2 max-w-2xl mx-auto">
+          <h1 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-slate-100">{agencyName}&apos;s Financial Snapshot</h1>
+          <p className="text-gray-500 dark:text-slate-400 mt-2 max-w-2xl mx-auto">
             Built entirely from what you just entered — book size, retention, targets, and comp. This is a one-time
             preview; your live Scoreboard is one click away.
           </p>
@@ -498,26 +498,26 @@ export default function RevealPage() {
           {/* Corporate Targets toggle (Settings -> Corporate Targets, agencies.target_vc_active) -
               default off for carrier-agnostic compliance. */}
           {agencySettings?.target_vc_active && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col justify-center text-center">
-            <h3 className="text-sm font-bold text-gray-500 mb-4 uppercase tracking-wider">Current Additional Earned Comp (AEC) Rate</h3>
-            <div className="text-5xl font-black text-gray-900 mb-2">{health.vcRate}%</div>
-            <p className="text-sm text-gray-500 font-medium">Applied to Auto & Fire base commissions.</p>
-            <div className="mt-5 pt-5 border-t border-gray-100 grid grid-cols-2 gap-2 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 flex flex-col justify-center text-center">
+            <h3 className="text-sm font-bold text-gray-500 dark:text-slate-400 mb-4 uppercase tracking-wider">Current Additional Earned Comp (AEC) Rate</h3>
+            <div className="text-5xl font-black text-gray-900 dark:text-slate-100 mb-2">{health.vcRate}%</div>
+            <p className="text-sm text-gray-500 dark:text-slate-400 font-medium">Applied to Auto & Fire base commissions.</p>
+            <div className="mt-5 pt-5 border-t border-gray-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-left">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase">Base Auto</p>
-                <p className="text-sm font-black text-gray-800">{health.baseCompAuto}%</p>
+                <p className="text-sm font-black text-gray-800 dark:text-slate-200">{health.baseCompAuto}%</p>
               </div>
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase">Base Fire</p>
-                <p className="text-sm font-black text-gray-800">{health.baseCompFire}%</p>
+                <p className="text-sm font-black text-gray-800 dark:text-slate-200">{health.baseCompFire}%</p>
               </div>
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase">Base Life</p>
-                <p className="text-sm font-black text-gray-800">{health.baseCompLife}%</p>
+                <p className="text-sm font-black text-gray-800 dark:text-slate-200">{health.baseCompLife}%</p>
               </div>
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase">Base Health</p>
-                <p className="text-sm font-black text-gray-800">{health.baseCompHealth}%</p>
+                <p className="text-sm font-black text-gray-800 dark:text-slate-200">{health.baseCompHealth}%</p>
               </div>
             </div>
           </div>
@@ -525,52 +525,52 @@ export default function RevealPage() {
         </div>
 
         {/* YTD PRODUCTION GRID */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
-          <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-8">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100 mb-1 flex items-center gap-2">
             <Briefcase size={20} className="text-gray-500" /> Year-to-Date (YTD) Production
           </h3>
-          <p className="text-gray-500 mb-6 text-sm">
+          <p className="text-gray-500 dark:text-slate-400 mb-6 text-sm">
             Your Step 3 starting line, blended with anything already logged in Centravity this year.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-            {lobCard("Auto", health.totals.autoApps, health.targets.autoApps, "text-blue-600")}
+            {lobCard("Auto", health.totals.autoApps, health.targets.autoApps, "text-blue-600 dark:text-blue-400")}
             {lobCard("Fire", health.totals.fireApps, health.targets.fireApps, "text-red-500")}
-            {lobCard("Life", health.totals.lifeApps, health.targets.lifeApps, "text-purple-600", health.totals.lifePremium)}
+            {lobCard("Life", health.totals.lifeApps, health.targets.lifeApps, "text-purple-600 dark:text-purple-400", health.totals.lifePremium)}
             {lobCard("Health", health.totals.healthApps, health.targets.healthApps, "text-emerald-500", health.totals.healthPremium)}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100 dark:border-slate-800">
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Net Auto (post-lapse)</p>
-              <p className="text-xl font-black text-gray-900">{health.netAutoApps}</p>
+              <p className="text-xl font-black text-gray-900 dark:text-slate-100">{health.netAutoApps}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Net Fire (post-lapse)</p>
-              <p className="text-xl font-black text-gray-900">{health.netFireApps}</p>
+              <p className="text-xl font-black text-gray-900 dark:text-slate-100">{health.netFireApps}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Total Policies YTD</p>
-              <p className="text-xl font-black text-gray-900">{health.totals.totalBound}</p>
+              <p className="text-xl font-black text-gray-900 dark:text-slate-100">{health.totals.totalBound}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Total Premium YTD</p>
-              <p className="text-xl font-black text-gray-900">${money(health.totals.totalPremium)}</p>
+              <p className="text-xl font-black text-gray-900 dark:text-slate-100">${money(health.totals.totalPremium)}</p>
             </div>
           </div>
         </div>
 
         {/* CALENDAR PACING */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-8 text-center relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
             <Mountain size={200} />
           </div>
-          <h3 className="text-2xl font-black text-gray-900 mb-1 flex items-center justify-center gap-2">
-            <TrendingUp size={22} className="text-indigo-600" /> Where You Stand Today
+          <h3 className="text-2xl font-black text-gray-900 dark:text-slate-100 mb-1 flex items-center justify-center gap-2">
+            <TrendingUp size={22} className="text-indigo-600 dark:text-indigo-400" /> Where You Stand Today
           </h3>
-          <p className="text-gray-500 mb-8 max-w-2xl mx-auto">
+          <p className="text-gray-500 dark:text-slate-400 mb-8 max-w-2xl mx-auto">
             Day {health.daysPassed} of {health.daysInYear} — {yearPct}% of the year is behind you.
           </p>
           <div className="relative pt-2 pb-4 px-4">
-            <div className="h-4 w-full bg-gray-100 rounded-full relative overflow-hidden shadow-inner">
+            <div className="h-4 w-full bg-gray-100 dark:bg-slate-800 rounded-full relative overflow-hidden shadow-inner">
               <div
                 className="absolute top-0 left-0 h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-1000 ease-out"
                 style={{ width: `${yearPct}%` }}
@@ -578,10 +578,10 @@ export default function RevealPage() {
             </div>
             <div className="absolute right-0 top-0 flex flex-col items-center translate-x-4 -translate-y-8">
               <Trophy className="text-yellow-500 mb-1" size={24} />
-              <span className="text-[10px] font-bold text-gray-600 bg-gray-100 px-2 py-1 rounded-md">YEAR END</span>
+              <span className="text-[10px] font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-slate-800 px-2 py-1 rounded-md">YEAR END</span>
             </div>
           </div>
-          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-gray-500">
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-gray-500 dark:text-slate-400">
             <Target size={16} className="text-indigo-500" />
             Keep logging activity in Centravity daily — your Scoreboard updates the moment you do.
           </div>

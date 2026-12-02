@@ -77,19 +77,19 @@ export default function BetaCompleteModal({ isOwner }: { isOwner: boolean }) {
 
   return (
     <div className="fixed inset-0 z-[999] bg-gray-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-8 text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
           <CreditCard size={26} />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Your Beta Access Has Ended</h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 mb-2">Your Beta Access Has Ended</h2>
 
         {isOwner ? (
           <>
-            <p className="text-sm text-gray-500 mb-6">
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
               Thanks for being one of our beta partners! Subscribe now to keep your dashboard, pipeline, and
               team exactly as you left them — nothing about your data changes.
             </p>
-            {error && <p className="text-sm text-red-600 font-semibold mb-4">{error}</p>}
+            {error && <p className="text-sm text-red-600 dark:text-red-400 font-semibold mb-4">{error}</p>}
             <button
               onClick={handleSubscribe}
               disabled={isStartingCheckout}
@@ -100,7 +100,7 @@ export default function BetaCompleteModal({ isOwner }: { isOwner: boolean }) {
             </button>
           </>
         ) : (
-          <p className="text-sm text-gray-500 mb-6">
+          <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
             Your agency&apos;s beta access has ended. Ask your agency owner to subscribe to restore access for
             the whole team.
           </p>
@@ -108,7 +108,7 @@ export default function BetaCompleteModal({ isOwner }: { isOwner: boolean }) {
 
         <button
           onClick={handleSignOut}
-          className="mt-4 w-full flex items-center justify-center gap-2 text-xs font-bold text-gray-400 hover:text-gray-600 transition-colors"
+          className="mt-4 w-full flex items-center justify-center gap-2 text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 transition-colors"
         >
           <LogOut size={14} /> Sign Out
         </button>

@@ -235,7 +235,7 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden animate-in fade-in duration-300">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden animate-in fade-in duration-300">
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -243,10 +243,10 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
               <Sparkles size={18} />
             </div>
             <div>
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+              <h3 className="font-bold text-gray-900 dark:text-slate-100 text-sm sm:text-base">
                 {allDone ? "Setup complete — you're good to go!" : "Finish setting up Centravity"}
               </h3>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {allDone
                   ? "All three quick checks are done. This card won't nag you again once you dismiss it."
                   : "3 quick things to confirm before your team starts tracking real numbers."}
@@ -258,13 +258,13 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
             onClick={dismissWidget}
             disabled={dismissing}
             title="Dismiss — you can always redo these in Settings"
-            className="text-gray-300 hover:text-gray-500 hover:bg-gray-50 p-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-50"
+            className="text-gray-300 hover:text-gray-500 dark:hover:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 p-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-50"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="mt-4 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div className="mt-4 h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
           <div
             className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
             style={{ width: `${pct}%` }}
@@ -284,13 +284,13 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
                   disabled={done}
                   className={`flex-1 flex items-center gap-2.5 px-4 py-3 rounded-xl border text-left transition-colors ${
                     done
-                      ? "bg-emerald-50 border-emerald-100 text-emerald-700 cursor-default"
+                      ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 cursor-default"
                       : isOpen
-                        ? "bg-blue-50 border-blue-200 text-blue-700"
-                        : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-blue-50 hover:border-blue-200"
+                        ? "bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300"
+                        : "bg-gray-50 dark:bg-slate-800/50 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-500/20 hover:border-blue-200 dark:hover:border-blue-500/50"
                   }`}
                 >
-                  <div className={`p-1.5 rounded-lg ${done ? "bg-emerald-100" : "bg-white shadow-sm"}`}>
+                  <div className={`p-1.5 rounded-lg ${done ? "bg-emerald-100 dark:bg-emerald-500/15" : "bg-white dark:bg-slate-900 shadow-sm"}`}>
                     {done ? <Check size={15} /> : task.icon}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -305,14 +305,14 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
         )}
 
         {expandedTask === "timezone" && (
-          <div className="mt-3 p-4 bg-blue-50/60 border border-blue-100 rounded-xl">
+          <div className="mt-3 p-4 bg-blue-50/60 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl">
             {timezoneAlreadyMatches ? (
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-gray-700 dark:text-slate-300">
                 Your agency's timezone is set to <span className="font-bold">{SUPPORTED_TIMEZONES[currentTz] || currentTz}</span>.
                 {suggestedTz ? " That matches what your browser reports." : " We couldn't confidently auto-detect a match from your browser — just confirm it's still correct."}
               </p>
             ) : (
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-gray-700 dark:text-slate-300">
                 Your agency is currently set to <span className="font-bold">{SUPPORTED_TIMEZONES[currentTz] || currentTz}</span>, but your
                 browser reports <span className="font-bold">{SUPPORTED_TIMEZONES[suggestedTz as string]}</span>. Which is correct?
               </p>
@@ -341,7 +341,7 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
                     type="button"
                     onClick={() => confirmTimezone(currentTz)}
                     disabled={saving === "timezone"}
-                    className="bg-white border border-gray-200 hover:border-gray-300 text-gray-700 text-xs font-bold px-4 py-2 rounded-lg transition-colors disabled:opacity-60"
+                    className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-800 hover:border-gray-300 dark:hover:border-slate-700 text-gray-700 dark:text-slate-300 text-xs font-bold px-4 py-2 rounded-lg transition-colors disabled:opacity-60"
                   >
                     Keep {SUPPORTED_TIMEZONES[currentTz] || currentTz}
                   </button>
@@ -352,13 +352,13 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
         )}
 
         {expandedTask === "dailyTargets" && (
-          <div className="mt-3 p-4 bg-blue-50/60 border border-blue-100 rounded-xl">
-            <p className="text-sm text-gray-700">
+          <div className="mt-3 p-4 bg-blue-50/60 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl">
+            <p className="text-sm text-gray-700 dark:text-slate-300">
               Based on your annual goals (<span className="font-bold">{totalAnnualApps.toLocaleString()} apps/yr</span> across {offices?.length || 1} office{(offices?.length || 1) > 1 ? "s" : ""}) split evenly across
               {" "}<span className="font-bold">{activeProducerCount} active producer{activeProducerCount > 1 ? "s" : ""}</span>, we'd suggest a daily target of
-              {" "}<span className="font-bold text-blue-700">{suggestedDailyBound} bound app{suggestedDailyBound !== 1 ? "s" : ""}/day</span> for you.
+              {" "}<span className="font-bold text-blue-700 dark:text-blue-300">{suggestedDailyBound} bound app{suggestedDailyBound !== 1 ? "s" : ""}/day</span> for you.
             </p>
-            <p className="text-[11px] text-gray-500 mt-1.5">You can always fine-tune this (and set separate quote/touch targets) later in Settings → Team Management.</p>
+            <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1.5">You can always fine-tune this (and set separate quote/touch targets) later in Settings → Team Management.</p>
             <div className="mt-3">
               <button
                 type="button"
@@ -373,9 +373,9 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
         )}
 
         {expandedTask === "compPlan" && (
-          <div className="mt-3 p-4 bg-blue-50/60 border border-blue-100 rounded-xl">
+          <div className="mt-3 p-4 bg-blue-50/60 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl">
             {baseRatesSummary.length > 0 ? (
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-gray-700 dark:text-slate-300">
                 Carried over from onboarding: {baseRatesSummary.map((r, i) => (
                   <span key={r.label}>
                     <span className="font-bold">{r.label} {r.value}%</span>{i < baseRatesSummary.length - 1 ? ", " : ""}
@@ -383,7 +383,7 @@ export default function DashboardSetupWidget({ profile, agencySettings, offices,
                 ))}. Head to Settings to turn these into a full comp plan (thresholds, accelerators, bonuses) and assign it to your team.
               </p>
             ) : (
-              <p className="text-sm text-gray-700">No base commission % found from onboarding — you can set one up from scratch in Settings.</p>
+              <p className="text-sm text-gray-700 dark:text-slate-300">No base commission % found from onboarding — you can set one up from scratch in Settings.</p>
             )}
             <div className="mt-3">
               <button

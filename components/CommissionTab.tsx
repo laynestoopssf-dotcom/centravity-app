@@ -384,14 +384,14 @@ export default function CommissionTab({
               production still rolls into agency-wide revenue everywhere that's computed straight
               from policies (agencyStats, RevenueTab, etc.) - this is purely a display split. */}
           {leadershipTeam.length > 0 && (
-            <div className="bg-purple-50/60 border border-purple-100 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-purple-600 uppercase tracking-wider mb-1">Owner Production (tracked separately)</p>
+                <p className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-1">Owner Production (tracked separately)</p>
                 <p className="text-sm text-gray-600 dark:text-slate-300">
                   {leadershipTeam.map((m: any) => `${m.first_name} ${m.last_name}`).join(', ')} · Base ${ownerBase.toLocaleString()} + Issued ${ownerIssued.toLocaleString()} + Bonus ${ownerBonuses.toLocaleString()} + Pipeline ${ownerPipeline.toLocaleString()}
                 </p>
               </div>
-              <p className="text-2xl font-black text-purple-700 shrink-0">${ownerExpectedTotal.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</p>
+              <p className="text-2xl font-black text-purple-700 dark:text-purple-300 shrink-0">${ownerExpectedTotal.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</p>
             </div>
           )}
 
@@ -421,7 +421,7 @@ export default function CommissionTab({
                           <p className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mt-1">{member.role}</p>
                         </div>
                       </div>
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md shadow-sm border ${comm.isLocked ? 'bg-red-50 text-red-600 border-red-100' : 'bg-emerald-50 text-emerald-600 border-emerald-100'}`}>
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md shadow-sm border ${comm.isLocked ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-100 dark:border-red-500/30' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/30'}`}>
                         {comm.isLocked ? <Lock size={12}/> : <CheckCircle2 size={12}/>}
                         {comm.isLocked ? 'Locked' : 'Unlocked'}
                       </span>
@@ -442,7 +442,7 @@ export default function CommissionTab({
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-bold text-gray-500 dark:text-slate-400">Pending Pipeline</span>
-                        <span className="text-sm font-black text-blue-600">${comm.pipelineComm.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</span>
+                        <span className="text-sm font-black text-blue-600 dark:text-blue-400">${comm.pipelineComm.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</span>
                       </div>
                       
                       <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center">
@@ -454,7 +454,7 @@ export default function CommissionTab({
                     <div className="p-4 bg-gray-50 dark:bg-slate-800 border-t border-gray-100 dark:border-slate-800">
                       <button 
                         onClick={() => setSelectedProducer(member.id)}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl text-sm font-bold text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors shadow-sm"
+                        className="w-full flex items-center justify-center gap-2 py-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl text-sm font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/20 hover:border-blue-200 dark:hover:border-blue-500/50 transition-colors shadow-sm"
                       >
                         View Gamified Statement <ArrowRightCircle size={16} />
                       </button>
@@ -475,10 +475,10 @@ export default function CommissionTab({
            data for them just because that global selection happens to still point elsewhere -
            show ONLY this restricted state, never fall through to real numbers.
         ========================================= */
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-12 text-center space-y-3 animate-in fade-in duration-300">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-12 text-center space-y-3 animate-in fade-in duration-300">
           <Lock className="mx-auto text-red-400" size={40} />
-          <h3 className="text-xl font-bold text-red-700">Access Restricted</h3>
-          <p className="text-red-600 max-w-md mx-auto font-medium">
+          <h3 className="text-xl font-bold text-red-700 dark:text-red-300">Access Restricted</h3>
+          <p className="text-red-600 dark:text-red-400 max-w-md mx-auto font-medium">
             You don&apos;t have permission to view another team member&apos;s commission or salary data.
             Select &quot;My Personal Commission&quot; above, or ask an owner/manager for access.
           </p>
@@ -493,11 +493,11 @@ export default function CommissionTab({
           
           {/* UNLOCK BANNER */}
           {commissionData.isLocked ? (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-center gap-2 text-red-700 font-bold shadow-sm">
+            <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-4 flex items-center justify-center gap-2 text-red-700 dark:text-red-300 font-bold shadow-sm">
               <Lock size={18} /> Minimum commission thresholds not yet met. Keep pushing!
             </div>
           ) : (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-center justify-center gap-2 text-emerald-700 font-bold shadow-sm">
+            <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 flex items-center justify-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold shadow-sm">
               <CheckCircle2 size={18} /> Commission Unlocked — All minimum targets met!
             </div>
           )}
@@ -557,7 +557,7 @@ export default function CommissionTab({
                       </div>
                       <div className="w-1/3 text-center border-l border-r border-gray-100 dark:border-slate-800">
                         <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-0.5">Rate</p>
-                        <p className="font-black text-blue-600">
+                        <p className="font-black text-blue-600 dark:text-blue-400">
                           {isFlatLine ? `$${rate.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}/app` : `${rate.toFixed(1)}%`}
                         </p>
                       </div>
@@ -575,10 +575,10 @@ export default function CommissionTab({
             <div className="space-y-6">
               
               {/* ACCELERATOR PERFORMANCE */}
-              <div className="bg-blue-50/50 rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-blue-100/50 flex items-center gap-2">
-                  <TrendingUp size={16} className="text-blue-600" />
-                  <h3 className="font-bold text-blue-900 text-sm tracking-wide">ACCELERATOR PERFORMANCE</h3>
+              <div className="bg-blue-50/50 dark:bg-blue-500/10 rounded-2xl border border-blue-100 dark:border-blue-500/30 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-blue-100/50 dark:border-blue-500/30 flex items-center gap-2">
+                  <TrendingUp size={16} className="text-blue-600 dark:text-blue-400" />
+                  <h3 className="font-bold text-blue-900 dark:text-blue-300 text-sm tracking-wide">ACCELERATOR PERFORMANCE</h3>
                 </div>
                 <div className="p-5">
                    {Object.keys(commissionData.appliedBumps || {}).length === 0 && Object.keys(commissionData.acceleratorBreakdown || {}).length === 0 ? (
@@ -586,13 +586,13 @@ export default function CommissionTab({
                    ) : (
                      <div className="space-y-3">
                        {Object.entries(commissionData.appliedBumps || {}).map(([key, val]: [string, any]) => val > 0 && (
-                         <div key={key} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 shadow-sm">
+                         <div key={key} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 dark:border-blue-500/30 shadow-sm">
                            <span className="font-bold text-gray-700 dark:text-slate-200 text-sm capitalize">{key.replace('_', ' ')} Bump</span>
-                           <span className="font-black text-blue-600">+{val}%</span>
+                           <span className="font-black text-blue-600 dark:text-blue-400">+{val}%</span>
                          </div>
                        ))}
                        {Object.entries(commissionData.acceleratorBreakdown || {}).map(([key, val]: [string, any]) => val > 0 && (
-                         <div key={key} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 shadow-sm">
+                         <div key={key} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 dark:border-blue-500/30 shadow-sm">
                            <span className="font-bold text-gray-700 dark:text-slate-200 text-sm capitalize">{key.replace('_', ' ')} Bonus</span>
                            <span className="font-black text-emerald-600">+{formatDollars(val)}</span>
                          </div>
@@ -603,16 +603,16 @@ export default function CommissionTab({
               </div>
 
               {/* MANUAL SPIFFS & FLAT BONUSES */}
-              <div className="bg-purple-50/30 rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-purple-100/50 flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-purple-600" />
-                  <h3 className="font-bold text-purple-900 text-sm tracking-wide">MANUAL SPIFFS & FLAT BONUSES</h3>
+              <div className="bg-purple-50/30 dark:bg-purple-500/10 rounded-2xl border border-purple-100 dark:border-purple-500/30 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-purple-100/50 dark:border-purple-500/30 flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-purple-600 dark:text-purple-400" />
+                  <h3 className="font-bold text-purple-900 dark:text-purple-300 text-sm tracking-wide">MANUAL SPIFFS & FLAT BONUSES</h3>
                 </div>
                 <div className="p-5 space-y-6">
                   
                   {/* AVAILABLE TO CLAIM */}
                   <div>
-                    <p className="text-[10px] font-bold text-purple-800 uppercase tracking-wider mb-3">Available Spiffs</p>
+                    <p className="text-[10px] font-bold text-purple-800 dark:text-purple-300 uppercase tracking-wider mb-3">Available Spiffs</p>
                     <div className="grid grid-cols-2 gap-3">
                       {(commissionData.flatBonuses || []).map((bonus: any, idx: number) => {
                         const dateKey = `${idx}:${bonus.name}`;
@@ -624,7 +624,7 @@ export default function CommissionTab({
                           >
                             <div>
                               <p className="font-bold text-gray-900 dark:text-slate-100 text-xs leading-tight">{bonus.name}</p>
-                              <p className="font-black text-purple-600 text-sm mt-0.5">{formatDollars(bonus.amount)}</p>
+                              <p className="font-black text-purple-600 dark:text-purple-400 text-sm mt-0.5">{formatDollars(bonus.amount)}</p>
                             </div>
                             <div className="flex items-center gap-2">
                               <input
@@ -636,7 +636,7 @@ export default function CommissionTab({
                               <button
                                 type="button"
                                 onClick={() => openBonusModal({ name: bonus.name, amount: bonus.amount, loggedAt: claimDate })}
-                                className="shrink-0 bg-purple-50 text-purple-400 rounded-md p-1.5 hover:bg-purple-600 hover:text-white transition-colors"
+                                className="shrink-0 bg-purple-50 dark:bg-purple-500/10 text-purple-400 rounded-md p-1.5 hover:bg-purple-600 dark:hover:bg-purple-600 hover:text-white transition-colors"
                                 aria-label={`Claim ${bonus.name}`}
                               >
                                 <Plus size={16} />
@@ -653,22 +653,22 @@ export default function CommissionTab({
 
                   {/* CLAIMED LOG */}
                   <div>
-                    <p className="text-[10px] font-bold text-purple-800 uppercase tracking-wider mb-3">Claimed & Earned Spiffs</p>
+                    <p className="text-[10px] font-bold text-purple-800 dark:text-purple-300 uppercase tracking-wider mb-3">Claimed & Earned Spiffs</p>
                     {manualBonuses.length === 0 ? (
                       <p className="text-xs text-purple-400 font-medium italic text-center py-4">No flat bonuses or spiffs claimed yet.</p>
                     ) : (
                       <div className="space-y-2 max-h-40 overflow-y-auto pr-2">
                         {manualBonuses.map((bonus: any) => (
-                          <div key={bonus.id} className="flex justify-between items-center bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-purple-100 shadow-sm">
+                          <div key={bonus.id} className="flex justify-between items-center bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-purple-100 dark:border-purple-500/30 shadow-sm">
                             <div>
-                              <p className="font-bold text-gray-800 text-xs">
+                              <p className="font-bold text-gray-800 dark:text-slate-200 text-xs">
                                 {bonus.bonus_name}
                                 <ClaimedBonusDescription raw={bonus.client_description} agencyId={profile?.agency_id} />
                               </p>
                               <p className="text-[10px] text-gray-400 dark:text-slate-400">{new Date(bonus.logged_at).toLocaleDateString()}</p>
                             </div>
                             <div className="flex items-center gap-3">
-                              <span className={`font-black text-sm ${bonus.amount >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                              <span className={`font-black text-sm ${bonus.amount >= 0 ? 'text-emerald-600' : 'text-red-600 dark:text-red-400'}`}>
                                 {bonus.amount >= 0 ? '+' : ''}${Number(bonus.amount).toLocaleString()}
                               </span>
                               {canViewTeamComm && (
@@ -684,7 +684,7 @@ export default function CommissionTab({
                   </div>
 
                   {canViewTeamComm && (
-                    <div className="flex gap-2 mt-4 pt-4 border-t border-purple-100">
+                    <div className="flex gap-2 mt-4 pt-4 border-t border-purple-100 dark:border-purple-500/30">
                       <input type="text" placeholder="Custom Reason" value={newBonusName} onChange={e => setNewBonusName(e.target.value)} className="flex-1 p-2 bg-white border border-purple-200 rounded-lg outline-none focus:ring-2 focus:ring-purple-500 text-sm font-bold dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
                       <input type="number" placeholder="$ Amt" value={newBonusAmount} onChange={e => setNewBonusAmount(e.target.value)} className="w-20 p-2 bg-white border border-purple-200 rounded-lg outline-none focus:ring-2 focus:ring-purple-500 text-sm font-bold dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
                       <button 
@@ -725,7 +725,7 @@ export default function CommissionTab({
           {/* ITEMIZED COMMISSION STATEMENT TABLE */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mt-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><ClipboardList size={20}/></div>
+               <div className="p-2 bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg"><ClipboardList size={20}/></div>
                <div>
                  <h3 className="font-bold text-gray-900 dark:text-slate-100 text-lg tracking-tight">Itemized Commission Statement</h3>
                  <p className="text-xs text-gray-500 dark:text-slate-400">A transparent breakdown of exactly which customers are contributing to this check.</p>
@@ -776,7 +776,7 @@ export default function CommissionTab({
                            </span>
                          </td>
                          <td className="p-4">
-                           <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${pol.status === 'issued' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}`}>
+                           <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${pol.status === 'issued' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300'}`}>
                              {pol.status === 'issued' ? <CheckCircle2 size={12}/> : <Clock size={12}/>}
                              {pol.status}
                            </span>
@@ -806,10 +806,10 @@ export default function CommissionTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="bg-purple-50 text-purple-600 p-2.5 rounded-xl"><Gift size={20} /></div>
+                <div className="bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 p-2.5 rounded-xl"><Gift size={20} /></div>
                 <div>
                   <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">{pendingBonus.name}</h3>
-                  <p className="text-sm font-black text-purple-600">{formatDollars(pendingBonus.amount)}</p>
+                  <p className="text-sm font-black text-purple-600 dark:text-purple-400">{formatDollars(pendingBonus.amount)}</p>
                 </div>
               </div>
               <button type="button" onClick={closeBonusModal} className="text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-300"><X size={20} /></button>
@@ -825,13 +825,13 @@ export default function CommissionTab({
                   value={bonusDescription}
                   onChange={e => setBonusDescription(e.target.value)}
                   placeholder="e.g., Auto Cross-sell or Client Initials"
-                  className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-purple-600"
+                  className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-purple-600 dark:text-slate-100"
                 />
-                {bonusError && <p className="text-xs font-bold text-red-600 mt-1.5">{bonusError}</p>}
+                {bonusError && <p className="text-xs font-bold text-red-600 dark:text-red-400 mt-1.5">{bonusError}</p>}
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeBonusModal} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 transition-colors">Cancel</button>
+                <button type="button" onClick={closeBonusModal} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">Cancel</button>
                 <button type="submit" disabled={isSubmittingBonus || !bonusDescription.trim()} className="flex-1 py-3 px-4 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                   {isSubmittingBonus ? 'Awarding...' : `Confirm & Award ${formatDollars(pendingBonus.amount)}`}
                 </button>

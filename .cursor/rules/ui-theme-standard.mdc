@@ -1,0 +1,96 @@
+---
+description: Light/Dark theme standard for every surface, control, tint, gradient and text color
+alwaysApply: true
+---
+
+# UI Theme Standard (Light + Dark)
+
+Dark mode is class-based (`next-themes`, `.dark` on `<html>`; Tailwind v4 `dark:` variant in `app/globals.css`).
+Every color class that paints a light surface MUST ship its dark pair in the same class string.
+Light mode is the reference design: never change a light class to fix dark mode — add the `dark:` pair.
+
+## Tokens (app/globals.css)
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| Canvas | slate-50 | slate-950 | `bg-canvas` — page backdrop |
+| Card / modal / table | white + gray-200 border | slate-900 + slate-800 border | `ui-card`, or `bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-800` |
+| Control | white, gray-300 border, slate-900 text | slate-800, slate-600 border, slate-50 text | `ui-control` |
+| Text | gray-900 / gray-600 | slate-100 / slate-400 | `text-ink`, `text-ink-muted` |
+| Tint | `X-50` fill, `X-200` border, `X-700` text | `X-500/10–15` fill, `X-500/30` border, `X-300` text | `ui-tint-{emerald,purple,indigo,blue,amber,red}` |
+
+## Form controls — mandatory
+Every `<input>` (text/number/date/month/email/password), `<select>`, `<textarea>` and filter/dropdown button uses
+`ui-control` **or** the explicit pattern:
+```
+bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-gray-900 dark:text-slate-100
+placeholder:text-gray-400 dark:placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500
+```
+Never leave a control with only `text-gray-900` (it inherits into a dark field) or only `bg-white` (stark white in dark).
+- Every text-bearing control states its dark text itself (`dark:text-slate-100`, or a tinted `dark:text-{color}-300`
+  for status pills). This includes class constants (`const selectCls = "…"`), both branches of a ternary, and every
+  call site of a wrapper that forwards `className` (`FormattedNumberInput`, `PasswordInput`, `numInput(...)`).
+- The dark-mode control rules in `app/globals.css` (`.dark select`, `option`, `::-webkit-datetime-edit-*`) are
+  deliberately UNLAYERED. Never move them into `@layer base`/`components`: anything in `@layer utilities` (`text-gray-900`,
+  `text-black`) outranks a lower layer regardless of specificity, and the control renders near-black on slate-800.
+- `<input type="date|month|time">`: Chrome paints the value in shadow-DOM sub-fields (`::-webkit-datetime-edit`,
+  `-fields-wrapper`, `-text`, `-month-field`, `-day-field`, `-year-field`). globals.css sets their `color` and
+  `-webkit-text-fill-color` in `.dark`; don't override those pseudo-elements in components.
+- Never set a fixed `-webkit-text-fill-color` on an input/textarea: it paints over `color` and is inherited into
+  `::placeholder`. (globals.css does fix it on `.dark select`, which has no placeholder.)
+- `color-scheme: dark` is set on `html.dark` and on dark controls, so native menus, calendar icons and scrollbars follow.
+- Never put control colors in an inline `<style>` / `dangerouslySetInnerHTML` block. A page-level
+  `select { color: #111827 !important }` beats every utility and every globals.css rule in BOTH themes (this blacked
+  out every `/dashboard` select). If a legacy block must stay, scope each control rule to `html:not(.dark) …`; a rule
+  that is genuinely correct in both themes carries `/* theme-audit: both-themes */`. `audit:theme` enforces this.
+
+## `<select>` in dark mode (globals.css, unlayered)
+- Every single-line `.dark select` gets `appearance: none`, `padding-right: 2rem` and a slate-400 (`#94a3b8`) SVG
+  chevron — Chrome's native arrow is near-black and invisible on slate-800. A select with its own `<ChevronDown>`
+  wrapper adds `appearance-none` and keeps its icon (no double arrow).
+- Text is forced to `#f8fafc` (`color` + `-webkit-text-fill-color`), fill to `#1e293b` and border to `#334155`,
+  regardless of any `dark:text-slate-*`. Exempt: semantic tints (`dark:text-{purple,emerald,amber,blue,red,indigo,rose,green,yellow}-*`)
+  keep their tint, and `bg-transparent` selects keep their parent surface.
+- `.dark` lives only on `<html>` (next-themes). Never add a `.dark` wrapper div, and never key styles on
+  `prefers-color-scheme` — the in-app toggle must win over the OS appearance.
+
+## Banned unpaired classes
+- `bg-white`, `bg-gray-50…300`, `bg-slate-50…200` → pair with `dark:bg-slate-900` (cards) / `dark:bg-slate-800` (controls, hover rows).
+- Pastels `bg-{color}-50|100|200` incl. `/opacity` variants (`bg-blue-50/50`) → `dark:bg-{color}-500/10` (or `/15`).
+  Never an opaque pastel in dark mode.
+- Gradients `from-*-50`, `via-*-50`, `to-white`, `to-*-100`: `background-image` paints OVER `dark:bg-*`, so a
+  `dark:bg-*` alone does nothing. Pair every stop (`dark:from-blue-500/10 dark:to-slate-900`) or add `dark:bg-none`.
+- Borders `border-gray-100…300`, `border-{color}-100…300` → `dark:border-slate-800` / `dark:border-{color}-500/30`.
+- Text `text-gray-500…900`, `text-{color}-600…900` → `dark:text-slate-100…400` / `dark:text-{color}-300|400`.
+
+## State variants must be mirrored
+Tailwind emits every `dark:*` utility AFTER single variants (`hover:`, `focus:`, `disabled:`, `group-hover:`,
+`peer-checked:`), so `bg-white dark:bg-slate-800 hover:bg-purple-600` loses its hover in dark.
+When a slot has a base `dark:` value, also add `dark:hover:…`, `dark:peer-checked:…`, etc.
+Conditional (ternary/`cn`) branches each carry their own pair; a branch that must beat a base `dark:` uses `dark:…!`.
+
+## Contrast (WCAG AA)
+- Body text ≥ 4.5:1 on its actual surface in both themes; large text (≥24px, or ≥18.66px bold) and icons ≥ 3:1.
+- In dark mode never use `dark:text-slate-500/600` for readable text; `slate-400` is the muted floor on slate-900.
+- Accent text on dark tints: `-300` (or `-400` on the plain card). `-600` accents are light-mode only.
+
+## Exceptions
+- Always-dark surfaces (sign-in hero, sidebar, cockpit, `bg-slate-900` headers) need no pair, but their text must
+  still pass AA in both themes.
+- Print templates (`react-to-print`, `print:` classes) render light-only; no dark pairs required.
+- Saturated chips (`bg-{color}-500/600` with white text) read in both themes as-is.
+- Data-viz gradients (gauges, heat bars) may keep saturated stops.
+
+## Verification (run before finishing any UI change)
+- `npm run audit:theme` — static JSX scan (classes + every native control / wrapper call site); must report 0 findings.
+  `npm run audit:theme:fix` applies safe pairs.
+- `npm run audit:theme:light` — proves light mode is unchanged versus HEAD once `dark:` tokens are stripped.
+- `npm run audit:theme:fixture` then `npm run audit:theme:chrome -- --url http://localhost:3000` — headless Google Chrome
+  mounts real `<select>`, `<input type="month|date">`, `<textarea>`, `<button>` (plus worst-case canaries), checks
+  `color` and `-webkit-text-fill-color` in both themes and the date sub-fields via DevTools. The Dark pass emulates OS
+  `prefers-color-scheme: light` (and the Light pass OS dark), so only the app's `.dark` class drives the result. It also
+  measures the page's own controls (computed + screenshot pixel contrast). Must report 0 failing page controls, 0 dark
+  control failures and 0/0 light invariance. `--without-control-css` is the negative control (must fail).
+- For pages with their own styles, run it signed in on the real route:
+  `npm run audit:theme:chrome -- --login jordan.price@centravitydemo.invalid --path /dashboard`
+  (password from `DEMO_LOGIN_PASSWORD` in env / `.env.local`; never printed).
+  Delete the fixture with `npm run audit:theme:fixture -- --clean` afterwards.

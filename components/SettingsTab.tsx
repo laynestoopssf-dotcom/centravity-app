@@ -25,20 +25,20 @@ import { setProfileRegisteredRep } from '../utils/ipsApi';
 // this column verbatim from the Subscription object) so this never drifts
 // into a second, locally-invented status vocabulary.
 const SUBSCRIPTION_STATUS_BADGES: Record<string, { label: string; className: string }> = {
-  active: { label: 'Active', className: 'bg-emerald-100 text-emerald-700' },
-  trialing: { label: 'Trialing', className: 'bg-blue-100 text-blue-700' },
-  past_due: { label: 'Past Due', className: 'bg-amber-100 text-amber-700' },
-  incomplete: { label: 'Incomplete', className: 'bg-amber-100 text-amber-700' },
-  incomplete_expired: { label: 'Incomplete (Expired)', className: 'bg-gray-200 text-gray-600 dark:text-slate-300' },
-  unpaid: { label: 'Unpaid', className: 'bg-red-100 text-red-700' },
-  paused: { label: 'Paused', className: 'bg-gray-200 text-gray-600 dark:text-slate-300' },
-  canceled: { label: 'Canceled', className: 'bg-gray-200 text-gray-600 dark:text-slate-300' },
+  active: { label: 'Active', className: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+  trialing: { label: 'Trialing', className: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300' },
+  past_due: { label: 'Past Due', className: 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  incomplete: { label: 'Incomplete', className: 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  incomplete_expired: { label: 'Incomplete (Expired)', className: 'bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-300' },
+  unpaid: { label: 'Unpaid', className: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-300' },
+  paused: { label: 'Paused', className: 'bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-300' },
+  canceled: { label: 'Canceled', className: 'bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-300' },
 };
 
 function SubscriptionStatusBadge({ status }: { status: string | null | undefined }) {
   const entry = (status && SUBSCRIPTION_STATUS_BADGES[status]) || {
     label: 'No Active Subscription',
-    className: 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400',
+    className: 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-300',
   };
   return (
     <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold ${entry.className}`}>
@@ -251,12 +251,12 @@ export default function SettingsTab({
 
   const ROLE_LABELS: Record<string, string> = { owner: 'Owner', admin: 'Admin', manager: 'Manager', producer: 'Producer', service: 'Service & Retention', bookkeeper: 'Bookkeeper' };
   const ROLE_BADGE_CLASSES: Record<string, string> = {
-    owner: 'bg-purple-100 text-purple-700',
-    admin: 'bg-fuchsia-100 text-fuchsia-700',
-    manager: 'bg-indigo-100 text-indigo-700',
-    producer: 'bg-blue-100 text-blue-700',
-    service: 'bg-emerald-100 text-emerald-700',
-    bookkeeper: 'bg-amber-100 text-amber-700',
+    owner: 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300',
+    admin: 'bg-fuchsia-100 dark:bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300',
+    manager: 'bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    producer: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300',
+    service: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    bookkeeper: 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300',
   };
 
   // Role Builder State
@@ -701,20 +701,20 @@ export default function SettingsTab({
       </header>
 
       {/* Settings Navigation */}
-      <div className="flex flex-wrap gap-2 mb-6 p-1 bg-gray-200/50 rounded-xl overflow-x-auto hide-scroll">
-        <button onClick={() => setActiveSettingsSection('agency')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'agency' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Globe size={16}/> Global Settings</button>
-        <button onClick={() => setActiveSettingsSection('annual_plan')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'annual_plan' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CalendarRange size={16}/> Annual Plan</button>
-        <button onClick={() => setActiveSettingsSection('team')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'team' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Users size={16}/> Team Management</button>
-        <button onClick={() => setActiveSettingsSection('roles')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'roles' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Shield size={16}/> Roles & Permissions</button>
-        <button onClick={() => setActiveSettingsSection('compplans')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'compplans' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DollarSign size={16}/> Compensation Plans</button>
-        <button onClick={() => setActiveSettingsSection('commission_rates')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'commission_rates' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Percent size={16}/> Life/Health Commission Rates</button>
-        <button onClick={() => setActiveSettingsSection('conversion_metrics')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'conversion_metrics' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Target size={16}/> Conversion Metrics</button>
-        <button onClick={() => setActiveSettingsSection('promotions')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'promotions' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Trophy size={16}/> Corporate Promotions</button>
-        <button onClick={() => setActiveSettingsSection('corporate_targets')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'corporate_targets' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><ToggleLeft size={16}/> Corporate Targets</button>
-        <button onClick={() => setActiveSettingsSection('locations')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'locations' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><MapPin size={16}/> Office Locations</button>
-        <button onClick={() => setActiveSettingsSection('historical')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'historical' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DownloadCloud size={16}/> Manage Historical Data</button>
+      <div className="flex flex-wrap gap-2 mb-6 p-1 bg-gray-200/50 dark:bg-slate-700 rounded-xl overflow-x-auto hide-scroll">
+        <button onClick={() => setActiveSettingsSection('agency')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'agency' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Globe size={16}/> Global Settings</button>
+        <button onClick={() => setActiveSettingsSection('annual_plan')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'annual_plan' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CalendarRange size={16}/> Annual Plan</button>
+        <button onClick={() => setActiveSettingsSection('team')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'team' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Users size={16}/> Team Management</button>
+        <button onClick={() => setActiveSettingsSection('roles')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'roles' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Shield size={16}/> Roles & Permissions</button>
+        <button onClick={() => setActiveSettingsSection('compplans')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'compplans' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DollarSign size={16}/> Compensation Plans</button>
+        <button onClick={() => setActiveSettingsSection('commission_rates')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'commission_rates' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Percent size={16}/> Life/Health Commission Rates</button>
+        <button onClick={() => setActiveSettingsSection('conversion_metrics')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'conversion_metrics' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Target size={16}/> Conversion Metrics</button>
+        <button onClick={() => setActiveSettingsSection('promotions')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'promotions' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Trophy size={16}/> Corporate Promotions</button>
+        <button onClick={() => setActiveSettingsSection('corporate_targets')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'corporate_targets' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><ToggleLeft size={16}/> Corporate Targets</button>
+        <button onClick={() => setActiveSettingsSection('locations')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'locations' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><MapPin size={16}/> Office Locations</button>
+        <button onClick={() => setActiveSettingsSection('historical')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'historical' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DownloadCloud size={16}/> Manage Historical Data</button>
         {canManageBilling && (
-          <button onClick={() => setActiveSettingsSection('billing')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'billing' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CreditCard size={16}/> Billing</button>
+          <button onClick={() => setActiveSettingsSection('billing')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'billing' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CreditCard size={16}/> Billing</button>
         )}
       </div>
 
@@ -725,7 +725,7 @@ export default function SettingsTab({
           {/* 1. BRANDING & DISPLAY */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-purple-100 text-purple-600 rounded-lg"><Target size={20}/></div>
+               <div className="p-2 bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-300 rounded-lg"><Target size={20}/></div>
                <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Branding & Display</h3><p className="text-xs text-gray-500 dark:text-slate-400">Universal visual settings across all branches</p></div>
             </div>
             <div className="p-6">
@@ -764,7 +764,7 @@ export default function SettingsTab({
                   id="stealth-mode" 
                   checked={agencySettings.stealth_mode_active || false} 
                   onChange={e => setAgencySettings({...agencySettings, stealth_mode_active: e.target.checked})}
-                  className="w-5 h-5 text-purple-600 rounded cursor-pointer"
+                  className="w-5 h-5 text-purple-600 dark:text-purple-400 rounded cursor-pointer"
                 />
                 <div>
                   <label htmlFor="stealth-mode" className="font-bold text-gray-900 dark:text-slate-100 cursor-pointer">Enable Leaderboard Stealth Mode</label>
@@ -777,7 +777,7 @@ export default function SettingsTab({
           {/* 2. NOTIFICATIONS & AUTOMATION */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><Bell size={20}/></div>
+               <div className="p-2 bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg"><Bell size={20}/></div>
                <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Notifications & Automation</h3><p className="text-xs text-gray-500 dark:text-slate-400">Configure email reports and database cleanup schedules</p></div>
             </div>
             <div className="p-6">
@@ -817,7 +817,7 @@ export default function SettingsTab({
           {/* 3. GAMIFICATION CONTROLS */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-amber-100 text-amber-600 rounded-lg"><Sparkles size={20}/></div>
+               <div className="p-2 bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 rounded-lg"><Sparkles size={20}/></div>
                <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Gamification Controls</h3><p className="text-xs text-gray-500 dark:text-slate-400">Tune the physics of your leaderboards and celebrations</p></div>
             </div>
             <div className="p-6">
@@ -857,11 +857,11 @@ export default function SettingsTab({
                  </div>
               </div>
 
-              <div className="bg-amber-50/50 border border-amber-200 p-4 rounded-xl flex items-start gap-3">
-                 <input type="checkbox" id="holiday-mode" className="w-5 h-5 text-amber-600 rounded cursor-pointer border-gray-300 mt-0.5" />
+              <div className="bg-amber-50/50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 rounded-xl flex items-start gap-3">
+                 <input type="checkbox" id="holiday-mode" className="w-5 h-5 text-amber-600 rounded cursor-pointer border-gray-300 dark:border-slate-600 mt-0.5" />
                  <div>
                     <label htmlFor="holiday-mode" className="font-bold text-gray-900 dark:text-slate-100 cursor-pointer">Enable Agency-Wide Holiday Mode</label>
-                    <p className="text-xs text-amber-800 mt-1 font-medium">Freezes all daily activity targets and prevents streaks from resetting to zero. Perfect for Thanksgiving, Christmas, and long weekends.</p>
+                    <p className="text-xs text-amber-800 dark:text-amber-300 mt-1 font-medium">Freezes all daily activity targets and prevents streaks from resetting to zero. Perfect for Thanksgiving, Christmas, and long weekends.</p>
                  </div>
               </div>
             </div>
@@ -870,7 +870,7 @@ export default function SettingsTab({
           {/* 4. DYNAMIC PRODUCT LINE MANAGER WITH JSON MAPPING */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-pink-100 text-pink-600 rounded-lg"><Tag size={20}/></div>
+               <div className="p-2 bg-pink-100 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 rounded-lg"><Tag size={20}/></div>
                <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Custom Product Lines</h3><p className="text-xs text-gray-500 dark:text-slate-400">Map custom business lines to core categories for accurate commission & YTD roll-ups</p></div>
             </div>
             <div className="p-6">
@@ -878,13 +878,13 @@ export default function SettingsTab({
                 {(agencySettings.custom_product_lines || DEFAULT_LINES).map((lineObj: any, idx: number) => {
                   const isCore = ['Auto', 'Fire', 'Commercial', 'Life', 'Health'].includes(lineObj.name);
                   return (
-                    <div key={idx} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-bold text-sm border ${isCore ? 'bg-gray-100 dark:bg-slate-700 border-gray-200 dark:border-slate-800 text-gray-500 dark:text-slate-400' : 'bg-pink-50 border-pink-200 text-pink-800'}`}>
+                    <div key={idx} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-bold text-sm border ${isCore ? 'bg-gray-100 dark:bg-slate-700 border-gray-200 dark:border-slate-800 text-gray-500 dark:text-slate-300' : 'bg-pink-50 dark:bg-pink-500/10 border-pink-200 dark:border-pink-500/30 text-pink-800 dark:text-pink-300'}`}>
                       {lineObj.name} <span className="text-[10px] opacity-70 font-medium">({lineObj.parent})</span>
                       {!isCore && (
                         <button onClick={() => {
                           const updated = (agencySettings.custom_product_lines || []).filter((_: any, i: number) => i !== idx);
                           setAgencySettings({...agencySettings, custom_product_lines: updated});
-                        }} className="text-pink-400 hover:text-pink-600 ml-1"><X size={14}/></button>
+                        }} className="text-pink-400 hover:text-pink-600 dark:hover:text-pink-400 ml-1"><X size={14}/></button>
                       )}
                     </div>
                   );
@@ -947,18 +947,18 @@ export default function SettingsTab({
           <div className="lg:col-span-1 space-y-4">
             <div className="flex justify-between items-center mb-2">
               <h3 className="font-bold text-gray-900 dark:text-slate-100 text-lg">Defined Custom Roles</h3>
-              <button onClick={handleAddNewRole} className="text-blue-600 bg-blue-50 p-2 rounded-lg hover:bg-blue-100 transition-colors"><Plus size={18}/></button>
+              <button onClick={handleAddNewRole} className="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 p-2 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"><Plus size={18}/></button>
             </div>
             <div className="space-y-2">
               {roles.map((r: any) => (
                 <div 
                   key={r.id} 
                   onClick={() => setEditingRole(r)}
-                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${editingRole?.id === r.id ? 'border-blue-500 bg-blue-50/50 shadow-sm' : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300'}`}
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${editingRole?.id === r.id ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-500/10 shadow-sm' : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-blue-500/50'}`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-gray-900 dark:text-slate-100">{r.name}</span>
-                    {r.isSystem && <span className="text-[10px] bg-gray-200 text-gray-600 dark:text-slate-300 px-2 py-0.5 rounded uppercase tracking-wider font-black">System</span>}
+                    {r.isSystem && <span className="text-[10px] bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-300 px-2 py-0.5 rounded uppercase tracking-wider font-black">System</span>}
                   </div>
                 </div>
               ))}
@@ -982,7 +982,7 @@ export default function SettingsTab({
                   </div>
                   <div className="flex gap-2 justify-end">
                     {!editingRole.isSystem && (
-                      <button onClick={() => deleteRole(editingRole.id)} className="p-3 text-red-500 bg-red-50 rounded-xl hover:bg-red-100 transition-colors"><Trash2 size={20}/></button>
+                      <button onClick={() => deleteRole(editingRole.id)} className="p-3 text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-500/10 rounded-xl hover:bg-red-100 dark:hover:bg-red-500/25 transition-colors"><Trash2 size={20}/></button>
                     )}
                     <button onClick={saveCurrentEditingRole} className="flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors"><Save size={18}/> Save Access Configuration</button>
                   </div>
@@ -993,12 +993,12 @@ export default function SettingsTab({
                   {AVAILABLE_PERMISSIONS.map(perm => {
                     const hasAccess = editingRole.permissions?.[perm.id] || false;
                     return (
-                      <div key={perm.id} onClick={() => togglePermission(perm.id)} className={`flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer hover:border-blue-300 ${hasAccess ? 'border-blue-500 bg-blue-50/30' : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900'}`}>
+                      <div key={perm.id} onClick={() => togglePermission(perm.id)} className={`flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer hover:border-blue-300 dark:hover:border-blue-500/50 ${hasAccess ? 'border-blue-500 bg-blue-50/30 dark:bg-blue-500/10' : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900'}`}>
                         <div>
                           <p className="font-bold text-gray-900 dark:text-slate-100 text-sm">{perm.label}</p>
                           <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{perm.desc}</p>
                         </div>
-                        <div className={`w-6 h-6 rounded-full flex items-center justify-center ${hasAccess ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-400 dark:text-slate-400'}`}>
+                        <div className={`w-6 h-6 rounded-full flex items-center justify-center ${hasAccess ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-300'}`}>
                           {hasAccess ? <CheckCircle2 size={14}/> : <XCircle size={14}/>}
                         </div>
                       </div>
@@ -1085,20 +1085,20 @@ export default function SettingsTab({
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-              <div className="p-2 bg-slate-100 text-slate-600 rounded-lg"><ToggleLeft size={20}/></div>
+              <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-lg"><ToggleLeft size={20}/></div>
               <div>
                 <h3 className="font-bold text-gray-900 dark:text-slate-100">Corporate Targets</h3>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Carrier-agnostic by default - turn on only the specific target features your agency wants to use.</p>
               </div>
             </div>
             <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between p-4 bg-cyan-50/50 border border-cyan-100 rounded-xl">
+              <div className="flex items-center justify-between p-4 bg-cyan-50/50 dark:bg-cyan-500/10 border border-cyan-100 dark:border-cyan-500/30 rounded-xl">
                 <div>
-                  <h4 className="text-sm font-bold text-cyan-900 flex items-center gap-1.5">
+                  <h4 className="text-sm font-bold text-cyan-900 dark:text-cyan-300 flex items-center gap-1.5">
                     Enable Additional Earned Comp (AEC) Target Tracking
                     <InfoTooltip text="Additional Earned Comp is the extra 0-3% commission bump agencies can earn on top of base rates - toggling this on shows AEC widgets across the app; off hides them without losing any of your saved numbers." />
                   </h4>
-                  <p className="text-xs text-cyan-700 mt-0.5 max-w-xl">Shows the Additional Earned Comp widgets: the Revenue &amp; Additional Earned Comp tab&apos;s AEC Rate/Pacing Scorecard, the Cockpit&apos;s AEC Tier Sniper, and the onboarding Reveal page&apos;s AEC cards.</p>
+                  <p className="text-xs text-cyan-700 dark:text-cyan-300 mt-0.5 max-w-xl">Shows the Additional Earned Comp widgets: the Revenue &amp; Additional Earned Comp tab&apos;s AEC Rate/Pacing Scorecard, the Cockpit&apos;s AEC Tier Sniper, and the onboarding Reveal page&apos;s AEC cards.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-4">
                   <input
@@ -1107,14 +1107,14 @@ export default function SettingsTab({
                     checked={agencySettings.target_vc_active || false}
                     onChange={e => setAgencySettings({ ...agencySettings, target_vc_active: e.target.checked })}
                   />
-                  <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                  <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 dark:peer-checked:bg-cyan-500"></div>
                 </label>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-amber-50/50 border border-amber-100 rounded-xl">
+              <div className="flex items-center justify-between p-4 bg-amber-50/50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/30 rounded-xl">
                 <div>
-                  <h4 className="text-sm font-bold text-amber-900">Enable Roam Target Tracking</h4>
-                  <p className="text-xs text-amber-700 mt-0.5 max-w-xl">Shows the Roam/Incentive widgets: the YTD Projections tab&apos;s Roam Qualifier and Annual Life Goal cards, and the Cockpit&apos;s Roam &amp; Incentive Qualifier.</p>
+                  <h4 className="text-sm font-bold text-amber-900 dark:text-amber-300">Enable Roam Target Tracking</h4>
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5 max-w-xl">Shows the Roam/Incentive widgets: the YTD Projections tab&apos;s Roam Qualifier and Annual Life Goal cards, and the Cockpit&apos;s Roam &amp; Incentive Qualifier.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-4">
                   <input
@@ -1123,7 +1123,7 @@ export default function SettingsTab({
                     checked={agencySettings.target_travel_active || false}
                     onChange={e => setAgencySettings({ ...agencySettings, target_travel_active: e.target.checked })}
                   />
-                  <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                  <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 dark:peer-checked:bg-amber-500"></div>
                 </label>
               </div>
 
@@ -1135,7 +1135,7 @@ export default function SettingsTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex justify-between items-center">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg"><Target size={20}/></div>
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-200 rounded-lg"><Target size={20}/></div>
                 <div>
                   <h3 className="font-bold text-gray-900 dark:text-slate-100 flex items-center gap-1.5">
                     Custom Target Builder
@@ -1166,22 +1166,22 @@ export default function SettingsTab({
                 const tierCount = Array.isArray(t.tiers) ? t.tiers.length : 0;
                 const feedsIntoName = t.feeds_into_target_id ? (customTargets || []).find((x: CustomTargetRow) => x.id === t.feeds_into_target_id)?.name : null;
                 return (
-                  <div key={t.id} className={`flex items-center justify-between p-4 border rounded-xl transition-colors ${t.active === false ? 'border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 opacity-60' : 'border-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
+                  <div key={t.id} className={`flex items-center justify-between p-4 border rounded-xl transition-colors ${t.active === false ? 'border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 opacity-60' : 'border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
                     <div>
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <h4 className="font-bold text-gray-900 dark:text-slate-100">{t.name}</h4>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${t.display_location === 'scoreboard' ? 'bg-emerald-100 text-emerald-700' : 'bg-purple-100 text-purple-700'}`}>
+                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${t.display_location === 'scoreboard' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300'}`}>
                           {t.display_location === 'scoreboard' ? 'Scoreboard (Team)' : 'Revenue Tab (Owner)'}
                         </span>
-                        {tierCount > 0 && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">{tierCount} Tier{tierCount === 1 ? '' : 's'}</span>}
-                        {feedsIntoName && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-700">→ Feeds {feedsIntoName}</span>}
-                        {t.active === false && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 dark:text-slate-400">Inactive</span>}
+                        {tierCount > 0 && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">{tierCount} Tier{tierCount === 1 ? '' : 's'}</span>}
+                        {feedsIntoName && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">→ Feeds {feedsIntoName}</span>}
+                        {t.active === false && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-300">Inactive</span>}
                       </div>
                       <p className="text-xs text-gray-500 dark:text-slate-400">{metricDef?.label || t.metric_type} • Target: {Number(t.target_value).toLocaleString()} • {periodLabel} • {officeName}</p>
                     </div>
                     <div className="flex gap-3 shrink-0">
-                      <button onClick={() => setEditingCustomTarget(t)} className="text-blue-600 hover:text-blue-800 font-bold text-sm bg-blue-50 px-3 py-1.5 rounded-lg">Edit</button>
-                      <button onClick={() => setCustomTargetPendingDelete(t)} className="text-red-400 hover:text-red-600 p-2 bg-red-50 rounded-lg"><Trash2 size={16}/></button>
+                      <button onClick={() => setEditingCustomTarget(t)} className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold text-sm bg-blue-50 dark:bg-blue-500/10 px-3 py-1.5 rounded-lg">Edit</button>
+                      <button onClick={() => setCustomTargetPendingDelete(t)} className="text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2 bg-red-50 dark:bg-red-500/10 rounded-lg"><Trash2 size={16}/></button>
                     </div>
                   </div>
                 );
@@ -1198,7 +1198,7 @@ export default function SettingsTab({
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60] animate-in fade-in duration-150">
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center gap-3 mb-5">
-                <div className="p-2.5 bg-indigo-100 text-indigo-600 rounded-xl"><Target size={22}/></div>
+                <div className="p-2.5 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 rounded-xl"><Target size={22}/></div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">{editingCustomTarget.id ? 'Edit Custom Target' : 'New Custom Target'}</h3>
               </div>
 
@@ -1252,9 +1252,9 @@ export default function SettingsTab({
                 </div>
 
                 {editingCustomTarget.period === 'custom' && (
-                  <div className="grid grid-cols-2 gap-4 p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl">
+                  <div className="grid grid-cols-2 gap-4 p-4 bg-indigo-50/50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/30 rounded-xl">
                     <div>
-                      <label className="block text-xs font-bold text-indigo-700 uppercase tracking-wider mb-1">Start Date</label>
+                      <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider mb-1">Start Date</label>
                       <input
                         type="date"
                         value={toDateInputValue(editingCustomTarget.start_date)}
@@ -1263,7 +1263,7 @@ export default function SettingsTab({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-indigo-700 uppercase tracking-wider mb-1">End Date</label>
+                      <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider mb-1">End Date</label>
                       <input
                         type="date"
                         value={toDateInputValue(editingCustomTarget.end_date)}
@@ -1296,7 +1296,7 @@ export default function SettingsTab({
                         const tiers = Array.isArray(editingCustomTarget.tiers) ? editingCustomTarget.tiers : [];
                         setEditingCustomTarget({ ...editingCustomTarget, tiers: [...tiers, { id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now(), name: `Tier ${tiers.length + 1}`, threshold_metric: 0, reward_credit_value: 0 }] });
                       }}
-                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 px-3 py-1.5 rounded-lg flex items-center gap-1"
                     >
                       <Plus size={14}/> Add Tier
                     </button>
@@ -1353,7 +1353,7 @@ export default function SettingsTab({
                               const tiers = (editingCustomTarget.tiers || []).filter((_: any, i: number) => i !== idx);
                               setEditingCustomTarget({ ...editingCustomTarget, tiers });
                             }}
-                            className="text-red-400 hover:text-red-600 p-2 bg-red-50 rounded-lg shrink-0"
+                            className="text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2 bg-red-50 dark:bg-red-500/10 rounded-lg shrink-0"
                           >
                             <Trash2 size={14}/>
                           </button>
@@ -1382,15 +1382,15 @@ export default function SettingsTab({
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-slate-200 uppercase tracking-wider mb-2">Display Location</label>
                   <div className="grid grid-cols-1 gap-2">
-                    <label className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${editingCustomTarget.display_location === 'scoreboard' ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
-                      <input type="radio" name="display_location" checked={editingCustomTarget.display_location === 'scoreboard'} onChange={() => setEditingCustomTarget({ ...editingCustomTarget, display_location: 'scoreboard' })} className="w-4 h-4 text-emerald-600" />
+                    <label className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${editingCustomTarget.display_location === 'scoreboard' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
+                      <input type="radio" name="display_location" checked={editingCustomTarget.display_location === 'scoreboard'} onChange={() => setEditingCustomTarget({ ...editingCustomTarget, display_location: 'scoreboard' })} className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <div>
                         <p className="font-bold text-sm text-gray-900 dark:text-slate-100">Scoreboard (Team Visible)</p>
                         <p className="text-xs text-gray-500 dark:text-slate-400">Shown to the whole team on the Dashboard Scoreboard tab.</p>
                       </div>
                     </label>
-                    <label className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${editingCustomTarget.display_location === 'revenue' ? 'border-purple-500 bg-purple-50' : 'border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
-                      <input type="radio" name="display_location" checked={editingCustomTarget.display_location === 'revenue'} onChange={() => setEditingCustomTarget({ ...editingCustomTarget, display_location: 'revenue' })} className="w-4 h-4 text-purple-600" />
+                    <label className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${editingCustomTarget.display_location === 'revenue' ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/10' : 'border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'}`}>
+                      <input type="radio" name="display_location" checked={editingCustomTarget.display_location === 'revenue'} onChange={() => setEditingCustomTarget({ ...editingCustomTarget, display_location: 'revenue' })} className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                       <div>
                         <p className="font-bold text-sm text-gray-900 dark:text-slate-100">Revenue Tab (Owner Only)</p>
                         <p className="text-xs text-gray-500 dark:text-slate-400">Only visible on the Revenue &amp; AEC tab, gated by the same permission as the rest of that tab.</p>
@@ -1405,14 +1405,14 @@ export default function SettingsTab({
                     id="custom-target-active"
                     checked={editingCustomTarget.active ?? true}
                     onChange={e => setEditingCustomTarget({ ...editingCustomTarget, active: e.target.checked })}
-                    className="w-5 h-5 text-indigo-600 rounded cursor-pointer"
+                    className="w-5 h-5 text-indigo-600 dark:text-indigo-400 rounded cursor-pointer"
                   />
                   <label htmlFor="custom-target-active" className="text-sm font-bold text-gray-700 dark:text-slate-200 cursor-pointer">Active (uncheck to hide without deleting)</label>
                 </div>
               </div>
 
               <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
-                <button onClick={() => setEditingCustomTarget(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 px-5 py-2.5 rounded-lg transition-colors">Cancel</button>
+                <button onClick={() => setEditingCustomTarget(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700 px-5 py-2.5 rounded-lg transition-colors">Cancel</button>
                 <button
                   onClick={async () => {
                     if (!editingCustomTarget.name?.trim()) { showToast("Give the target a name first.", "error"); return; }
@@ -1434,14 +1434,14 @@ export default function SettingsTab({
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60] animate-in fade-in duration-150">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="p-2.5 bg-red-100 text-red-600 rounded-xl"><AlertCircle size={22}/></div>
+              <div className="p-2.5 bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl"><AlertCircle size={22}/></div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Delete Custom Target?</h3>
             </div>
             <p className="text-sm text-gray-600 dark:text-slate-300 mb-6">
               Are you sure you want to delete <span className="font-bold text-gray-900 dark:text-slate-100">{customTargetPendingDelete.name}</span>? This can&apos;t be undone.
             </p>
             <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setCustomTargetPendingDelete(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 px-5 py-2.5 rounded-lg transition-colors">Cancel</button>
+              <button type="button" onClick={() => setCustomTargetPendingDelete(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700 px-5 py-2.5 rounded-lg transition-colors">Cancel</button>
               <button
                 type="button"
                 onClick={() => { handleDeleteCustomTarget(customTargetPendingDelete.id); setCustomTargetPendingDelete(null); }}
@@ -1458,7 +1458,7 @@ export default function SettingsTab({
       {activeSettingsSection === 'locations' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-             <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg"><MapPin size={20}/></div>
+             <div className="p-2 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-200 rounded-lg"><MapPin size={20}/></div>
              <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Office Locations & Financials</h3><p className="text-xs text-gray-500 dark:text-slate-400">Manage branches and set localized production, revenue, and Additional Earned Comp (AEC) targets</p></div>
           </div>
           <div className="p-6 space-y-4">
@@ -1471,73 +1471,73 @@ export default function SettingsTab({
               {offices.map((office: any) => (
                 <div key={office.id} className="border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
                   <div className="flex items-center gap-4 p-4">
-                    <input type="text" value={office.name} onChange={e => handleUpdateLocation(office.id, e.target.value)} className="flex-1 bg-transparent font-bold outline-none border-b border-dashed border-gray-300 focus:border-blue-500 p-1" />
+                    <input type="text" value={office.name} onChange={e => handleUpdateLocation(office.id, e.target.value)} className="flex-1 bg-transparent font-bold outline-none border-b border-dashed border-gray-300 dark:border-slate-600 focus:border-blue-500 dark:focus:border-blue-500 p-1 dark:text-slate-100" />
                     
                     <button 
                       onClick={() => setExpandedLocationId(expandedLocationId === office.id ? null : office.id)} 
-                      className={`px-4 py-2 rounded-lg font-bold text-sm transition-colors ${expandedLocationId === office.id ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-200'}`}
+                      className={`px-4 py-2 rounded-lg font-bold text-sm transition-colors ${expandedLocationId === office.id ? 'bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700'}`}
                     >
                       {expandedLocationId === office.id ? 'Close Branch Settings' : 'Edit Branch Settings'}
                     </button>
                     
-                    <button onClick={() => handleDeleteLocation(office.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
+                    <button onClick={() => handleDeleteLocation(office.id)} className="text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2"><Trash2 size={18}/></button>
                   </div>
                   
                   {expandedLocationId === office.id && (
-                    <div className="p-6 bg-indigo-50/30 border-t border-gray-100 dark:border-slate-800 animate-in slide-in-from-top-2">
+                    <div className="p-6 bg-indigo-50/30 dark:bg-indigo-500/10 border-t border-gray-100 dark:border-slate-800 animate-in slide-in-from-top-2">
                        
                        {/* PRODUCTION TARGETS */}
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2">1. Annual Production Targets</h4>
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2">1. Annual Production Targets</h4>
                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                          <div><label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Annual Target Premium ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.annual_target_premium || 0} onChange={v => updateLocalOffice(office.id, 'annual_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-600 font-bold" /></div>
-                          <div><label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Annual Target Life Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_life_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_life_apps', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-600 font-bold" /></div>
+                          <div><label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Annual Target Premium ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.annual_target_premium || 0} onChange={v => updateLocalOffice(office.id, 'annual_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-600 font-bold dark:text-slate-100" /></div>
+                          <div><label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Annual Target Life Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_life_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_life_apps', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-600 font-bold dark:text-slate-100" /></div>
                        </div>
                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Auto Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_auto_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_auto_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Fire Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_fire_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_fire_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Commercial Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_commercial_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_commercial_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Health Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_health_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_health_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Auto Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_auto_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_auto_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Fire Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_fire_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_fire_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Commercial Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_commercial_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_commercial_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Health Apps</label><input type="number" value={localOfficeData[office.id]?.annual_target_health_apps || 0} onChange={e => updateLocalOffice(office.id, 'annual_target_health_apps', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                        </div>
 
                        {/* BASE COMMISSIONS & BOOK SIZE */}
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2">2. Base Commission Rates & Book Size</h4>
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2">2. Base Commission Rates & Book Size</h4>
                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Auto Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_auto ?? 8} onChange={e => updateLocalOffice(office.id, 'base_comm_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Fire Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_fire ?? 8} onChange={e => updateLocalOffice(office.id, 'base_comm_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Life Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_life ?? 20} onChange={e => updateLocalOffice(office.id, 'base_comm_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Health Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_health ?? 20} onChange={e => updateLocalOffice(office.id, 'base_comm_health', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Auto Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_auto ?? 8} onChange={e => updateLocalOffice(office.id, 'base_comm_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Fire Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_fire ?? 8} onChange={e => updateLocalOffice(office.id, 'base_comm_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Life Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_life ?? 20} onChange={e => updateLocalOffice(office.id, 'base_comm_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Health Base (%)</label><input type="number" value={localOfficeData[office.id]?.base_comm_health ?? 20} onChange={e => updateLocalOffice(office.id, 'base_comm_health', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                        </div>
                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Auto Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_auto || 0} onChange={v => updateLocalOffice(office.id, 'book_size_auto', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Fire Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_fire || 0} onChange={v => updateLocalOffice(office.id, 'book_size_fire', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Life Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_life || 0} onChange={v => updateLocalOffice(office.id, 'book_size_life', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Health Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_health || 0} onChange={v => updateLocalOffice(office.id, 'book_size_health', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Auto Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_auto || 0} onChange={v => updateLocalOffice(office.id, 'book_size_auto', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Fire Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_fire || 0} onChange={v => updateLocalOffice(office.id, 'book_size_fire', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Life Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_life || 0} onChange={v => updateLocalOffice(office.id, 'book_size_life', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Health Book ($)</label><FormattedNumberInput value={localOfficeData[office.id]?.book_size_health || 0} onChange={v => updateLocalOffice(office.id, 'book_size_health', v === '' ? 0 : v)} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                        </div>
 
                        {/* PRIOR PIF & LAPSE RATES */}
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 flex items-center gap-1.5">
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2 flex items-center gap-1.5">
                          3. Prior Year Policies In Force (PIF) &amp; Lapse/Cancel Rates (%)
                          <InfoTooltip text="PIF = Policies In Force, i.e. how many active policies this branch carried at the end of last year. Lapse/Cancel Rate is the % of that book that lapsed or got cancelled - used to project renewal book decay." />
                        </h4>
                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
-                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Auto PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_auto || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_auto', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Fire PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_fire || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_fire', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Life PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_life || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_life', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Auto Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_auto || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
-                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Fire Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_fire || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
-                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Life Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_life || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
+                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Auto PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_auto || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_auto', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Fire PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_fire || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_fire', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Life PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_life || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_life', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 dark:text-red-300 uppercase tracking-wider mb-1">Auto Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_auto || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-500/30 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 dark:text-red-300 uppercase tracking-wider mb-1">Fire Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_fire || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-500/30 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 dark:text-red-300 uppercase tracking-wider mb-1">Life Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_life || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-500/30 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                        </div>
                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Global Rate</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_rate || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_rate', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Auto</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_auto || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Fire</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_fire || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Life</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_life || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Global Rate</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_rate || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_rate', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Auto</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_auto || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Fire</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_fire || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Life</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_life || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                        </div>
 
                        {/* ADDITIONAL EARNED COMP - AEC 2.0 from calendar 2027; legacy 3-bucket layout through Dec 31, 2026 */}
                        {aec2Live ? (
                        <>
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 flex items-center gap-1.5">
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2 flex items-center gap-1.5">
                          4. Additional Earned Comp — AEC 2.0
                          <InfoTooltip text="Eight earning rows plus the FS P&C Production qualifier gate. Each row earns linearly from Min to Max up to its Available Rate; the total is capped at the Max Total Rate Cap." />
                        </h4>
@@ -1554,7 +1554,7 @@ export default function SettingsTab({
                        </>
                        ) : (
                        <>
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 flex items-center gap-1.5">
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2 flex items-center gap-1.5">
                          4. Additional Earned Comp (AEC) Targets
                          <InfoTooltip text="Additional Earned Comp is the extra 0-3% commission bump on top of base rates, earned by hitting Auto/Fire app-gain and Financial Services commission thresholds. Set the Min/Max app or dollar range for each bucket below." />
                        </h4>
@@ -1571,15 +1571,15 @@ export default function SettingsTab({
                          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
                             <label className="block text-xs font-bold text-gray-900 dark:text-slate-100 mb-3">Auto Gain Limits (Apps)</label>
                             <div className="flex gap-4">
-                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><input type="number" value={localOfficeData[office.id]?.vc_min_auto_gain || 0} onChange={e => updateLocalOffice(office.id, 'vc_min_auto_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><input type="number" value={localOfficeData[office.id]?.vc_max_auto_gain ?? 100} onChange={e => updateLocalOffice(office.id, 'vc_max_auto_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><input type="number" value={localOfficeData[office.id]?.vc_min_auto_gain || 0} onChange={e => updateLocalOffice(office.id, 'vc_min_auto_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><input type="number" value={localOfficeData[office.id]?.vc_max_auto_gain ?? 100} onChange={e => updateLocalOffice(office.id, 'vc_max_auto_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                             </div>
                          </div>
                          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
                             <label className="block text-xs font-bold text-gray-900 dark:text-slate-100 mb-3">Fire Gain Limits (Apps)</label>
                             <div className="flex gap-4">
-                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><input type="number" value={localOfficeData[office.id]?.vc_min_fire_gain || 0} onChange={e => updateLocalOffice(office.id, 'vc_min_fire_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><input type="number" value={localOfficeData[office.id]?.vc_max_fire_gain ?? 100} onChange={e => updateLocalOffice(office.id, 'vc_max_fire_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><input type="number" value={localOfficeData[office.id]?.vc_min_fire_gain || 0} onChange={e => updateLocalOffice(office.id, 'vc_min_fire_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                              <div className="flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><input type="number" value={localOfficeData[office.id]?.vc_max_fire_gain ?? 100} onChange={e => updateLocalOffice(office.id, 'vc_max_fire_gain', Number(e.target.value))} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                             </div>
                          </div>
                          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 md:col-span-2">
@@ -1588,8 +1588,8 @@ export default function SettingsTab({
                               <InfoTooltip text="The Min/Max dollar range of Life + Health (+ IPS) commission that maps to the 0-2% Financial Services portion of the Additional Earned Comp rate above." />
                             </label>
                             <div className="flex gap-4">
-                              <div className="flex-1"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><FormattedNumberInput value={localOfficeData[office.id]?.vc_min_fs_comm || 0} onChange={v => updateLocalOffice(office.id, 'vc_min_fs_comm', v === '' ? 0 : v)} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
-                              <div className="flex-1"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><FormattedNumberInput value={localOfficeData[office.id]?.vc_max_fs_comm ?? 10000} onChange={v => updateLocalOffice(office.id, 'vc_max_fs_comm', v === '' ? 0 : v)} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                              <div className="flex-1"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Min</label><FormattedNumberInput value={localOfficeData[office.id]?.vc_min_fs_comm || 0} onChange={v => updateLocalOffice(office.id, 'vc_min_fs_comm', v === '' ? 0 : v)} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                              <div className="flex-1"><label className="block text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase">Max</label><FormattedNumberInput value={localOfficeData[office.id]?.vc_max_fs_comm ?? 10000} onChange={v => updateLocalOffice(office.id, 'vc_max_fs_comm', v === '' ? 0 : v)} className="w-full mt-1 p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                             </div>
                          </div>
                        </div>
@@ -1597,22 +1597,22 @@ export default function SettingsTab({
                        )}
 
                        {/* LOCAL BONUS WIDGET */}
-                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 mt-8">5. Branch Live Bonus Widget</h4>
+                       <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-4 border-b border-indigo-100 dark:border-indigo-500/30 pb-2 mt-8">5. Branch Live Bonus Widget</h4>
                        <div className="flex items-center gap-3 mb-4">
                          <input 
                            type="checkbox" 
                            id={`bonus-active-${office.id}`} 
                            checked={localOfficeData[office.id]?.team_bonus_active || false} 
                            onChange={e => updateLocalOffice(office.id, 'team_bonus_active', e.target.checked)}
-                           className="w-5 h-5 text-indigo-600 rounded cursor-pointer"
+                           className="w-5 h-5 text-indigo-600 dark:text-indigo-400 rounded cursor-pointer"
                          />
                          <label htmlFor={`bonus-active-${office.id}`} className="font-bold text-gray-900 dark:text-slate-100 cursor-pointer">Activate Branch Bonus Widget</label>
                        </div>
                        
                        {localOfficeData[office.id]?.team_bonus_active && (
-                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-indigo-50/50 dark:bg-indigo-500/10 p-4 rounded-xl border border-indigo-100 dark:border-indigo-500/30">
                             <div>
-                              <label className="block text-[10px] font-bold text-indigo-800 uppercase tracking-wider mb-2">Tracked Metric</label>
+                              <label className="block text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider mb-2">Tracked Metric</label>
                               <select 
                                 value={localOfficeData[office.id]?.team_bonus_metric || 'total_apps'} 
                                 onChange={e => updateLocalOffice(office.id, 'team_bonus_metric', e.target.value)}
@@ -1630,16 +1630,16 @@ export default function SettingsTab({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-[10px] font-bold text-indigo-800 uppercase tracking-wider mb-2">Goal Target</label>
+                              <label className="block text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider mb-2">Goal Target</label>
                               <FormattedNumberInput
                                 prefix={localOfficeData[office.id]?.team_bonus_metric === 'total_premium' ? '$' : ''}
                                 value={localOfficeData[office.id]?.team_bonus_target || 0}
                                 onChange={v => updateLocalOffice(office.id, 'team_bonus_target', v === '' ? 0 : v)}
-                                className="w-full p-2 bg-white dark:bg-slate-900 border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 dark:text-slate-100"
+                                className="w-full p-2 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-500/30 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 dark:text-slate-100"
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-bold text-indigo-800 uppercase tracking-wider mb-2">The Reward</label>
+                              <label className="block text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider mb-2">The Reward</label>
                               <input 
                                 type="text" 
                                 placeholder="e.g. Friday Lunch!"
@@ -1651,7 +1651,7 @@ export default function SettingsTab({
                          </div>
                        )}
 
-                       <div className="flex justify-end border-t border-indigo-100 pt-4">
+                       <div className="flex justify-end border-t border-indigo-100 dark:border-indigo-500/30 pt-4">
                           <button onClick={() => handleSaveBranchClick(office.id)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-xl font-bold transition-colors flex items-center gap-2 shadow-sm">
                              <Save size={18} /> Save Branch Settings
                           </button>
@@ -1687,8 +1687,8 @@ export default function SettingsTab({
                <p className="text-sm text-gray-500 dark:text-slate-400">Share this code with new team members so they can join your agency during registration.</p>
              </div>
              <div className="flex gap-2 items-center">
-               <code className="bg-gray-100 dark:bg-slate-700 px-4 py-2 rounded-lg font-mono text-gray-800 font-bold border border-gray-200 dark:border-slate-800">{profile?.agency_id}</code>
-               <button onClick={() => { navigator.clipboard.writeText(profile?.agency_id); showToast("Invite code copied!", "success"); }} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors">
+               <code className="bg-gray-100 dark:bg-slate-700 px-4 py-2 rounded-lg font-mono text-gray-800 dark:text-slate-200 font-bold border border-gray-200 dark:border-slate-800">{profile?.agency_id}</code>
+               <button onClick={() => { navigator.clipboard.writeText(profile?.agency_id); showToast("Invite code copied!", "success"); }} className="p-2 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors">
                  <Copy size={20} />
                </button>
              </div>
@@ -1708,7 +1708,7 @@ export default function SettingsTab({
                     <div key={invite.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-bold text-gray-800 text-sm truncate">{inviteName || invite.email}</p>
+                          <p className="font-bold text-gray-800 dark:text-slate-200 text-sm truncate">{inviteName || invite.email}</p>
                           <span className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${ROLE_BADGE_CLASSES[invite.role] || 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200'}`}>{ROLE_LABELS[invite.role] || invite.role}</span>
                         </div>
                         <p className="text-xs text-gray-400 dark:text-slate-400 mt-0.5 truncate">
@@ -1719,14 +1719,14 @@ export default function SettingsTab({
                         <button
                           onClick={() => handleResendInvite(invite.id)}
                           disabled={resendingInviteId === invite.id}
-                          className="flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 px-3 py-1.5 rounded-lg transition-colors"
+                          className="flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 disabled:opacity-60 px-3 py-1.5 rounded-lg transition-colors"
                         >
                           {resendingInviteId === invite.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                           Resend Email
                         </button>
                         <button
                           onClick={() => { if (window.confirm(`Revoke the invite for ${invite.email}?`)) handleRevokeInvite?.(invite.id); }}
-                          className="flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors"
+                          className="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 px-3 py-1.5 rounded-lg transition-colors"
                         >
                           <Ban size={14} /> Revoke
                         </button>
@@ -1754,7 +1754,7 @@ export default function SettingsTab({
                   key={member.id}
                   type="button"
                   onClick={() => setEditingMemberId(member.id)}
-                  className="text-left bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5 hover:border-blue-300 hover:shadow-md transition-all"
+                  className="text-left bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md transition-all"
                 >
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
@@ -1764,7 +1764,7 @@ export default function SettingsTab({
                         <span className={`inline-block mt-1.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${ROLE_BADGE_CLASSES[member.role] || 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200'}`}>{ROLE_LABELS[member.role] || member.role}</span>
                       </div>
                     </div>
-                    {member.on_vacation && <span title="On Vacation / OOO" className="text-indigo-500 shrink-0"><Plane size={16}/></span>}
+                    {member.on_vacation && <span title="On Vacation / OOO" className="text-indigo-500 dark:text-indigo-400 shrink-0"><Plane size={16}/></span>}
                   </div>
 
                   <div className="space-y-1.5 text-xs mb-4">
@@ -1800,7 +1800,7 @@ export default function SettingsTab({
                     <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
                       <div className="flex items-center gap-2">
                         <Shield size={14} className="text-purple-500" />
-                        <h4 className="text-xs font-bold text-purple-700 uppercase tracking-wider">Agency Owner</h4>
+                        <h4 className="text-xs font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider">Agency Owner</h4>
                         <span className="text-[10px] text-gray-400 dark:text-slate-400">Personal goals & production, tracked separately from team averages</span>
                       </div>
                       {/* Global visibility toggle: does the rest of the team get to see the Owner's
@@ -1809,8 +1809,8 @@ export default function SettingsTab({
                           AgencyOverviewTab.tsx / WeeklyRankTab.tsx). Saved via the page-level
                           "Save All Global Settings" button (handleSaveTeamTargets), same as every
                           other agencySettings toggle on this page. */}
-                      <label className="relative inline-flex items-center gap-2.5 cursor-pointer shrink-0 bg-purple-50/60 border border-purple-100 rounded-full pl-3 pr-1 py-1">
-                        <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider">Team Can See My Production</span>
+                      <label className="relative inline-flex items-center gap-2.5 cursor-pointer shrink-0 bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-full pl-3 pr-1 py-1">
+                        <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider">Team Can See My Production</span>
                         <span className="relative inline-flex items-center">
                           <input
                             type="checkbox"
@@ -1818,7 +1818,7 @@ export default function SettingsTab({
                             checked={agencySettings?.owner_visible_on_leaderboards || false}
                             onChange={e => setAgencySettings({ ...agencySettings, owner_visible_on_leaderboards: e.target.checked })}
                           />
-                          <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-500"></div>
+                          <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-500 dark:peer-checked:bg-purple-500"></div>
                         </span>
                       </label>
                     </div>
@@ -1854,13 +1854,13 @@ export default function SettingsTab({
                 ) : (archivedTeam || []).map((member: any) => (
                   <div key={member.id} className="flex items-center justify-between px-5 py-4">
                     <div>
-                      <p className="font-bold text-gray-800 text-sm">{member.first_name} {member.last_name}</p>
+                      <p className="font-bold text-gray-800 dark:text-slate-200 text-sm">{member.first_name} {member.last_name}</p>
                       <p className="text-xs text-gray-400 dark:text-slate-400 capitalize mt-0.5">{ROLE_LABELS[member.role] || member.role}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleReactivateTeamMember(member.id)}
-                      className="flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors"
+                      className="flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 px-3 py-1.5 rounded-lg transition-colors"
                     >
                       <ArchiveRestore size={14}/> Reactivate
                     </button>
@@ -1941,7 +1941,7 @@ export default function SettingsTab({
               )}
 
               {inviteFormError && (
-                <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-sm font-semibold rounded-xl p-3">
+                <div className="flex items-start gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-sm font-semibold rounded-xl p-3">
                   <AlertCircle size={16} className="shrink-0 mt-0.5" /> {inviteFormError}
                 </div>
               )}
@@ -1973,21 +1973,21 @@ export default function SettingsTab({
                  </div>
                  <div className="flex items-center gap-2">
                    <div className="flex flex-wrap items-center gap-3">
-                     <div className="flex items-center bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 gap-2">
-                        <span className="text-emerald-700 font-bold text-xs">$ PAY PLAN:</span>
-                        <select value={member.comp_plan_id || ""} onChange={e => updateTeamMember(member.id, 'comp_plan_id', e.target.value)} className="bg-transparent text-sm font-bold outline-none text-emerald-900 w-48">
+                     <div className="flex items-center bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-lg px-3 py-1.5 gap-2">
+                        <span className="text-emerald-700 dark:text-emerald-300 font-bold text-xs">$ PAY PLAN:</span>
+                        <select value={member.comp_plan_id || ""} onChange={e => updateTeamMember(member.id, 'comp_plan_id', e.target.value)} className="bg-transparent text-sm font-bold outline-none text-emerald-900 dark:text-emerald-300 w-48">
                           <option value="">No Plan Assigned</option>
                           {compPlans.map((plan: any) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
                         </select>
                      </div>
                      <div className="flex items-center bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-1.5 gap-2">
                         <span className="text-gray-500 dark:text-slate-400 font-bold text-xs uppercase">Home Base:</span>
-                        <select value={member.office_id || ""} onChange={e => updateTeamMember(member.id, 'office_id', e.target.value)} className="bg-transparent text-sm font-bold outline-none text-gray-800">
+                        <select value={member.office_id || ""} onChange={e => updateTeamMember(member.id, 'office_id', e.target.value)} className="bg-transparent text-sm font-bold outline-none text-gray-800 dark:text-slate-200">
                           {offices.map((o: any) => <option key={o.id} value={o.id}>{o.name}</option>)}
                         </select>
                      </div>
                      <div className="flex items-center bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-1.5 gap-2">
-                        <input type="checkbox" id={`floater-${member.id}`} checked={member.is_floater || false} onChange={e => updateTeamMember(member.id, 'is_floater', e.target.checked)} className="rounded text-blue-600" />
+                        <input type="checkbox" id={`floater-${member.id}`} checked={member.is_floater || false} onChange={e => updateTeamMember(member.id, 'is_floater', e.target.checked)} className="rounded text-blue-600 dark:text-blue-400" />
                         <label htmlFor={`floater-${member.id}`} className="text-gray-600 dark:text-slate-300 font-bold text-xs uppercase cursor-pointer">Floater</label>
                      </div>
                      {member.role !== 'bookkeeper' && (
@@ -1998,7 +1998,7 @@ export default function SettingsTab({
                             checked={!!member.is_registered_rep}
                             disabled={!canEditRegisteredRep || registeredRepSavingId === member.id}
                             onChange={e => toggleRegisteredRep(member, e.target.checked)}
-                            className="rounded text-teal-600 disabled:opacity-50"
+                            className="rounded text-teal-600 dark:text-teal-400 disabled:opacity-50"
                           />
                           <label htmlFor={`registered-rep-${member.id}`} className={`text-teal-800 dark:text-teal-200 font-bold text-xs uppercase ${canEditRegisteredRep ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>Registered Rep (IPS Access)</label>
                           {registeredRepSavingId === member.id && <Loader2 size={12} className="animate-spin text-teal-600" />}
@@ -2007,7 +2007,7 @@ export default function SettingsTab({
                      )}
                      <div className="flex items-center bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-1.5 gap-2">
                         <span className="text-gray-500 dark:text-slate-400 font-bold text-xs uppercase">System Role:</span>
-                        <select value={member.role} onChange={e => handleUpdateRole(member.id, e.target.value)} className="bg-transparent text-sm font-bold outline-none text-gray-800">
+                        <select value={member.role} onChange={e => handleUpdateRole(member.id, e.target.value)} className="bg-transparent text-sm font-bold outline-none text-gray-800 dark:text-slate-200">
                           {(roles || DEFAULT_ROLES).map((r: any) => (
                             <option key={r.id} value={r.id}>{r.name}</option>
                           ))}
@@ -2018,10 +2018,10 @@ export default function SettingsTab({
                  </div>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl mt-4 mb-6">
+              <div className="flex items-center justify-between p-4 bg-indigo-50/50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/30 rounded-xl mt-4 mb-6">
                 <div>
-                  <h4 className="text-sm font-bold text-indigo-900">Vacation / OOO Mode</h4>
-                  <p className="text-[10px] text-indigo-600 uppercase tracking-wide mt-0.5">Freezes all streaks & daily targets</p>
+                  <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300">Vacation / OOO Mode</h4>
+                  <p className="text-[10px] text-indigo-600 dark:text-indigo-400 uppercase tracking-wide mt-0.5">Freezes all streaks & daily targets</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input 
@@ -2030,7 +2030,7 @@ export default function SettingsTab({
                     checked={member.on_vacation || false} 
                     onChange={(e) => updateTeamMember(member.id, 'on_vacation', e.target.checked)}
                   />
-                  <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500"></div>
+                  <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500 dark:peer-checked:bg-indigo-500"></div>
                 </label>
               </div>
 
@@ -2042,24 +2042,24 @@ export default function SettingsTab({
                 <>
                 <div className="space-y-4">
                   <h4 className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-2">Daily Goals</h4>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Touches</label><input type="number" value={member.daily_target_touchpoints ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_touchpoints', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Complex Res.' : 'Quotes'}</label><input type="number" value={member.daily_target_quotes ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_quotes', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Cross-Sells' : 'Apps'}</label><input type="number" value={member.daily_target_bound ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Touches</label><input type="number" value={member.daily_target_touchpoints ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_touchpoints', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Complex Res.' : 'Quotes'}</label><input type="number" value={member.daily_target_quotes ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_quotes', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Cross-Sells' : 'Apps'}</label><input type="number" value={member.daily_target_bound ?? 0} onChange={e => updateDailyTargetWithCascade(member.id, 'daily_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                   <p className="text-[10px] text-gray-400 dark:text-slate-400 leading-snug pt-1">Weekly (×5) and, for Apps, Monthly (×20) auto-fill from these as you type — still freely editable for a custom stretch goal.</p>
                 </div>
                 
                 <div className="space-y-4">
                   <h4 className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-2">Weekly Goals</h4>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Touches</label><input type="number" value={member.weekly_target_touchpoints ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_touchpoints', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Complex Res.' : 'Quotes'}</label><input type="number" value={member.weekly_target_quotes ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_quotes', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Cross-Sells' : 'Apps'}</label><input type="number" value={member.weekly_target_bound ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Touches</label><input type="number" value={member.weekly_target_touchpoints ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_touchpoints', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Complex Res.' : 'Quotes'}</label><input type="number" value={member.weekly_target_quotes ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_quotes', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">{member.role === 'service' ? 'Cross-Sells' : 'Apps'}</label><input type="number" value={member.weekly_target_bound ?? 0} onChange={e => updateTeamMember(member.id, 'weekly_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
                 </div>
 
                 <div className="space-y-4">
                   <h4 className="text-[10px] font-bold text-purple-400 uppercase tracking-wider mb-2">Monthly Goals & Pay</h4>
-                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Total Apps</label><input type="number" value={member.monthly_target_bound ?? 0} onChange={e => updateTeamMember(member.id, 'monthly_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">Total Prem ($)</label><FormattedNumberInput value={member.monthly_target_premium ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                  <div><label className="block text-[10px] font-bold text-emerald-600 uppercase mb-1">Base Salary ($)</label><FormattedNumberInput value={member.monthly_base_salary ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_base_salary', v === '' ? 0 : v)} className="w-full p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 uppercase mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">Total Apps</label><input type="number" value={member.monthly_target_bound ?? 0} onChange={e => updateTeamMember(member.id, 'monthly_target_bound', Number(e.target.value))} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">Total Prem ($)</label><FormattedNumberInput value={member.monthly_target_premium ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-emerald-600 uppercase mb-1">Base Salary ($)</label><FormattedNumberInput value={member.monthly_base_salary ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_base_salary', v === '' ? 0 : v)} className="w-full p-2.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500 dark:text-slate-100" /></div>
                 </div>
 
                 </>
@@ -2071,8 +2071,8 @@ export default function SettingsTab({
                   onChange={(field, value) => updateTeamMember(member.id, field, value)}
                   monthlyExtras={
                     <>
-                      <div><label className="block text-[10px] font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">Total Prem ($)</label><FormattedNumberInput value={member.monthly_target_premium ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 rounded-lg text-sm font-bold" /></div>
-                      <div><label className="block text-[10px] font-bold text-emerald-600 uppercase mb-1">Base Salary ($)</label><FormattedNumberInput value={member.monthly_base_salary ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_base_salary', v === '' ? 0 : v)} className="w-full p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500" /></div>
+                      <div><label className="block text-[10px] font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">Total Prem ($)</label><FormattedNumberInput value={member.monthly_target_premium ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_target_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg text-sm font-bold dark:text-slate-100" /></div>
+                      <div><label className="block text-[10px] font-bold text-emerald-600 uppercase mb-1">Base Salary ($)</label><FormattedNumberInput value={member.monthly_base_salary ?? 0} onChange={v => updateTeamMember(member.id, 'monthly_base_salary', v === '' ? 0 : v)} className="w-full p-2.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500 dark:text-slate-100" /></div>
                     </>
                   }
                 />
@@ -2087,8 +2087,8 @@ export default function SettingsTab({
                       and derives a monthly pace from it (annual / 12) wherever a monthly figure is
                       actually needed — see MyPerformanceTab's monthlyAppTarget calc. */}
                   <h4 className="text-[10px] font-bold text-red-500 uppercase tracking-wider mb-2">Life / Annual</h4>
-                  <div><label className="block text-[10px] font-bold text-red-600 uppercase mb-1">Yr Life Apps</label><input type="number" value={member.annual_target_life_apps ?? 0} onChange={e => updateTeamMember(member.id, 'annual_target_life_apps', Number(e.target.value))} className="w-full p-2.5 bg-red-50/50 border border-red-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-red-400" /></div>
-                  <div><label className="block text-[10px] font-bold text-red-600 uppercase mb-1">Yr Life Prem ($)</label><FormattedNumberInput value={member.annual_target_life_premium ?? 0} onChange={v => updateTeamMember(member.id, 'annual_target_life_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-red-50/50 border border-red-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-red-400" /></div>
+                  <div><label className="block text-[10px] font-bold text-red-600 dark:text-red-400 uppercase mb-1">Yr Life Apps</label><input type="number" value={member.annual_target_life_apps ?? 0} onChange={e => updateTeamMember(member.id, 'annual_target_life_apps', Number(e.target.value))} className="w-full p-2.5 bg-red-50/50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-sm font-bold focus:ring-2 focus:ring-red-400 dark:text-slate-100" /></div>
+                  <div><label className="block text-[10px] font-bold text-red-600 dark:text-red-400 uppercase mb-1">Yr Life Prem ($)</label><FormattedNumberInput value={member.annual_target_life_premium ?? 0} onChange={v => updateTeamMember(member.id, 'annual_target_life_premium', v === '' ? 0 : v)} className="w-full p-2.5 bg-red-50/50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-sm font-bold focus:ring-2 focus:ring-red-400 dark:text-slate-100" /></div>
                   <p className="text-[10px] text-gray-400 dark:text-slate-400 leading-snug pt-1">Monthly pacing is calculated automatically as Annual ÷ 12 wherever needed — no separate monthly input required.</p>
                 </div>
               </div>
@@ -2097,11 +2097,11 @@ export default function SettingsTab({
                 <button
                   type="button"
                   onClick={() => setMemberPendingArchive(member)}
-                  className="flex items-center gap-2 text-sm font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-4 py-2.5 rounded-lg transition-colors"
+                  className="flex items-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 px-4 py-2.5 rounded-lg transition-colors"
                 >
                   <Archive size={16}/> Archive Team Member
                 </button>
-                <button type="button" onClick={() => setEditingMemberId(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 px-5 py-2.5 rounded-lg transition-colors">Done</button>
+                <button type="button" onClick={() => setEditingMemberId(null)} className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700 px-5 py-2.5 rounded-lg transition-colors">Done</button>
               </div>
             </div>
           </div>
@@ -2113,7 +2113,7 @@ export default function SettingsTab({
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60] animate-in fade-in duration-150">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="p-2.5 bg-red-100 text-red-600 rounded-xl"><AlertCircle size={22}/></div>
+              <div className="p-2.5 bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl"><AlertCircle size={22}/></div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Remove Team Member?</h3>
             </div>
             <p className="text-sm text-gray-600 dark:text-slate-300 mb-6">
@@ -2123,7 +2123,7 @@ export default function SettingsTab({
               <button
                 type="button"
                 onClick={() => setMemberPendingArchive(null)}
-                className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 px-5 py-2.5 rounded-lg transition-colors"
+                className="text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700 px-5 py-2.5 rounded-lg transition-colors"
               >
                 Cancel
               </button>
@@ -2150,7 +2150,7 @@ export default function SettingsTab({
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
               <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex justify-between items-center">
                  <div className="flex items-center gap-3">
-                   <div className="p-2 bg-amber-100 text-amber-600 rounded-lg"><DollarSign size={20}/></div>
+                   <div className="p-2 bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 rounded-lg"><DollarSign size={20}/></div>
                    <div><h3 className="font-bold text-gray-900 dark:text-slate-100">Compensation Plans</h3><p className="text-xs text-gray-500 dark:text-slate-400">Tiered rules that automatically calculate commission</p></div>
                  </div>
                  <button onClick={() => setEditingPlan({ name: "New Plan", rules: { base_rates: { auto_nb: 0, auto_rate_type: 'percent', fire_nb: 0, fire_rate_type: 'percent', commercial_nb: 0, commercial_rate_type: 'percent', term_life_nb: 0, term_life_rate_type: 'percent', whole_life_nb: 0, whole_life_rate_type: 'percent', health_nb: 0, health_base_rate_type: 'percent', health_medicare_rate: 0, health_medicare_rate_type: 'percent' }, thresholds: { required_apps_to_unlock: 0, required_premium_to_unlock: 0, required_life_health_apps_to_unlock: 0 }, accelerators: [], custom_bonuses: [] } })} className="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-700 flex items-center gap-2 text-sm"><Plus size={16}/> Create Plan</button>
@@ -2164,8 +2164,8 @@ export default function SettingsTab({
                       <p className="text-xs text-gray-500 dark:text-slate-400">{plan.rules?.accelerators?.length || 0} active accelerators • {plan.rules?.custom_bonuses?.length || 0} flat bonuses</p>
                     </div>
                     <div className="flex gap-3">
-                      <button onClick={() => setEditingPlan(plan)} className="text-blue-600 hover:text-blue-800 font-bold text-sm bg-blue-50 px-3 py-1.5 rounded-lg">Edit Rules</button>
-                      <button onClick={() => handleDeleteCompPlan(plan.id)} className="text-red-400 hover:text-red-600 p-2 bg-red-50 rounded-lg"><Trash2 size={16}/></button>
+                      <button onClick={() => setEditingPlan(plan)} className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold text-sm bg-blue-50 dark:bg-blue-500/10 px-3 py-1.5 rounded-lg">Edit Rules</button>
+                      <button onClick={() => handleDeleteCompPlan(plan.id)} className="text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2 bg-red-50 dark:bg-red-500/10 rounded-lg"><Trash2 size={16}/></button>
                     </div>
                   </div>
                 ))}
@@ -2251,10 +2251,10 @@ export default function SettingsTab({
                   })()}
                 </div>
                 {editingPlan.rules?.base_rates?.life_nb !== undefined && editingPlan.rules?.base_rates?.term_life_nb === undefined && editingPlan.rules?.base_rates?.whole_life_nb === undefined && (
-                  <p className="text-[11px] text-amber-600 font-semibold mt-3">This plan still uses its legacy blended Life rate ({editingPlan.rules.base_rates.life_nb}%) on both Term and Whole Life until you adjust either field above.</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-3">This plan still uses its legacy blended Life rate ({editingPlan.rules.base_rates.life_nb}%) on both Term and Whole Life until you adjust either field above.</p>
                 )}
                 {editingPlan.rules?.base_rates?.health_nb !== undefined && editingPlan.rules?.base_rates?.health_medicare_rate === undefined && (
-                  <p className="text-[11px] text-amber-600 font-semibold mt-3">This plan still uses its legacy Health rate ({editingPlan.rules.base_rates.health_nb}%) on both Health (Base) and Health (Medicare Supp) until you set a Medicare rate above.</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-3">This plan still uses its legacy Health rate ({editingPlan.rules.base_rates.health_nb}%) on both Health (Base) and Health (Medicare Supp) until you set a Medicare rate above.</p>
                 )}
                 {(editingPlan.rules?.base_rates?.auto_rate_type === 'flat' || editingPlan.rules?.base_rates?.fire_rate_type === 'flat' || editingPlan.rules?.base_rates?.commercial_rate_type === 'flat' || editingPlan.rules?.base_rates?.term_life_rate_type === 'flat' || editingPlan.rules?.base_rates?.whole_life_rate_type === 'flat' || editingPlan.rules?.base_rates?.health_base_rate_type === 'flat' || editingPlan.rules?.base_rates?.health_medicare_rate_type === 'flat') && (
                   <p className="text-[11px] text-gray-500 dark:text-slate-400 font-semibold mt-3">Flat $ lines pay strictly per bound/issued policy count on that line - premium amount is ignored for that line&apos;s payout.</p>
@@ -2269,7 +2269,7 @@ export default function SettingsTab({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-2xl">
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Required Premium ($)</label>
-                    <FormattedNumberInput value={editingPlan.rules?.thresholds?.required_premium_to_unlock || 0} onChange={v => updateRule('thresholds', 'required_premium_to_unlock', v === '' ? 0 : v)} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" />
+                    <FormattedNumberInput value={editingPlan.rules?.thresholds?.required_premium_to_unlock || 0} onChange={v => updateRule('thresholds', 'required_premium_to_unlock', v === '' ? 0 : v)} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold dark:text-slate-100" />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Required Apps (Total)</label>
@@ -2285,19 +2285,19 @@ export default function SettingsTab({
                 </div>
               </div>
 
-              <div className="p-6 bg-blue-50 border-b border-gray-200 dark:border-slate-800">
+              <div className="p-6 bg-blue-50 dark:bg-blue-500/10 border-b border-gray-200 dark:border-slate-800">
                 <div className="flex justify-between items-center mb-1">
                   <h4 className="font-bold text-gray-900 dark:text-slate-100 uppercase text-xs tracking-wider flex items-center gap-1.5">
                     3. Variable Accelerators
                     <InfoTooltip text="If/then bonus rules layered on top of the Base Commission Rates above - e.g. 'if Total Premium >= $50,000, bump Auto Base by 2%'. Multiple tiers can be met at once and all of them stack." />
                   </h4>
-                  <button onClick={addAccelerator} className="text-xs font-bold text-blue-600 bg-blue-100 hover:bg-blue-200 px-3 py-1.5 rounded-md flex items-center gap-1"><Plus size={14}/> Add Tier</button>
+                  <button onClick={addAccelerator} className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-500/15 hover:bg-blue-200 dark:hover:bg-blue-500/35 px-3 py-1.5 rounded-md flex items-center gap-1"><Plus size={14}/> Add Tier</button>
                 </div>
                 <p className="text-[11px] text-gray-500 dark:text-slate-400 mb-4 max-w-2xl">Tiers stack: every tier whose threshold is met contributes its bump/bonus, and they all add together (never just the largest one alone). Rates always apply to the producer's full eligible premium for the month, retroactively - never just the amount above a threshold.</p>
                 <div className="space-y-3">
                   {(editingPlan.rules?.accelerators || []).length === 0 && <p className="text-sm text-gray-500 dark:text-slate-400">No accelerators added.</p>}
                   {(editingPlan.rules?.accelerators || []).map((acc: any, idx: number) => (
-                    <div key={idx} className="flex flex-wrap gap-2 items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 shadow-sm">
+                    <div key={idx} className="flex flex-wrap gap-2 items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-blue-100 dark:border-blue-500/30 shadow-sm">
                       <span className="text-xs font-bold text-gray-400 dark:text-slate-400">If</span>
                       <select value={acc.metric} onChange={e => updateAccelerator(idx, 'metric', e.target.value)} className="p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-gray-700 dark:text-slate-200 outline-none">
                         <option value="life_health_apps">Financial Services Apps (Life + Health)</option>
@@ -2311,11 +2311,11 @@ export default function SettingsTab({
                         prefix={['life_premium', 'pnc_premium', 'total_premium'].includes(acc.metric) ? '$' : ''}
                         value={acc.threshold}
                         onChange={v => updateAccelerator(idx, 'threshold', v === '' ? 0 : v)}
-                        className="w-24 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold"
+                        className="w-24 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold dark:text-slate-100"
                       />
                       <span className="text-xs font-bold text-gray-400 dark:text-slate-400">then</span>
                       
-                      <select value={acc.reward_type || 'rate_bump'} onChange={e => updateAccelerator(idx, 'reward_type', e.target.value)} className="p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 outline-none">
+                      <select value={acc.reward_type || 'rate_bump'} onChange={e => updateAccelerator(idx, 'reward_type', e.target.value)} className="p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 dark:text-emerald-300 outline-none">
                         <option value="rate_bump">bump base rate</option>
                         <option value="flat_bonus">pay flat bonus</option>
                       </select>
@@ -2326,12 +2326,12 @@ export default function SettingsTab({
                           <FormattedNumberInput
                             value={acc.bonus_amount || 0}
                             onChange={v => updateAccelerator(idx, 'bonus_amount', v === '' ? 0 : v)}
-                            className="w-24 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700"
+                            className="w-24 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 dark:text-emerald-300"
                           />
                         </>
                       ) : (
                         <>
-                          <select value={acc.target_line} onChange={e => updateAccelerator(idx, 'target_line', e.target.value)} className="p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 outline-none">
+                          <select value={acc.target_line} onChange={e => updateAccelerator(idx, 'target_line', e.target.value)} className="p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 dark:text-emerald-300 outline-none">
                             <option value="pnc_base">Property &amp; Casualty (P&amp;C) Base</option>
                             <option value="auto_base">Auto Base</option>
                             <option value="fire_base">Fire Base</option>
@@ -2343,13 +2343,13 @@ export default function SettingsTab({
                           </select>
                           <span className="text-xs font-bold text-gray-400 dark:text-slate-400">by</span>
                           <div className="relative">
-                            <input type="number" value={acc.bump_percent} onChange={e => updateAccelerator(idx, 'bump_percent', Number(e.target.value))} className="w-20 pl-2 pr-6 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700" />
-                            <span className="absolute right-2 top-2 text-xs font-bold text-emerald-700">%</span>
+                            <input type="number" value={acc.bump_percent} onChange={e => updateAccelerator(idx, 'bump_percent', Number(e.target.value))} className="w-20 pl-2 pr-6 p-2 border border-gray-200 dark:border-slate-800 rounded-md text-xs font-bold text-emerald-700 dark:text-emerald-300" />
+                            <span className="absolute right-2 top-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">%</span>
                           </div>
                         </>
                       )}
                       
-                      <button onClick={() => removeAccelerator(idx)} className="ml-auto text-red-400 hover:text-red-600 p-2"><X size={16}/></button>
+                      <button onClick={() => removeAccelerator(idx)} className="ml-auto text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2"><X size={16}/></button>
                     </div>
                   ))}
                 </div>
@@ -2361,19 +2361,19 @@ export default function SettingsTab({
                     4. Custom Flat Bonuses ($)
                     <InfoTooltip text="One-time flat dollar bonuses tracked manually per producer (e.g. a Google Review bonus) - these are named rules an owner/manager can claim against a specific policy, not automatic like the accelerators above." />
                   </h4>
-                  <button onClick={addCustomBonus} className="text-xs font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-md flex items-center gap-1"><Plus size={14}/> Add Bonus Rule</button>
+                  <button onClick={addCustomBonus} className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 px-3 py-1.5 rounded-md flex items-center gap-1"><Plus size={14}/> Add Bonus Rule</button>
                 </div>
                 <div className="space-y-3">
                   {(editingPlan.rules?.custom_bonuses || []).length === 0 && <p className="text-sm text-gray-500 dark:text-slate-400">No flat bonuses added.</p>}
                   {(editingPlan.rules?.custom_bonuses || []).map((bonus: any, idx: number) => (
                     <div key={idx} className="flex gap-3 items-center bg-gray-50 dark:bg-slate-800 p-3 rounded-xl border border-gray-200 dark:border-slate-800">
                       <div className="flex-1">
-                        <input type="text" placeholder="Rule Name (e.g. Google Review)" value={bonus.name} onChange={e => updateCustomBonus(idx, 'name', e.target.value)} className="w-full p-2 border border-gray-300 rounded-md text-sm font-bold text-gray-900 dark:text-slate-100" />
+                        <input type="text" placeholder="Rule Name (e.g. Google Review)" value={bonus.name} onChange={e => updateCustomBonus(idx, 'name', e.target.value)} className="w-full p-2 border border-gray-300 dark:border-slate-600 rounded-md text-sm font-bold text-gray-900 dark:text-slate-100" />
                       </div>
                       <div className="w-32">
-                        <FormattedNumberInput placeholder="$0" value={bonus.amount} onChange={v => updateCustomBonus(idx, 'amount', v === '' ? 0 : v)} className="w-full p-2 border border-gray-300 rounded-md text-sm font-black text-emerald-700" />
+                        <FormattedNumberInput placeholder="$0" value={bonus.amount} onChange={v => updateCustomBonus(idx, 'amount', v === '' ? 0 : v)} className="w-full p-2 border border-gray-300 dark:border-slate-700 rounded-md text-sm font-black text-emerald-700 dark:text-emerald-300" />
                       </div>
-                      <button onClick={() => removeCustomBonus(idx)} className="text-red-400 hover:text-red-600 p-2"><X size={16}/></button>
+                      <button onClick={() => removeCustomBonus(idx)} className="text-red-400 hover:text-red-600 dark:hover:text-red-400 p-2"><X size={16}/></button>
                     </div>
                   ))}
                 </div>
@@ -2387,9 +2387,9 @@ export default function SettingsTab({
       {/* --- SECTION: LIFE/HEALTH COMMISSION RATE ENGINE --- */}
       {activeSettingsSection === 'commission_rates' && (
         <div className="space-y-6 animate-in fade-in duration-200 max-w-5xl">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-            <AlertCircle size={18} className="text-blue-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-blue-900">
+          <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
+            <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+            <p className="text-sm text-blue-900 dark:text-blue-300">
               These rates apply <strong>only</strong> to Life &amp; Health revenue projections and are completely
               independent of the Additional Earned Comp (AEC) rate above — AEC applies exclusively to Auto, Fire, and Commercial.
               <strong> New Business</strong> uses the Year 1 / First Year column; <strong>Renewals &amp; existing book</strong>
@@ -2401,7 +2401,7 @@ export default function SettingsTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg"><Shield size={20} /></div>
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-200 rounded-lg"><Shield size={20} /></div>
                 <div>
                   <h3 className="font-bold text-gray-900 dark:text-slate-100">Life Insurance</h3>
                   <p className="text-xs text-gray-500 dark:text-slate-400">Carrier compensation table by product type</p>
@@ -2468,7 +2468,7 @@ export default function SettingsTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg"><HeartPulse size={20} /></div>
+                <div className="p-2 bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-lg"><HeartPulse size={20} /></div>
                 <div>
                   <h3 className="font-bold text-gray-900 dark:text-slate-100">Health Insurance</h3>
                   <p className="text-xs text-gray-500 dark:text-slate-400">Carrier compensation table by product type</p>
@@ -2535,9 +2535,9 @@ export default function SettingsTab({
       {/* --- SECTION: CONVERSION METRICS (Executive Cockpit's "Activity Pacing Engine") --- */}
       {activeSettingsSection === 'conversion_metrics' && (
         <div className="space-y-6 animate-in fade-in duration-200 max-w-5xl">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-            <AlertCircle size={18} className="text-blue-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-blue-900">
+          <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
+            <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+            <p className="text-sm text-blue-900 dark:text-blue-300">
               These close rates (quotes → bound apps) power the Executive Cockpit&apos;s &quot;Activity Pacing
               Engine&quot; — it reverse-engineers required apps into a daily quoting target, globally and per
               producer. The YTD and 30-Day figures below are calculated live from logged activity; the Agency
@@ -2585,7 +2585,7 @@ export default function SettingsTab({
           {/* PER-PRODUCER: YTD / 30-DAY / TARGET SIDE BY SIDE */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-              <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg"><Users size={20} /></div>
+              <div className="p-2 bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-lg"><Users size={20} /></div>
               <div>
                 <h3 className="font-bold text-gray-900 dark:text-slate-100">Team Member Close Rates</h3>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Personal YTD average vs. 30-day rolling trend vs. the agency target, for quick comparison</p>
@@ -2607,13 +2607,13 @@ export default function SettingsTab({
                         <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Personal YTD Avg</p>
                         <p className="text-2xl font-black text-gray-900 dark:text-slate-100">{(rates?.ytd ?? 0).toFixed(1)}%</p>
                       </div>
-                      <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
-                        <p className="text-[10px] font-bold text-blue-500 uppercase tracking-wider mb-1">30-Day Rolling Avg</p>
-                        <p className="text-2xl font-black text-blue-700">{(rates?.r30 ?? 0).toFixed(1)}%</p>
+                      <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl p-3">
+                        <p className="text-[10px] font-bold text-blue-500 dark:text-blue-400 uppercase tracking-wider mb-1">30-Day Rolling Avg</p>
+                        <p className="text-2xl font-black text-blue-700 dark:text-blue-300">{(rates?.r30 ?? 0).toFixed(1)}%</p>
                       </div>
-                      <div className="bg-purple-50 border border-purple-100 rounded-xl p-3">
-                        <p className="text-[10px] font-bold text-purple-500 uppercase tracking-wider mb-1">Agency Target</p>
-                        <p className="text-2xl font-black text-purple-700">{globalCloseRateDraft}%</p>
+                      <div className="bg-purple-50 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-xl p-3">
+                        <p className="text-[10px] font-bold text-purple-500 dark:text-purple-400 uppercase tracking-wider mb-1">Agency Target</p>
+                        <p className="text-2xl font-black text-purple-700 dark:text-purple-300">{globalCloseRateDraft}%</p>
                       </div>
                     </div>
                     {/* Secondary Contact analytics (NOT inputs to the goal math): YTD, with the raw counts so the sample
@@ -2672,9 +2672,9 @@ export default function SettingsTab({
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden max-w-5xl animate-in slide-in-from-bottom-2">
           
           <div className="flex border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800">
-            <button onClick={() => setImportMode('ytd')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'ytd' ? 'text-purple-700 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><Archive size={18} /> Onboarding YTD Baseline</button>
-            <button onClick={() => setImportMode('matrix')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'matrix' ? 'text-purple-700 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><DownloadCloud size={18} /> Smart Scatter Matrix</button>
-            <button onClick={() => setImportMode('csv')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'csv' ? 'text-purple-700 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><FileSpreadsheet size={18} /> ECRM Global Upload</button>
+            <button onClick={() => setImportMode('ytd')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'ytd' ? 'text-purple-700 dark:text-purple-300 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><Archive size={18} /> Onboarding YTD Baseline</button>
+            <button onClick={() => setImportMode('matrix')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'matrix' ? 'text-purple-700 dark:text-purple-300 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><DownloadCloud size={18} /> Smart Scatter Matrix</button>
+            <button onClick={() => setImportMode('csv')} className={`flex-1 p-5 text-center font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${importMode === 'csv' ? 'text-purple-700 dark:text-purple-300 bg-white dark:bg-slate-900 border-b-2 border-purple-600' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'}`}><FileSpreadsheet size={18} /> ECRM Global Upload</button>
           </div>
 
           <div className="p-6">
@@ -2730,8 +2730,8 @@ export default function SettingsTab({
                       <div className="grid grid-cols-5 bg-gray-50 dark:bg-slate-800 p-4 border-b border-gray-200 dark:border-slate-800">
                          <div className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Product Line</div>
                          <div className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-center">Quotes</div>
-                         <div className="text-[10px] font-bold text-purple-600 uppercase tracking-wider text-center">Bound Apps</div>
-                         <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider text-center">Issued Apps</div>
+                         <div className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider text-center">Bound Apps</div>
+                         <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-center">Issued Apps</div>
                          <div className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Total Premium ($)</div>
                       </div>
                       
@@ -2741,13 +2741,13 @@ export default function SettingsTab({
                            <div key={line} className="grid grid-cols-5 p-3 items-center border-b border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors last:border-0">
                               <div className="font-bold text-gray-900 dark:text-slate-100 pl-2 text-sm">{line}</div>
                               <div className="px-2">
-                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.quotes || ""} onChange={e => updateBulkData(line, 'quotes', e.target.value)} className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold text-center outline-none focus:border-purple-500 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
+                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.quotes || ""} onChange={e => updateBulkData(line, 'quotes', e.target.value)} className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold text-center outline-none focus:border-purple-500 dark:focus:border-purple-500 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
                               </div>
                               <div className="px-2">
-                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.bound || ""} onChange={e => updateBulkData(line, 'bound', e.target.value)} className="w-full p-2 bg-purple-50 dark:bg-slate-950 border border-purple-200 dark:border-slate-700 rounded-lg text-sm font-bold text-center outline-none focus:border-purple-500 text-purple-900 dark:text-slate-200 placeholder-purple-300 dark:placeholder-slate-500" />
+                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.bound || ""} onChange={e => updateBulkData(line, 'bound', e.target.value)} className="w-full p-2 bg-purple-50 dark:bg-slate-950 border border-purple-200 dark:border-slate-700 rounded-lg text-sm font-bold text-center outline-none focus:border-purple-500 dark:focus:border-purple-500 text-purple-900 dark:text-slate-200 placeholder-purple-300 dark:placeholder-slate-500" />
                               </div>
                               <div className="px-2">
-                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.issued || ""} onChange={e => updateBulkData(line, 'issued', e.target.value)} className="w-full p-2 bg-emerald-50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-700 rounded-lg text-sm font-bold text-center outline-none focus:border-emerald-500 text-emerald-900 dark:text-slate-200 placeholder-emerald-300 dark:placeholder-slate-500" />
+                                <input type="number" min="0" placeholder="0" value={bulkData[line]?.issued || ""} onChange={e => updateBulkData(line, 'issued', e.target.value)} className="w-full p-2 bg-emerald-50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-700 rounded-lg text-sm font-bold text-center outline-none focus:border-emerald-500 dark:focus:border-emerald-500 text-emerald-900 dark:text-slate-200 placeholder-emerald-300 dark:placeholder-slate-500" />
                               </div>
                               <div className="px-2">
                                 <FormattedNumberInput
@@ -2755,7 +2755,7 @@ export default function SettingsTab({
                                   placeholder="$0.00"
                                   value={bulkData[line]?.prem === "" || bulkData[line]?.prem == null ? "" : Number(bulkData[line].prem)}
                                   onChange={v => updateBulkData(line, 'prem', v === '' ? '' : String(v))}
-                                  className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold text-right outline-none focus:border-purple-500"
+                                  className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold text-right outline-none focus:border-purple-500 dark:focus:border-purple-500 dark:text-slate-100"
                                 />
                               </div>
                            </div>
@@ -2770,12 +2770,12 @@ export default function SettingsTab({
                 </form>
              ) : (
                 <form onSubmit={(e) => { e.preventDefault(); if(csvFile) handleCsvUpload(csvFile); }} className="space-y-6">
-                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-8 flex flex-col items-center justify-center text-center">
+                   <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl p-8 flex flex-col items-center justify-center text-center">
                       <div className="bg-white dark:bg-slate-900 p-4 rounded-full shadow-sm mb-4">
                          <UploadCloud size={36} className="text-blue-600" />
                       </div>
-                      <h4 className="text-xl font-black text-blue-900 mb-2">Global Agency Import</h4>
-                      <p className="text-sm font-medium text-blue-700 max-w-lg mb-8">Export your raw ECRM report and drop it directly below. The system will automatically map the producers, product lines, statuses, and issued dates.</p>
+                      <h4 className="text-xl font-black text-blue-900 dark:text-blue-300 mb-2">Global Agency Import</h4>
+                      <p className="text-sm font-medium text-blue-700 dark:text-blue-300 max-w-lg mb-8">Export your raw ECRM report and drop it directly below. The system will automatically map the producers, product lines, statuses, and issued dates.</p>
                       
                       <div className="relative w-full max-w-md">
                          <input 
@@ -2784,7 +2784,7 @@ export default function SettingsTab({
                            onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                          />
-                         <div className={`px-6 py-4 rounded-xl font-bold border-2 transition-all ${csvFile ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-md' : 'bg-white dark:bg-slate-900 border-blue-300 text-blue-600 hover:bg-blue-100 shadow-sm'}`}>
+                         <div className={`px-6 py-4 rounded-xl font-bold border-2 transition-all ${csvFile ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-md' : 'bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/25 shadow-sm'}`}>
                            {csvFile ? `Selected: ${csvFile.name}` : 'Browse Files or Drag & Drop'}
                          </div>
                       </div>
@@ -2806,7 +2806,7 @@ export default function SettingsTab({
                         a.download = "Centravity_Global_Import_Template.csv";
                         a.click();
                         window.URL.revokeObjectURL(url);
-                      }} className="text-xs font-bold text-blue-600 hover:text-blue-800 bg-white dark:bg-slate-900 border border-blue-200 px-3 py-1.5 rounded-lg shadow-sm whitespace-nowrap">
+                      }} className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-500/30 px-3 py-1.5 rounded-lg shadow-sm whitespace-nowrap">
                         Download Template
                       </button>
                    </div>
@@ -2828,7 +2828,7 @@ export default function SettingsTab({
         <div className="space-y-6 animate-in fade-in duration-200 max-w-3xl">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-              <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg"><CreditCard size={20} /></div>
+              <div className="p-2 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-200 rounded-lg"><CreditCard size={20} /></div>
               <div>
                 <h3 className="font-bold text-gray-900 dark:text-slate-100">Subscription</h3>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Manage your agency&apos;s Centravity subscription and billing.</p>
@@ -2872,9 +2872,9 @@ export default function SettingsTab({
                 </p>
               )}
 
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-                <AlertCircle size={18} className="text-blue-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-blue-900">
+              <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
+                <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                <p className="text-sm text-blue-900 dark:text-blue-300">
                   Clicking Subscribe redirects you to a secure Stripe Checkout page. Your subscription status
                   above updates automatically once payment completes — no need to refresh manually, though it
                   may take a few seconds for Stripe&apos;s webhook to sync back.

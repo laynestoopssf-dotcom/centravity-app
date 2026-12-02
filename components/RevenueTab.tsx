@@ -41,10 +41,10 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
       <header>
-        <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-3">
           <DollarSign size={32} className="text-emerald-600" /> Revenue &amp; Additional Earned Comp
         </h2>
-        <p className="text-gray-500 mt-1">Track actual agency cash flow, renewal book decay, and your pace toward next year&apos;s Additional Earned Comp (AEC) tier.</p>
+        <p className="text-gray-500 dark:text-slate-400 mt-1">Track actual agency cash flow, renewal book decay, and your pace toward next year&apos;s Additional Earned Comp (AEC) tier.</p>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -76,8 +76,8 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
         </div>
 
         {agencySettings?.target_vc_active && (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col justify-center text-center">
-           <h3 className="text-sm font-bold text-gray-500 mb-4 uppercase tracking-wider flex items-center justify-center gap-1.5">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 flex flex-col justify-center text-center">
+           <h3 className="text-sm font-bold text-gray-500 dark:text-slate-400 mb-4 uppercase tracking-wider flex items-center justify-center gap-1.5">
              {isAec2 ? "Current Base AEC Rate" : "Current Additional Earned Comp (AEC) Rate"}
              <InfoTooltip
                text={
@@ -92,16 +92,16 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
            {revenueOverviewData.locations.length > 1 ? (
              <div className="flex flex-col gap-2">
                {revenueOverviewData.locations.map((loc: any, i: number) => (
-                 <div key={i} className="flex justify-between items-center bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                    <span className="text-xs font-bold text-gray-600">{loc.name}</span>
-                    <span className="text-xl font-black text-gray-900">{rate('current_vc_rate')}%</span>
+                 <div key={i} className="flex justify-between items-center bg-gray-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-gray-200 dark:border-slate-800">
+                    <span className="text-xs font-bold text-gray-600 dark:text-slate-400">{loc.name}</span>
+                    <span className="text-xl font-black text-gray-900 dark:text-slate-100">{rate('current_vc_rate')}%</span>
                  </div>
                ))}
              </div>
            ) : (
              <>
-               <div className="text-5xl font-black text-gray-900 mb-2">{rate('current_vc_rate')}%</div>
-               <p className="text-sm text-gray-500 font-medium">Applied to Auto & Fire base commissions.</p>
+               <div className="text-5xl font-black text-gray-900 dark:text-slate-100 mb-2">{rate('current_vc_rate')}%</div>
+               <p className="text-sm text-gray-500 dark:text-slate-400 font-medium">Applied to Auto & Fire base commissions.</p>
              </>
            )}
         </div>
@@ -111,12 +111,12 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
       {/* Corporate Targets toggle (Settings -> Corporate Targets, agencies.target_vc_active) -
           defaults off for carrier-agnostic compliance; an owner opts in explicitly. */}
       {agencySettings?.target_vc_active && isAec2 && (
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
-         <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-8">
+         <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-2 flex items-center gap-2">
            <RefreshCw size={24} className="text-blue-600"/> AEC 2.0 Pacing Scorecard
            <InfoTooltip text="Each row earns along a straight line from its Min to its Max, up to its Available Rate. The FS P&C Production gate must be met before the Life and IPS rows pay out. The total is capped at the Max Total Rate Cap." />
          </h3>
-         <p className="text-gray-500 mb-8 max-w-3xl">Where each office stands today (Earned YTD) and where its current run rate lands by December 31st (Year-End Pace). Benchmarks come from Settings → Office Locations → Additional Earned Comp, or a deployed Annual Plan.</p>
+         <p className="text-gray-500 dark:text-slate-400 mb-8 max-w-3xl">Where each office stands today (Earned YTD) and where its current run rate lands by December 31st (Year-End Pace). Benchmarks come from Settings → Office Locations → Additional Earned Comp, or a deployed Annual Plan.</p>
          <div className="space-y-6">
            {(aec2Scorecards as Aec2OfficeScorecard[]).map((s) => (
              <Aec2PacingScorecard key={s.officeId} data={s} />
@@ -126,71 +126,71 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
       )}
 
       {agencySettings?.target_vc_active && !isAec2 && (
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
-         <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-8">
+         <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-2 flex items-center gap-2">
            <RefreshCw size={24} className="text-blue-600"/> 2027 Additional Earned Comp (AEC) Pacing Scorecard
            <InfoTooltip text="Shows how close each office is to the 3% Additional Earned Comp cap, both where you stand today (AEC Earned YTD) and where your current run rate projects you to land by December 31st (Year-End Pace)." />
          </h3>
-         <p className="text-gray-500 mb-8 max-w-3xl">Your projected Additional Earned Comp for next year is based on Year-to-Date (YTD) Net Gain. Auto and Fire contribute up to 1% each. Financial Services (FS) Commission (Life, Health, IPS) contributes up to 2%. Max total cap is 3%.</p>
+         <p className="text-gray-500 dark:text-slate-400 mb-8 max-w-3xl">Your projected Additional Earned Comp for next year is based on Year-to-Date (YTD) Net Gain. Auto and Fire contribute up to 1% each. Financial Services (FS) Commission (Life, Health, IPS) contributes up to 2%. Max total cap is 3%.</p>
 
          <div className="space-y-6">
             {/* MAP OVER LOCATIONS FOR INDIVIDUAL SCORECARDS */}
             {revenueOverviewData.locations.map((locData: any, idx: number) => (
-              <div key={`vc-${idx}`} className="bg-gray-50 rounded-xl border border-gray-200 p-6">
-                <h4 className="text-lg font-bold text-gray-800 mb-4">{locData.name} Pacing</h4>
+              <div key={`vc-${idx}`} className="bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
+                <h4 className="text-lg font-bold text-gray-800 dark:text-slate-200 mb-4">{locData.name} Pacing</h4>
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                   
                   {/* Projected VC Module with RUN RATE */}
-                  <div className="lg:col-span-1 bg-white rounded-xl border border-gray-200 p-5 text-center flex flex-col justify-center shadow-sm relative overflow-hidden">
-                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">AEC Earned Year-to-Date</p>
-                    <div className={`text-4xl font-black ${locData.projectedVc >= 3.0 ? 'text-green-500' : 'text-gray-900'}`}>+{locData.projectedVc.toFixed(2)}%</div>
+                  <div className="lg:col-span-1 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 text-center flex flex-col justify-center shadow-sm relative overflow-hidden">
+                    <p className="text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">AEC Earned Year-to-Date</p>
+                    <div className={`text-4xl font-black ${locData.projectedVc >= 3.0 ? 'text-green-500' : 'text-gray-900 dark:text-slate-100'}`}>+{locData.projectedVc.toFixed(2)}%</div>
                     
-                    <div className="mt-5 pt-5 border-t border-gray-100">
+                    <div className="mt-5 pt-5 border-t border-gray-100 dark:border-slate-800">
                       <p className="text-[10px] font-bold text-blue-500 uppercase tracking-wider mb-1 flex items-center justify-center gap-1"><TrendingUp size={12}/> Year-End Pace</p>
-                      <div className={`text-2xl font-black ${locData.runRateProjectedVc >= 3.0 ? 'text-green-500' : 'text-blue-600'}`}>+{locData.runRateProjectedVc.toFixed(2)}%</div>
-                      {locData.runRateProjectedVc >= 3.0 && <p className="text-[9px] font-bold text-green-600 mt-1 uppercase bg-green-50 rounded py-0.5 border border-green-100">Pacing to Max Cap!</p>}
+                      <div className={`text-2xl font-black ${locData.runRateProjectedVc >= 3.0 ? 'text-green-500' : 'text-blue-600 dark:text-blue-400'}`}>+{locData.runRateProjectedVc.toFixed(2)}%</div>
+                      {locData.runRateProjectedVc >= 3.0 && <p className="text-[9px] font-bold text-green-600 mt-1 uppercase bg-green-50 dark:bg-green-500/10 rounded py-0.5 border border-green-100 dark:border-green-500/30">Pacing to Max Cap!</p>}
                     </div>
                   </div>
 
                   {/* LOB Gain Calculators with RUN RATES */}
                   <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4">
                       
-                      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-col justify-between">
                         <div>
-                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800">Auto Gain</span><span className="text-base font-black text-gray-900">+{locData.autoVc.toFixed(2)}%</span></div>
-                          <div className="w-full bg-gray-100 h-2 rounded-full mb-3 overflow-hidden">
+                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800 dark:text-slate-200">Auto Gain</span><span className="text-base font-black text-gray-900 dark:text-slate-100">+{locData.autoVc.toFixed(2)}%</span></div>
+                          <div className="w-full bg-gray-100 dark:bg-slate-800 h-2 rounded-full mb-3 overflow-hidden">
                             <div className="bg-blue-500 h-full rounded-full transition-all duration-1000" style={{width: `${(locData.autoVc / 1.0) * 100}%`}}></div>
                           </div>
-                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {rate('vc_min_auto_gain')}</span><span className="text-gray-900">YTD: {locData.netYtdAutoApps}</span><span>Max: {rate('vc_max_auto_gain', 100)}</span></div>
+                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {rate('vc_min_auto_gain')}</span><span className="text-gray-900 dark:text-slate-100">YTD: {locData.netYtdAutoApps}</span><span>Max: {rate('vc_max_auto_gain', 100)}</span></div>
                         </div>
-                        <div className="bg-blue-50 border border-blue-100 rounded-lg p-2 text-center">
-                          <span className="text-[10px] font-bold text-blue-700 uppercase">Pacing: {locData.runRateAutoApps} Apps <span className="font-black opacity-70">(+{locData.runRateAutoVc.toFixed(2)}%)</span></span>
+                        <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-lg p-2 text-center">
+                          <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase">Pacing: {locData.runRateAutoApps} Apps <span className="font-black opacity-70">(+{locData.runRateAutoVc.toFixed(2)}%)</span></span>
                         </div>
                       </div>
 
-                      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-col justify-between">
                         <div>
-                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800">Fire Gain</span><span className="text-base font-black text-gray-900">+{locData.fireVc.toFixed(2)}%</span></div>
-                          <div className="w-full bg-gray-100 h-2 rounded-full mb-3 overflow-hidden">
+                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800 dark:text-slate-200">Fire Gain</span><span className="text-base font-black text-gray-900 dark:text-slate-100">+{locData.fireVc.toFixed(2)}%</span></div>
+                          <div className="w-full bg-gray-100 dark:bg-slate-800 h-2 rounded-full mb-3 overflow-hidden">
                             <div className="bg-red-500 h-full rounded-full transition-all duration-1000" style={{width: `${(locData.fireVc / 1.0) * 100}%`}}></div>
                           </div>
-                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {rate('vc_min_fire_gain')}</span><span className="text-gray-900">YTD: {locData.netYtdFireApps}</span><span>Max: {rate('vc_max_fire_gain', 100)}</span></div>
+                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {rate('vc_min_fire_gain')}</span><span className="text-gray-900 dark:text-slate-100">YTD: {locData.netYtdFireApps}</span><span>Max: {rate('vc_max_fire_gain', 100)}</span></div>
                         </div>
-                        <div className="bg-red-50 border border-red-100 rounded-lg p-2 text-center">
-                          <span className="text-[10px] font-bold text-red-700 uppercase">Pacing: {locData.runRateFireApps} Apps <span className="font-black opacity-70">(+{locData.runRateFireVc.toFixed(2)}%)</span></span>
+                        <div className="bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/30 rounded-lg p-2 text-center">
+                          <span className="text-[10px] font-bold text-red-700 dark:text-red-300 uppercase">Pacing: {locData.runRateFireApps} Apps <span className="font-black opacity-70">(+{locData.runRateFireVc.toFixed(2)}%)</span></span>
                         </div>
                       </div>
 
-                      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-col justify-between">
                         <div>
-                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800">Financial Services (FS) Commission</span><span className="text-base font-black text-gray-900">+{locData.fsVc.toFixed(2)}%</span></div>
-                          <div className="w-full bg-gray-100 h-2 rounded-full mb-3 overflow-hidden">
+                          <div className="flex justify-between items-center mb-2"><span className="font-bold text-sm text-gray-800 dark:text-slate-200">Financial Services (FS) Commission</span><span className="text-base font-black text-gray-900 dark:text-slate-100">+{locData.fsVc.toFixed(2)}%</span></div>
+                          <div className="w-full bg-gray-100 dark:bg-slate-800 h-2 rounded-full mb-3 overflow-hidden">
                             <div className="bg-emerald-500 h-full rounded-full transition-all duration-1000" style={{width: `${(locData.fsVc / 2.0) * 100}%`}}></div>
                           </div>
-                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {formatDollars(rate('vc_min_fs_comm'))}</span><span className="text-gray-900">YTD: {formatDollars(locData.ytdFsComm)}</span><span>Max: {formatDollars(rate('vc_max_fs_comm', 10000))}</span></div>
+                          <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-4"><span>Min: {formatDollars(rate('vc_min_fs_comm'))}</span><span className="text-gray-900 dark:text-slate-100">YTD: {formatDollars(locData.ytdFsComm)}</span><span>Max: {formatDollars(rate('vc_max_fs_comm', 10000))}</span></div>
                         </div>
-                        <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-2 text-center">
-                          <span className="text-[10px] font-bold text-emerald-700 uppercase">Pacing: ${Math.round(locData.runRateFsComm).toLocaleString()} <span className="font-black opacity-70">(+{locData.runRateFsVc.toFixed(2)}%)</span></span>
+                        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/30 rounded-lg p-2 text-center">
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">Pacing: ${Math.round(locData.runRateFsComm).toLocaleString()} <span className="font-black opacity-70">(+{locData.runRateFsVc.toFixed(2)}%)</span></span>
                         </div>
                       </div>
 
@@ -203,7 +203,7 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
       )}
 
       {!agencySettings?.target_vc_active && (
-        <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-10 text-center">
+        <div className="bg-gray-50 dark:bg-slate-800/50 border border-dashed border-gray-200 dark:border-slate-800 rounded-2xl p-10 text-center">
           <p className="text-sm font-semibold text-gray-400">Additional Earned Comp (AEC) Target Tracking is currently disabled for this agency.</p>
           <p className="text-xs text-gray-400 mt-1">An owner can turn it on under Settings → Corporate Targets.</p>
         </div>
@@ -214,35 +214,35 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
           component; team-visible targets render on the Scoreboard tab instead. This section is
           independent of the target_vc_active toggle above - it always shows if any exist. */}
       {customTargets && customTargets.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
-          <h3 className="text-xl font-bold text-gray-900 mb-1 flex items-center gap-2"><Target size={22} className="text-indigo-600"/> Custom Targets</h3>
-          <p className="text-gray-500 mb-6 max-w-3xl text-sm">Owner-only goals defined in Settings → Corporate Targets. Not visible to the team on the Scoreboard.</p>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-8">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-1 flex items-center gap-2"><Target size={22} className="text-indigo-600 dark:text-indigo-400"/> Custom Targets</h3>
+          <p className="text-gray-500 dark:text-slate-400 mb-6 max-w-3xl text-sm">Owner-only goals defined in Settings → Corporate Targets. Not visible to the team on the Scoreboard.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {customTargets.map((t: any) => (
-              <div key={t.id} className="bg-gray-50 rounded-xl border border-gray-200 p-5">
+              <div key={t.id} className="bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h4 className="font-bold text-gray-900 text-sm">{t.name}</h4>
+                    <h4 className="font-bold text-gray-900 dark:text-slate-100 text-sm">{t.name}</h4>
                     <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wide mt-0.5">{t.metricLabel} • {t.periodLabel} • {t.officeName}</p>
                   </div>
-                  {t.pct >= 100 && <span className="text-[10px] font-bold uppercase bg-green-100 text-green-700 px-2 py-1 rounded-full shrink-0">Hit!</span>}
+                  {t.pct >= 100 && <span className="text-[10px] font-bold uppercase bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300 px-2 py-1 rounded-full shrink-0">Hit!</span>}
                 </div>
                 <div className="flex justify-between items-end mb-2">
-                  <span className="text-2xl font-black text-gray-900">{t.isCurrency ? `$${Math.round(t.current).toLocaleString()}` : Math.round(t.current).toLocaleString()}</span>
+                  <span className="text-2xl font-black text-gray-900 dark:text-slate-100">{t.isCurrency ? `$${Math.round(t.current).toLocaleString()}` : Math.round(t.current).toLocaleString()}</span>
                   <span className="text-xs font-bold text-gray-400">/ {t.isCurrency ? `$${Number(t.target_value).toLocaleString()}` : Number(t.target_value).toLocaleString()}</span>
                 </div>
-                <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                <div className="w-full bg-gray-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full transition-all duration-1000 ${t.pct >= 100 ? 'bg-green-500' : 'bg-indigo-500'}`} style={{ width: `${t.pct}%` }} />
                 </div>
                 {t.earnedCredits > 0 && (
-                  <p className="text-[10px] font-bold text-cyan-600 mt-2">Base {t.isCurrency ? `$${Math.round(t.raw).toLocaleString()}` : Math.round(t.raw).toLocaleString()} + {t.isCurrency ? `$${Math.round(t.earnedCredits).toLocaleString()}` : Math.round(t.earnedCredits).toLocaleString()} bonus credits from linked promos</p>
+                  <p className="text-[10px] font-bold text-cyan-600 dark:text-cyan-400 mt-2">Base {t.isCurrency ? `$${Math.round(t.raw).toLocaleString()}` : Math.round(t.raw).toLocaleString()} + {t.isCurrency ? `$${Math.round(t.earnedCredits).toLocaleString()}` : Math.round(t.earnedCredits).toLocaleString()} bonus credits from linked promos</p>
                 )}
                 {Array.isArray(t.tiers) && t.tiers.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-gray-200">
+                  <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-gray-200 dark:border-slate-800">
                     {t.tiers.map((tier: any) => {
                       const hit = (t.tiersAchieved || []).some((a: any) => a.id === tier.id);
                       return (
-                        <span key={tier.id} className={`text-[9px] font-bold uppercase px-2 py-1 rounded-full ${hit ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}`}>
+                        <span key={tier.id} className={`text-[9px] font-bold uppercase px-2 py-1 rounded-full ${hit ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300' : 'bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-200'}`}>
                           {hit ? '✓ ' : ''}{tier.name}
                         </span>
                       );
@@ -250,7 +250,7 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
                   </div>
                 )}
                 {t.feedsIntoName && (
-                  <p className="text-[10px] font-bold text-purple-500 mt-2">→ Feeds into &quot;{t.feedsIntoName}&quot;</p>
+                  <p className="text-[10px] font-bold text-purple-500 dark:text-purple-400 mt-2">→ Feeds into &quot;{t.feedsIntoName}&quot;</p>
                 )}
               </div>
             ))}

@@ -146,15 +146,15 @@ export default function MyProfileTab({
   return (
     <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-6 animate-in fade-in duration-200">
       <div>
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2">
           <UserIcon className="text-blue-600" size={24} /> My Profile
         </h2>
-        <p className="text-sm text-gray-500 mt-1">Manage your name, photo, and password. Targets, comp plan, and role are managed by your agency owner.</p>
+        <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Manage your name, photo, and password. Targets, comp plan, and role are managed by your agency owner.</p>
       </div>
 
       {/* PHOTO */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h3 className="font-bold text-gray-900 mb-4">Profile Photo</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
+        <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4">Profile Photo</h3>
         <div className="flex items-center gap-5">
           <ProfileAvatar src={avatarUrl} name={fullName || "?"} size="xl" />
           <div>
@@ -180,25 +180,25 @@ export default function MyProfileTab({
       </div>
 
       {/* NAME */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h3 className="font-bold text-gray-900 mb-4">Name</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
+        <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4">Name</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">First Name</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">First Name</label>
             <input
               type="text"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900 dark:text-slate-100"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Last Name</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Last Name</label>
             <input
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900 dark:text-slate-100"
             />
           </div>
         </div>
@@ -214,26 +214,26 @@ export default function MyProfileTab({
       </div>
 
       {/* PASSWORD */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><KeyRound size={18} className="text-gray-400" /> Change Password</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
+        <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><KeyRound size={18} className="text-gray-400" /> Change Password</h3>
         <form onSubmit={handleSavePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">New Password</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">New Password</label>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="At least 6 characters"
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900 dark:text-slate-100"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Confirm New Password</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Confirm New Password</label>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 font-semibold text-gray-900 dark:text-slate-100"
             />
           </div>
           <div className="sm:col-span-2">

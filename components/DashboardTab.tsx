@@ -826,7 +826,7 @@ export default function DashboardTab({
             <div className="flex gap-2">
               {/* UPDATED TEAM FILTER UI */}
               <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 dark:border-slate-700 rounded-xl px-4 py-1.5 shadow-sm h-[40px]">
-                <span className="text-[10px] font-bold text-gray-400 dark:text-slate-400 dark:text-slate-500 uppercase tracking-wider">TEAM:</span>
+                <span className="text-[10px] font-bold text-gray-400 dark:text-slate-400 dark:text-slate-400 uppercase tracking-wider">TEAM:</span>
                 <select 
                   value={selectedProducer} 
                   onChange={(e) => setSelectedProducer(e.target.value)}
@@ -951,12 +951,12 @@ export default function DashboardTab({
            <div className="p-5 pb-4 flex-1 flex flex-col justify-between border-b border-gray-100 dark:border-slate-800 group">
               <div className="flex justify-between items-start mb-4">
                  <div className="flex items-center gap-2">
-                   <div className="bg-blue-50 dark:bg-blue-500/10 text-blue-500 dark:text-blue-400 p-2 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-colors"><PhoneCall size={16}/></div>
+                   <div className="bg-blue-50 dark:bg-blue-500/10 text-blue-500 dark:text-blue-400 p-2 rounded-lg group-hover:bg-blue-500 dark:group-hover:bg-blue-500 group-hover:text-white dark:group-hover:text-white transition-colors"><PhoneCall size={16}/></div>
                    <span className="text-[10px] font-bold text-gray-400 dark:text-slate-400 tracking-widest uppercase">Outbound</span>
                  </div>
                  <div className="flex items-center gap-2 z-10">
                    {streaks.touches > 0 && (
-                     <div title={`${streaks.touches} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 to-red-100 text-orange-600 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 shadow-sm hover:scale-105 transition-transform">
+                     <div title={`${streaks.touches} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 dark:from-orange-500/15 to-red-100 dark:to-red-500/15 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 dark:border-orange-500/30 shadow-sm hover:scale-105 transition-transform">
                        🔥 {streaks.touches}
                      </div>
                    )}
@@ -968,7 +968,7 @@ export default function DashboardTab({
                  <div className="text-[10px] font-bold text-gray-400 dark:text-slate-400 tracking-widest uppercase mt-0.5">Total Touches</div>
                  <div className="mt-1.5 mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400" title="Calls + Texts = Total Touches. Touches logged before the Call/Text split count as Calls.">
                    <span aria-hidden>📞</span> Calls: <span className="font-black text-gray-700 dark:text-slate-200">{touchCalls}</span>
-                   <span className="mx-1.5 text-gray-300 dark:text-slate-600">|</span>
+                   <span className="mx-1.5 text-gray-300 dark:text-slate-400">|</span>
                    <span aria-hidden>💬</span> Texts: <span className="font-black text-gray-700 dark:text-slate-200">{touchTexts}</span>
                  </div>
                  {/* Contacts sit between Touches and Quotes in the funnel: real conversations, tracked
@@ -988,7 +988,7 @@ export default function DashboardTab({
            </div>
            <div onClick={logInboundCall} className="p-5 pt-4 flex-1 flex flex-col justify-between cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-emerald-500/10 transition-colors group">
               <div className="flex items-center gap-2 mb-4">
-                <div className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 p-2 rounded-lg group-hover:bg-emerald-500 group-hover:text-white transition-colors"><PhoneIncoming size={16}/></div>
+                <div className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 p-2 rounded-lg group-hover:bg-emerald-500 dark:group-hover:bg-emerald-500 group-hover:text-white dark:group-hover:text-white transition-colors"><PhoneIncoming size={16}/></div>
                 <span className="text-[10px] font-bold text-gray-400 dark:text-slate-400 tracking-widest uppercase">Inbound</span>
               </div>
               <div>
@@ -1000,12 +1000,12 @@ export default function DashboardTab({
 
         <div onClick={() => openLogModal(isService ? 'complex_res' : 'quote')} className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between cursor-pointer hover:border-purple-400 dark:hover:border-purple-500 hover:shadow-md transition-all group relative overflow-hidden">
            <div className="flex justify-between items-start mb-6">
-              <div className="bg-purple-50 dark:bg-purple-500/10 text-purple-500 dark:text-purple-400 p-2.5 rounded-xl group-hover:bg-purple-500 group-hover:text-white transition-colors">
+              <div className="bg-purple-50 dark:bg-purple-500/10 text-purple-500 dark:text-purple-400 p-2.5 rounded-xl group-hover:bg-purple-500 dark:group-hover:bg-purple-500 group-hover:text-white dark:group-hover:text-white transition-colors">
                 {isService ? <RefreshCw size={20}/> : <FileText size={20}/>}
               </div>
               <div className="flex items-center gap-2 z-10">
                 {streaks.quotes > 0 && (
-                  <div title={`${streaks.quotes} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 to-red-100 text-orange-600 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 shadow-sm hover:scale-105 transition-transform">
+                  <div title={`${streaks.quotes} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 dark:from-orange-500/15 to-red-100 dark:to-red-500/15 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 dark:border-orange-500/30 shadow-sm hover:scale-105 transition-transform">
                     🔥 {streaks.quotes}
                   </div>
                 )}
@@ -1021,12 +1021,12 @@ export default function DashboardTab({
 
         <div onClick={() => openLogModal(isService ? 'cross_sell' : 'bound')} className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between cursor-pointer hover:border-emerald-400 dark:hover:border-emerald-500 hover:shadow-md transition-all group relative overflow-hidden">
            <div className="flex justify-between items-start mb-6">
-              <div className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 p-2.5 rounded-xl group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+              <div className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 p-2.5 rounded-xl group-hover:bg-emerald-500 dark:group-hover:bg-emerald-500 group-hover:text-white dark:group-hover:text-white transition-colors">
                 {isService ? <Users size={20}/> : <ShieldCheck size={20}/>}
               </div>
               <div className="flex items-center gap-2 z-10">
                 {streaks.apps > 0 && (
-                  <div title={`${streaks.apps} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 to-red-100 text-orange-600 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 shadow-sm hover:scale-105 transition-transform">
+                  <div title={`${streaks.apps} Day Streak!`} className="flex items-center gap-1.5 bg-gradient-to-r from-orange-100 dark:from-orange-500/15 to-red-100 dark:to-red-500/15 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-lg text-xs font-black border border-orange-200 dark:border-orange-500/30 shadow-sm hover:scale-105 transition-transform">
                     🔥 {streaks.apps}
                   </div>
                 )}
@@ -1094,7 +1094,7 @@ export default function DashboardTab({
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-center">
                    <div className="flex justify-between items-center mb-6">
                      <h3 className="font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2"><Target size={18} className="text-blue-500"/> Weekly Sentiment</h3>
-                     <span className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded">{totalWeekRes} Logged</span>
+                     <span className="text-xs font-bold text-gray-500 dark:text-slate-300 bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded">{totalWeekRes} Logged</span>
                    </div>
                    
                    <div className="relative pt-6 pb-2">
@@ -1116,7 +1116,7 @@ export default function DashboardTab({
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-center">
                    <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-6 flex items-center gap-2"><RefreshCw size={18} className="text-purple-500"/> Month-to-Date (MTD) Lapse Trend</h3>
                    <div className="space-y-4">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50">
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800">
                          <div>
                             <span className="block text-sm font-bold text-gray-500 dark:text-slate-400">Auto</span>
                             <span className="text-[10px] text-gray-400 dark:text-slate-400">{agencySettings?.prev_month_lapse_auto || 0}% Prev</span>
@@ -1144,18 +1144,18 @@ export default function DashboardTab({
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
                    <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><TrendingUp size={18} className="text-blue-500"/> Daily Conversion</h3>
                    <div className="space-y-4">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-blue-600">{funnelPct(stats.todayContacts, stats.todayTouches)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-indigo-600">{funnelPct(stats.todayQuotes, stats.todayContacts)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-sky-600">{funnelPct(stats.todayQuotes, stats.todayTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-blue-600 dark:text-blue-400">{funnelPct(stats.todayContacts, stats.todayTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-indigo-600 dark:text-indigo-400">{funnelPct(stats.todayQuotes, stats.todayContacts)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-sky-600 dark:text-sky-400">{funnelPct(stats.todayQuotes, stats.todayTouches)}%</span></div>
                       <div className="flex justify-between items-center"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Quote to Bind</span><span className="font-black text-emerald-600">{funnelPct(stats.todayBound, stats.todayQuotes)}%</span></div>
                    </div>
                  </div>
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
                    <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><Calendar size={18} className="text-purple-500"/> Month-to-Date (MTD) Conversion</h3>
                    <div className="space-y-4">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-purple-600">{funnelPct(stats.monthContacts, stats.monthTouches)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-fuchsia-600">{funnelPct(stats.monthQuotes, stats.monthContacts)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-violet-600">{funnelPct(stats.monthQuotes, stats.monthTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-purple-600 dark:text-purple-400">{funnelPct(stats.monthContacts, stats.monthTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-fuchsia-600 dark:text-fuchsia-400">{funnelPct(stats.monthQuotes, stats.monthContacts)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50 dark:border-slate-800"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-violet-600 dark:text-violet-400">{funnelPct(stats.monthQuotes, stats.monthTouches)}%</span></div>
                       <div className="flex justify-between items-center"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Quote to Bind</span><span className="font-black text-emerald-600">{funnelPct(stats.monthBound, stats.monthQuotes)}%</span></div>
                    </div>
                  </div>
@@ -1171,13 +1171,13 @@ export default function DashboardTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
             <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><Shuffle size={18} className="text-amber-500"/> Team Pivots &amp; Reviews Today</h3>
             <div className="grid grid-cols-2 gap-4">
-              <div className="text-center p-4 bg-amber-50 rounded-xl border border-amber-100">
+              <div className="text-center p-4 bg-amber-50 dark:bg-amber-500/10 rounded-xl border border-amber-100 dark:border-amber-500/30">
                 <div className="text-2xl font-black text-amber-600">{stats.todayPivots || 0}</div>
-                <div className="text-[10px] font-bold text-amber-700 uppercase tracking-wider mt-1 flex items-center justify-center gap-1"><Shuffle size={11}/> Pivots</div>
+                <div className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider mt-1 flex items-center justify-center gap-1"><Shuffle size={11}/> Pivots</div>
               </div>
-              <div className="text-center p-4 bg-teal-50 rounded-xl border border-teal-100">
+              <div className="text-center p-4 bg-teal-50 dark:bg-teal-500/10 rounded-xl border border-teal-100 dark:border-teal-500/30">
                 <div className="text-2xl font-black text-teal-600">{stats.todayReviews || 0}</div>
-                <div className="text-[10px] font-bold text-teal-700 uppercase tracking-wider mt-1 flex items-center justify-center gap-1"><MessageSquareHeart size={11}/> Reviews</div>
+                <div className="text-[10px] font-bold text-teal-700 dark:text-teal-300 uppercase tracking-wider mt-1 flex items-center justify-center gap-1"><MessageSquareHeart size={11}/> Reviews</div>
               </div>
             </div>
           </div>
@@ -1261,7 +1261,7 @@ export default function DashboardTab({
                     <h4 className="font-bold text-gray-900 dark:text-slate-100 text-sm">{t.name}</h4>
                     <p className="text-[10px] text-gray-400 dark:text-slate-400 font-semibold uppercase tracking-wide mt-0.5">{t.metricLabel} • {t.periodLabel} • {t.officeName}</p>
                   </div>
-                  {t.pct >= 100 && <span className="text-[10px] font-bold uppercase bg-green-100 text-green-700 px-2 py-1 rounded-full shrink-0">Hit!</span>}
+                  {t.pct >= 100 && <span className="text-[10px] font-bold uppercase bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300 px-2 py-1 rounded-full shrink-0">Hit!</span>}
                 </div>
                 <div className="flex justify-between items-end mb-2">
                   <span className="text-2xl font-black text-gray-900 dark:text-slate-100">{t.isCurrency ? `$${Math.round(t.current).toLocaleString()}` : Math.round(t.current).toLocaleString()}</span>
@@ -1274,11 +1274,11 @@ export default function DashboardTab({
                   <p className="text-[10px] font-bold text-cyan-600 mt-2">Base {t.isCurrency ? `$${Math.round(t.raw).toLocaleString()}` : Math.round(t.raw).toLocaleString()} + {t.isCurrency ? `$${Math.round(t.earnedCredits).toLocaleString()}` : Math.round(t.earnedCredits).toLocaleString()} bonus credits from linked promos</p>
                 )}
                 {Array.isArray(t.tiers) && t.tiers.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-gray-50">
+                  <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-gray-50 dark:border-slate-800">
                     {t.tiers.map((tier: any) => {
                       const hit = (t.tiersAchieved || []).some((a: any) => a.id === tier.id);
                       return (
-                        <span key={tier.id} className={`text-[9px] font-bold uppercase px-2 py-1 rounded-full ${hit ? 'bg-green-100 text-green-700' : 'bg-gray-100 dark:bg-slate-700 text-gray-400 dark:text-slate-400'}`}>
+                        <span key={tier.id} className={`text-[9px] font-bold uppercase px-2 py-1 rounded-full ${hit ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300' : 'bg-gray-100 dark:bg-slate-700 text-gray-400 dark:text-slate-300'}`}>
                           {hit ? '✓ ' : ''}{tier.name}
                         </span>
                       );
@@ -1286,7 +1286,7 @@ export default function DashboardTab({
                   </div>
                 )}
                 {t.feedsIntoName && (
-                  <p className="text-[10px] font-bold text-purple-500 mt-2 flex items-center gap-1">→ Feeds into &quot;{t.feedsIntoName}&quot;</p>
+                  <p className="text-[10px] font-bold text-purple-500 dark:text-purple-400 mt-2 flex items-center gap-1">→ Feeds into &quot;{t.feedsIntoName}&quot;</p>
                 )}
               </div>
             ))}
@@ -1308,7 +1308,7 @@ export default function DashboardTab({
             <select
               value={rosterTimeframe}
               onChange={(e) => setRosterTimeframe(e.target.value as RosterTimeframe)}
-              className="text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 cursor-pointer dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
+              className="text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 dark:focus:border-blue-400 cursor-pointer dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="today">Today</option>
               <option value="week">This Week</option>
@@ -1323,24 +1323,24 @@ export default function DashboardTab({
             revenue everywhere else) so an owner's own numbers read as personal tracking, not a
             leaderboard entry the rest of the team is implicitly compared against. */}
         {ownerProductionRows.length > 0 && (
-          <div className="p-4 bg-purple-50/50 border-b border-purple-100">
-            <p className="text-[10px] font-bold text-purple-500 uppercase tracking-wider mb-2">Owner Production (tracked separately)</p>
+          <div className="p-4 bg-purple-50/50 dark:bg-purple-500/10 border-b border-purple-100 dark:border-purple-500/30">
+            <p className="text-[10px] font-bold text-purple-500 dark:text-purple-400 uppercase tracking-wider mb-2">Owner Production (tracked separately)</p>
             <div className="flex flex-wrap gap-4">
               {ownerProductionRows.map((row: any) => (
-                <div key={row.userId} className="flex items-start gap-2.5 bg-white dark:bg-slate-900 border border-purple-100 rounded-xl px-4 py-2.5 shadow-sm">
+                <div key={row.userId} className="flex items-start gap-2.5 bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-500/30 rounded-xl px-4 py-2.5 shadow-sm">
                   <ProfileAvatar src={row.avatarUrl} name={row.name} size="xs" />
                   <div>
                     <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{row.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-2"><span className="font-black text-purple-600">{row.apps}</span> apps · <span className="font-bold text-gray-700 dark:text-slate-200">${Math.round(row.premium).toLocaleString()}</span> premium</p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-2"><span className="font-black text-purple-600 dark:text-purple-400">{row.apps}</span> apps · <span className="font-bold text-gray-700 dark:text-slate-200">${Math.round(row.premium).toLocaleString()}</span> premium</p>
                     {/* Per-product-line breakdown - mirrors the Auto/Fire/Life/Health/Commercial
                         columns in the producer table below (row.counts.*), so the owner's own
                         production callout shows the exact same level of detail. */}
                     <div className="flex flex-wrap gap-1.5">
-                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Auto <span className="text-gray-800">{row.counts.Auto}</span></span>
-                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Fire <span className="text-gray-800">{row.counts.Fire}</span></span>
-                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Life <span className="text-gray-800">{row.counts.Life}</span></span>
-                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Health <span className="text-gray-800">{row.counts.Health}</span></span>
-                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Commercial <span className="text-gray-800">{row.counts.Commercial}</span></span>
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Auto <span className="text-gray-800 dark:text-slate-200">{row.counts.Auto}</span></span>
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Fire <span className="text-gray-800 dark:text-slate-200">{row.counts.Fire}</span></span>
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Life <span className="text-gray-800 dark:text-slate-200">{row.counts.Life}</span></span>
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Health <span className="text-gray-800 dark:text-slate-200">{row.counts.Health}</span></span>
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5">Commercial <span className="text-gray-800 dark:text-slate-200">{row.counts.Commercial}</span></span>
                     </div>
                   </div>
                 </div>
@@ -1427,7 +1427,7 @@ export default function DashboardTab({
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden mt-6">
         {coachingErrorMsg && (
-          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-800 text-xs font-bold">{coachingErrorMsg}</div>
+          <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-bold">{coachingErrorMsg}</div>
         )}
         <div className="p-4 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -1444,10 +1444,10 @@ export default function DashboardTab({
                  value={showArchive ? archiveSearch : activeSearch}
                  onChange={(e) => { setCurrentPage(1); if (showArchive) setArchiveSearch(e.target.value); else setActiveSearch(e.target.value); }}
                  title="Partial text matches any identifier logged/edited recently. Older identifiers (logged before partial search was added) still need the exact text as originally entered - see the note below the table when a search comes up empty."
-                 className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold outline-none focus:border-gray-400"
+                 className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:focus:border-gray-400 dark:text-slate-100"
                />
              </div>
-             <button onClick={() => { setShowArchive(!showArchive); setCurrentPage(1); }} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors whitespace-nowrap ${showArchive ? 'bg-blue-50 text-blue-700 hover:bg-blue-100' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-200'}`}>
+             <button onClick={() => { setShowArchive(!showArchive); setCurrentPage(1); }} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors whitespace-nowrap ${showArchive ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700'}`}>
                {showArchive ? 'View Active Pipeline' : 'View Archive'}
              </button>
            </div>
@@ -1460,7 +1460,7 @@ export default function DashboardTab({
               <select
                 value={pipelineProducerFilter}
                 onChange={(e) => { setCurrentPage(1); setPipelineProducerFilter(e.target.value); }}
-                className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 min-w-[160px] dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
+                className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:focus:border-gray-400 min-w-[160px] dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
               >
                 <option value="all">All Team Members</option>
                 <option value={profile.id}>Myself</option>
@@ -1471,16 +1471,16 @@ export default function DashboardTab({
             <select
               value={pipelineDateFilter}
               onChange={(e) => { setCurrentPage(1); setPipelineDateFilter(e.target.value as DateRangeKey); }}
-              className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 min-w-[140px] dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
+              className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:focus:border-gray-400 min-w-[140px] dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
             >
               {DATE_RANGE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
 
             {pipelineDateFilter === 'custom' && (
               <div className="flex gap-2 items-center">
-                <input type="date" value={pipelineCustomStart} onChange={(e) => { setCurrentPage(1); setPipelineCustomStart(e.target.value); }} className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
+                <input type="date" value={pipelineCustomStart} onChange={(e) => { setCurrentPage(1); setPipelineCustomStart(e.target.value); }} className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:focus:border-gray-400 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
                 <span className="text-gray-400 dark:text-slate-400 font-bold">to</span>
-                <input type="date" value={pipelineCustomEnd} onChange={(e) => { setCurrentPage(1); setPipelineCustomEnd(e.target.value); }} className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
+                <input type="date" value={pipelineCustomEnd} onChange={(e) => { setCurrentPage(1); setPipelineCustomEnd(e.target.value); }} className="p-2 bg-white border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-gray-400 dark:focus:border-gray-400 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
               </div>
             )}
           </div>
@@ -1519,7 +1519,7 @@ export default function DashboardTab({
                 </td></tr>
               ) : (
                 paginatedPipelineRows.map((pol: any) => (
-                  <tr key={pol.id} className={`border-b border-gray-50 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors ${pol.status === 'not_sold' ? 'bg-amber-50/60 border-l-4 border-l-amber-400' : ''}`}>
+                  <tr key={pol.id} className={`border-b border-gray-50 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors ${pol.status === 'not_sold' ? 'bg-amber-50/60 dark:bg-amber-500/10 border-l-4 border-l-amber-400' : ''}`}>
                     <td className="p-4 text-sm font-semibold text-gray-500 dark:text-slate-400 whitespace-nowrap">{new Date(pol.logged_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
                     <td className="p-4 text-sm font-bold text-gray-700 dark:text-slate-200 whitespace-nowrap">
                       <div className="flex items-center gap-2">
@@ -1529,27 +1529,27 @@ export default function DashboardTab({
                     </td>
                     <td className="p-4 text-sm font-bold text-gray-900 dark:text-slate-100"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                     <td className="p-4 text-sm font-bold text-gray-600 dark:text-slate-300">
-                       {pol.product_line === 'Complex Resolution' ? <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded text-xs">Complex Res.</span> : pol.product_line}
+                       {pol.product_line === 'Complex Resolution' ? <span className="bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2 py-1 rounded text-xs">Complex Res.</span> : pol.product_line}
                     </td>
-                    <td className="p-4 text-sm font-black text-emerald-600">
+                    <td className="p-4 text-sm font-black text-emerald-600 dark:text-emerald-400">
                        {pol.product_line === 'Complex Resolution' ? '-' : `$${Number(pol.premium_amount).toLocaleString()}`}
                     </td>
                     <td className="p-4 text-right">
                       {pol.product_line === 'Complex Resolution' ? (
-                        <div className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg border ${pol.status === 'positive' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-red-50 text-red-700 border-red-100'}`}>
+                        <div className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg border ${pol.status === 'positive' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-100 dark:border-red-500/30'}`}>
                            {pol.status === 'positive' ? <ThumbsUp size={14}/> : <ThumbsDown size={14}/>}
                            {pol.status === 'positive' ? 'Positive' : 'Negative'}
                         </div>
                       ) : editingPolicyId === pol.id ? (
                         <div className="flex items-center justify-end gap-2">
-                           <FormattedNumberInput allowDecimal value={editPremium === "" ? "" : Number(editPremium)} onChange={v => setEditPremium(v === '' ? '' : String(v))} className="w-24 p-1.5 border border-gray-300 rounded text-sm font-bold outline-none" placeholder="$ Final Prem" />
+                           <FormattedNumberInput allowDecimal value={editPremium === "" ? "" : Number(editPremium)} onChange={v => setEditPremium(v === '' ? '' : String(v))} className="w-24 p-1.5 border border-gray-300 dark:border-slate-700 rounded text-sm font-bold outline-none dark:text-slate-100" placeholder="$ Final Prem" />
                            {/* A quoted policy becoming bound (or issued straight from quoted) is a new close,
                                so it must be attributed. An already-bound policy being issued keeps whatever
                                bound_origin it was bound with - no second prompt. */}
                            {pol.status === 'quoted' && <OriginSelect value={editOrigin} onChange={setEditOrigin} />}
                            <button onClick={() => submitStatusUpdate(pol.id, 'bound', pol.status === 'quoted')} disabled={pol.status === 'quoted' && !editOrigin} title={pol.status === 'quoted' && !editOrigin ? 'Select an Origin first' : undefined} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed">Save Bound</button>
                            <button onClick={() => submitStatusUpdate(pol.id, 'issued', pol.status === 'quoted')} disabled={pol.status === 'quoted' && !editOrigin} title={pol.status === 'quoted' && !editOrigin ? 'Select an Origin first' : undefined} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed">Save Issued</button>
-                           <button onClick={() => setEditingPolicyId(null)} className="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 dark:text-slate-200 text-xs font-bold rounded">Cancel</button>
+                           <button onClick={() => setEditingPolicyId(null)} className="px-3 py-1.5 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-gray-300 text-gray-700 dark:text-slate-200 text-xs font-bold rounded">Cancel</button>
                         </div>
                       ) : notSoldPolicyId === pol.id ? (
                         <div className="flex items-center justify-end gap-2">
@@ -1559,10 +1559,10 @@ export default function DashboardTab({
                              value={notSoldNotes}
                              onChange={(e) => setNotSoldNotes(e.target.value)}
                              placeholder="Why didn't they buy? (optional)"
-                             className="w-56 p-1.5 border border-gray-300 rounded text-sm outline-none"
+                             className="w-56 p-1.5 border border-gray-300 dark:border-slate-600 rounded text-sm outline-none dark:text-slate-100"
                            />
                            <button onClick={() => submitNotSoldUpdate(pol.id)} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded">Save</button>
-                           <button onClick={() => { setNotSoldPolicyId(null); setNotSoldNotes(""); }} className="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 dark:text-slate-200 text-xs font-bold rounded">Cancel</button>
+                           <button onClick={() => { setNotSoldPolicyId(null); setNotSoldNotes(""); }} className="px-3 py-1.5 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-gray-300 text-gray-700 dark:text-slate-200 text-xs font-bold rounded">Cancel</button>
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
@@ -1575,13 +1575,13 @@ export default function DashboardTab({
                               onClick={() => handleSendToCoaching(pol)}
                               disabled={sendingToCoachingId === pol.id}
                               title="Jump into a live Sparring Ring session seeded with this exact lost deal so you can practice it right now"
-                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 disabled:opacity-50 transition-colors whitespace-nowrap"
                             >
                               <GraduationCap size={13} /> {coachingFlaggedIds.has(pol.id) ? "Practice This Objection" : "Send to Coaching"}
                             </button>
                           ) : pol.status === 'quoted' && (
                             coachingFlaggedIds.has(pol.id) ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/30 whitespace-nowrap">
                                 <GraduationCap size={13} /> Sent
                               </span>
                             ) : (
@@ -1589,7 +1589,7 @@ export default function DashboardTab({
                                 onClick={() => handleSendToCoaching(pol)}
                                 disabled={sendingToCoachingId === pol.id}
                                 title="Flag this deal in the Coaching tab so you can log the objection and get an AI talk-path"
-                                className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-slate-400 border border-gray-200 dark:border-slate-800 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-100 disabled:opacity-50 transition-colors whitespace-nowrap"
+                                className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-slate-400 border border-gray-200 dark:border-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-100 dark:hover:border-indigo-500/50 disabled:opacity-50 transition-colors whitespace-nowrap"
                               >
                                 <GraduationCap size={13} /> Send to Coaching
                               </button>
@@ -1598,7 +1598,7 @@ export default function DashboardTab({
                           <select 
                             value={pol.status} 
                             onChange={(e) => handleStatusUpdate(pol.id, e.target.value, pol.premium_amount)}
-                            className={`text-xs font-bold px-3 py-1.5 rounded-lg outline-none cursor-pointer border ${pol.status === 'quoted' ? 'bg-purple-50 text-purple-700 border-purple-100' : pol.status === 'bound' ? 'bg-blue-50 text-blue-700 border-blue-100' : pol.status === 'not_taken' ? 'bg-red-50 text-red-700 border-red-100' : pol.status === 'not_sold' ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'}`}
+                            className={`text-xs font-bold px-3 py-1.5 rounded-lg outline-none cursor-pointer border ${pol.status === 'quoted' ? 'bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-100 dark:border-purple-500/30' : pol.status === 'bound' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-500/30' : pol.status === 'not_taken' ? 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-100 dark:border-red-500/30' : pol.status === 'not_sold' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-500/30' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-500/30'}`}
                           >
                             <option value="quoted">Quoted</option>
                             <option value="bound">Bound (Pending)</option>

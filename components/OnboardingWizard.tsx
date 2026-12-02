@@ -838,8 +838,8 @@ export default function OnboardingWizard({
 
   if (isHydrating) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <Loader2 className="h-8 w-8 animate-spin text-purple-600" aria-label="Loading your progress" />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-800/50">
+        <Loader2 className="h-8 w-8 animate-spin text-purple-600 dark:text-purple-400" aria-label="Loading your progress" />
       </div>
     );
   }
@@ -862,10 +862,10 @@ export default function OnboardingWizard({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-3xl">
         {hydrationNotice && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
             <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
             <p>{hydrationNotice}</p>
           </div>
@@ -885,15 +885,15 @@ export default function OnboardingWizard({
                       isComplete
                         ? "bg-purple-600 border-purple-600 text-white"
                         : isActive
-                        ? "bg-purple-50 border-purple-600 text-purple-600"
-                        : "bg-white border-gray-200 text-gray-400"
+                        ? "bg-purple-50 dark:bg-purple-500/10 border-purple-600 text-purple-600 dark:text-purple-400"
+                        : "bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-800 text-gray-400"
                     }`}
                   >
                     {isComplete ? <Check size={18} /> : <Icon size={18} />}
                   </div>
                   <span
                     className={`text-xs font-semibold text-center ${
-                      isActive || isComplete ? "text-gray-900" : "text-gray-400"
+                      isActive || isComplete ? "text-gray-900 dark:text-slate-100" : "text-gray-400"
                     }`}
                   >
                     {s.label}
@@ -902,7 +902,7 @@ export default function OnboardingWizard({
                 {idx < STEPS.length - 1 && (
                   <div
                     className={`flex-1 h-0.5 mx-2 rounded-full ${
-                      step > s.id ? "bg-purple-600" : "bg-gray-200"
+                      step > s.id ? "bg-purple-600" : "bg-gray-200 dark:bg-slate-700"
                     }`}
                   />
                 )}
@@ -912,18 +912,18 @@ export default function OnboardingWizard({
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 md:p-10 min-h-[420px] flex flex-col">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-8 md:p-10 min-h-[420px] flex flex-col">
           <div className="flex-1">
             {step === 1 && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Agency Setup</h2>
-                  <p className="text-gray-500 mt-1">Let&apos;s start with the basics about your agency.</p>
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Agency Setup</h2>
+                  <p className="text-gray-500 dark:text-slate-400 mt-1">Let&apos;s start with the basics about your agency.</p>
                 </div>
 
                 <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
                       Agency Name
                     </label>
                     <input
@@ -931,12 +931,12 @@ export default function OnboardingWizard({
                       value={formData.agencyName}
                       onChange={(e) => updateAgencyField("agencyName", e.target.value)}
                       placeholder="Stoops Insurance & Financial Services Inc."
-                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full rounded-xl border border-gray-200 dark:border-slate-600 px-4 py-3 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
                       Primary Office Location
                     </label>
                     <input
@@ -944,14 +944,14 @@ export default function OnboardingWizard({
                       value={formData.primaryOfficeLocation}
                       onChange={(e) => updateAgencyField("primaryOfficeLocation", e.target.value)}
                       placeholder="Denver, CO"
-                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full rounded-xl border border-gray-200 dark:border-slate-600 px-4 py-3 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                     />
                     <p className="text-xs text-gray-400 mt-1.5">This is the display name for your primary branch (shown across Settings → Office Locations).</p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="sm:col-span-2">
-                      <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                      <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
                         City
                       </label>
                       <input
@@ -959,11 +959,11 @@ export default function OnboardingWizard({
                         value={formData.city}
                         onChange={(e) => updateAgencyField("city", e.target.value)}
                         placeholder="Denver"
-                        className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                        className="w-full rounded-xl border border-gray-200 dark:border-slate-600 px-4 py-3 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                      <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
                         State
                       </label>
                       <input
@@ -972,7 +972,7 @@ export default function OnboardingWizard({
                         onChange={(e) => updateAgencyField("state", e.target.value)}
                         placeholder="CO"
                         maxLength={32}
-                        className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                        className="w-full rounded-xl border border-gray-200 dark:border-slate-600 px-4 py-3 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                       />
                     </div>
                   </div>
@@ -980,15 +980,15 @@ export default function OnboardingWizard({
                   {/* Multi-location support — the primary office above always exists;
                       this list is purely additional branches, each saved as its own
                       `offices` row (see removeOfficeRow/the Step 1 save block below). */}
-                  <div className="border-t border-gray-100 pt-5">
+                  <div className="border-t border-gray-100 dark:border-slate-800 pt-5">
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-sm font-semibold text-gray-700">
+                      <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">
                         Additional Locations
                       </label>
                       <button
                         type="button"
                         onClick={addOfficeRow}
-                        className="flex items-center gap-1.5 text-xs font-bold text-purple-600 hover:text-purple-800 transition-colors"
+                        className="flex items-center gap-1.5 text-xs font-bold text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300 transition-colors"
                       >
                         <UserPlus size={14} /> Add Another Location
                       </button>
@@ -998,21 +998,21 @@ export default function OnboardingWizard({
                     {formData.additionalOffices.length > 0 && (
                       <div className="space-y-3">
                         {formData.additionalOffices.map((office, idx) => (
-                          <div key={idx} className="flex items-start gap-2 bg-gray-50 border border-gray-200 rounded-xl p-3">
+                          <div key={idx} className="flex items-start gap-2 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl p-3">
                             <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
                               <input
                                 type="text"
                                 value={office.name}
                                 onChange={(e) => updateOfficeRow(idx, "name", e.target.value)}
                                 placeholder="South Branch"
-                                className="sm:col-span-2 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                                className="sm:col-span-2 w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                               />
                               <input
                                 type="text"
                                 value={office.city}
                                 onChange={(e) => updateOfficeRow(idx, "city", e.target.value)}
                                 placeholder="City"
-                                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                                className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                               />
                               <input
                                 type="text"
@@ -1020,14 +1020,14 @@ export default function OnboardingWizard({
                                 onChange={(e) => updateOfficeRow(idx, "state", e.target.value)}
                                 placeholder="State"
                                 maxLength={32}
-                                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                                className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                               />
                             </div>
                             <button
                               type="button"
                               onClick={() => removeOfficeRow(idx)}
                               title="Remove location"
-                              className="mt-1 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+                              className="mt-1 p-2 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg transition-colors shrink-0"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -1038,7 +1038,7 @@ export default function OnboardingWizard({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
                       Owner&apos;s Full Name
                     </label>
                     <input
@@ -1046,7 +1046,7 @@ export default function OnboardingWizard({
                       value={formData.ownerName}
                       onChange={(e) => updateAgencyField("ownerName", e.target.value)}
                       placeholder="Jane Doe"
-                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full rounded-xl border border-gray-200 dark:border-slate-600 px-4 py-3 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                     />
                   </div>
                 </div>
@@ -1057,13 +1057,13 @@ export default function OnboardingWizard({
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">The Roster</h2>
-                    <p className="text-gray-500 mt-1">Add the team members who&apos;ll use Centravity.</p>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">The Roster</h2>
+                    <p className="text-gray-500 dark:text-slate-400 mt-1">Add the team members who&apos;ll use Centravity.</p>
                   </div>
                   <button
                     type="button"
                     onClick={addTeamMember}
-                    className="flex items-center gap-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 px-4 py-2.5 text-sm font-semibold transition hover:bg-purple-100"
+                    className="flex items-center gap-2 rounded-xl bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-4 py-2.5 text-sm font-semibold transition hover:bg-purple-100 dark:hover:bg-purple-500/25"
                   >
                     <UserPlus size={16} /> Add Team Member
                   </button>
@@ -1073,7 +1073,7 @@ export default function OnboardingWizard({
                   {formData.teamMembers.map((tm, idx) => (
                     <div
                       key={tm.id}
-                      className="relative bg-gray-50 border border-gray-200 rounded-xl p-5"
+                      className="relative bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl p-5"
                     >
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2">
@@ -1081,7 +1081,7 @@ export default function OnboardingWizard({
                             Team Member {idx + 1}
                           </span>
                           {tm.authUserId && (
-                            <span className="flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                            <span className="flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
                               <Check size={10} /> Account created
                             </span>
                           )}
@@ -1096,7 +1096,7 @@ export default function OnboardingWizard({
                                 ? "Already created — remove from Settings after setup"
                                 : "Remove team member"
                             }
-                            className="text-gray-400 hover:text-red-500 transition disabled:opacity-30 disabled:hover:text-gray-400 disabled:cursor-not-allowed"
+                            className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition disabled:opacity-30 disabled:hover:text-gray-400 disabled:cursor-not-allowed"
                             aria-label="Remove team member"
                           >
                             <Trash2 size={16} />
@@ -1106,18 +1106,18 @@ export default function OnboardingWizard({
 
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div className="md:col-span-1">
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Name</label>
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">Name</label>
                           <input
                             type="text"
                             value={tm.name}
                             onChange={(e) => updateTeamMember(tm.id, "name", e.target.value)}
                             placeholder="Full name"
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                           />
                         </div>
 
                         <div className="md:col-span-1">
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Email</label>
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">Email</label>
                           <input
                             type="email"
                             value={tm.email}
@@ -1125,18 +1125,18 @@ export default function OnboardingWizard({
                             placeholder="name@agency.com"
                             disabled={!!tm.authUserId}
                             title={tm.authUserId ? "Email is locked once the account is created" : undefined}
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 disabled:bg-gray-100 disabled:text-gray-400"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 disabled:bg-gray-100 dark:disabled:bg-slate-800 disabled:text-gray-400 dark:disabled:text-gray-400"
                           />
                         </div>
 
                         <div className="md:col-span-1">
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Role</label>
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">Role</label>
                           <select
                             value={tm.role}
                             onChange={(e) =>
                               updateTeamMember(tm.id, "role", e.target.value as TeamMemberRole)
                             }
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                           >
                             {ROLE_OPTIONS.map((role) => (
                               <option key={role} value={role}>
@@ -1147,7 +1147,7 @@ export default function OnboardingWizard({
                         </div>
 
                         <div className="md:col-span-1">
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">
                             Temporary Password
                           </label>
                           <input
@@ -1156,7 +1156,7 @@ export default function OnboardingWizard({
                             onChange={(e) => updateTeamMember(tm.id, "tempPassword", e.target.value)}
                             placeholder={tm.authUserId ? "Already set" : "Temp1234!"}
                             disabled={!!tm.authUserId}
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 disabled:bg-gray-100 disabled:text-gray-400"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 disabled:bg-gray-100 dark:disabled:bg-slate-800 disabled:text-gray-400 dark:disabled:text-gray-400"
                           />
                         </div>
                       </div>
@@ -1169,20 +1169,20 @@ export default function OnboardingWizard({
             {step === 3 && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">YTD Starting Line</h2>
-                  <p className="text-gray-500 mt-1">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">YTD Starting Line</h2>
+                  <p className="text-gray-500 dark:text-slate-400 mt-1">
                     Give everyone on the team a fair starting point for pacing and AEC calculations —
                     Apps &amp; Premium for each core line, for the owner and every team member.
                   </p>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-gray-200">
+                <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-800">
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr>
                         <th
                           rowSpan={2}
-                          className="sticky left-0 z-10 min-w-[150px] border-b border-gray-200 bg-gray-50 px-4 py-2 text-left text-xs font-bold uppercase tracking-wider text-gray-500"
+                          className="sticky left-0 z-10 min-w-[150px] border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 px-4 py-2 text-left text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400"
                         >
                           Team Member
                         </th>
@@ -1190,7 +1190,7 @@ export default function OnboardingWizard({
                           <th
                             key={line.label}
                             colSpan={2}
-                            className="border-b border-l border-gray-200 bg-gray-50 px-2 py-2 text-center text-xs font-bold uppercase tracking-wider text-gray-500"
+                            className="border-b border-l border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 px-2 py-2 text-center text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400"
                           >
                             {line.label}
                           </th>
@@ -1199,10 +1199,10 @@ export default function OnboardingWizard({
                       <tr>
                         {YTD_LINES.map((line) => (
                           <React.Fragment key={line.label}>
-                            <th className="border-b border-l border-gray-200 bg-gray-50 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400">
+                            <th className="border-b border-l border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400">
                               Apps
                             </th>
-                            <th className="border-b border-gray-200 bg-gray-50 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400">
+                            <th className="border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 px-1.5 py-1.5 text-center text-[10px] font-semibold text-gray-400">
                               Premium ($)
                             </th>
                           </React.Fragment>
@@ -1212,12 +1212,12 @@ export default function OnboardingWizard({
                     <tbody>
                       {/* Owner — set up in Step 1, not part of the Step 2 roster array,
                           but still gets their own YTD starting line here. */}
-                      <tr className="bg-purple-50/60">
-                        <td className="sticky left-0 z-10 border-b border-gray-100 bg-purple-50/60 px-4 py-2">
-                          <p className="truncate text-xs font-bold text-gray-900">
+                      <tr className="bg-purple-50/60 dark:bg-purple-500/10">
+                        <td className="sticky left-0 z-10 border-b border-gray-100 dark:border-slate-800 bg-purple-50/60 dark:bg-purple-500/10 px-4 py-2">
+                          <p className="truncate text-xs font-bold text-gray-900 dark:text-slate-100">
                             {formData.ownerName || "Owner"}
                           </p>
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-purple-600">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-purple-600 dark:text-purple-400">
                             Owner
                           </p>
                         </td>
@@ -1226,7 +1226,7 @@ export default function OnboardingWizard({
                           const premiumField = ownerFieldName(line.premium);
                           return (
                             <React.Fragment key={line.label}>
-                              <td className="border-b border-l border-gray-100 px-1.5 py-1.5">
+                              <td className="border-b border-l border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                                 <input
                                   type="number"
                                   value={formData[appsField]}
@@ -1237,15 +1237,15 @@ export default function OnboardingWizard({
                                     )
                                   }
                                   placeholder="0"
-                                  className="w-16 rounded border border-gray-200 bg-white px-1.5 py-1 text-center text-xs text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
+                                  className="w-16 rounded border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-1 text-center text-xs text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
                                 />
                               </td>
-                              <td className="border-b border-gray-100 px-1.5 py-1.5">
+                              <td className="border-b border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                                 <FormattedNumberInput
                                   value={formData[premiumField]}
                                   onChange={(v) => updateOwnerYtdField(premiumField, v)}
                                   placeholder="0"
-                                  className="w-24 rounded border border-gray-200 bg-white px-1.5 py-1 text-center text-xs text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
+                                  className="w-24 rounded border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-1.5 py-1 text-center text-xs text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
                                 />
                               </td>
                             </React.Fragment>
@@ -1256,16 +1256,16 @@ export default function OnboardingWizard({
                       {/* Every Step 2 roster member — Managers, Producers, Admins, and
                           Service & Retention alike, not filtered down to Producers only. */}
                       {formData.teamMembers.map((tm) => (
-                        <tr key={tm.id} className="hover:bg-gray-50/70">
-                          <td className="sticky left-0 z-10 border-b border-gray-100 bg-white px-4 py-2 hover:bg-gray-50/70">
-                            <p className="truncate text-xs font-bold text-gray-900">
+                        <tr key={tm.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800">
+                          <td className="sticky left-0 z-10 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 hover:bg-gray-50/70 dark:hover:bg-slate-800">
+                            <p className="truncate text-xs font-bold text-gray-900 dark:text-slate-100">
                               {tm.name || "Unnamed"}
                             </p>
-                            <p className="truncate text-[10px] text-gray-500">{tm.role}</p>
+                            <p className="truncate text-[10px] text-gray-500 dark:text-slate-400">{tm.role}</p>
                           </td>
                           {YTD_LINES.map((line) => (
                             <React.Fragment key={line.label}>
-                              <td className="border-b border-l border-gray-100 px-1.5 py-1.5">
+                              <td className="border-b border-l border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                                 <input
                                   type="number"
                                   value={tm[line.apps]}
@@ -1277,15 +1277,15 @@ export default function OnboardingWizard({
                                     )
                                   }
                                   placeholder="0"
-                                  className="w-16 rounded border border-gray-200 bg-white px-1.5 py-1 text-center text-xs text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
+                                  className="w-16 rounded border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-1 text-center text-xs text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
                                 />
                               </td>
-                              <td className="border-b border-gray-100 px-1.5 py-1.5">
+                              <td className="border-b border-gray-100 dark:border-slate-800 px-1.5 py-1.5">
                                 <FormattedNumberInput
                                   value={tm[line.premium]}
                                   onChange={(v) => updateTeamMember(tm.id, line.premium, v)}
                                   placeholder="0"
-                                  className="w-24 rounded border border-gray-200 bg-white px-1.5 py-1 text-center text-xs text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
+                                  className="w-24 rounded border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-1.5 py-1 text-center text-xs text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30"
                                 />
                               </td>
                             </React.Fragment>
@@ -1301,8 +1301,8 @@ export default function OnboardingWizard({
             {step === 4 && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">The Agency Baseline</h2>
-                  <p className="text-gray-500 mt-1">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">The Agency Baseline</h2>
+                  <p className="text-gray-500 dark:text-slate-400 mt-1">
                     Tell us the current size of your book so Centravity can measure growth from day one.
                   </p>
                 </div>
@@ -1340,26 +1340,26 @@ export default function OnboardingWizard({
                       },
                     ] as const
                   ).map((line) => (
-                    <div key={line.key} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
-                      <p className="text-sm font-bold text-gray-900 mb-3">{line.label}</p>
+                    <div key={line.key} className="bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl p-5">
+                      <p className="text-sm font-bold text-gray-900 dark:text-slate-100 mb-3">{line.label}</p>
                       <div
                         className={`grid grid-cols-1 gap-4 ${
                           line.retention ? "sm:grid-cols-3" : "sm:grid-cols-2"
                         }`}
                       >
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">
                             Book Size — Premium ($)
                           </label>
                           <FormattedNumberInput
                             value={formData[line.premium]}
                             onChange={(v) => updateBaselineField(line.premium, v)}
                             placeholder="0"
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                          <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">
                             Book Size — Policy Count
                           </label>
                           <FormattedNumberInput
@@ -1367,12 +1367,12 @@ export default function OnboardingWizard({
                             onChange={(v) => updateBaselineField(line.count, v)}
                             placeholder="0"
                             prefix=""
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                            className="w-full rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                           />
                         </div>
                         {line.retention && (
                           <div>
-                            <label className="block text-xs font-semibold text-red-700 mb-1.5">
+                            <label className="block text-xs font-semibold text-red-700 dark:text-red-300 mb-1.5">
                               Current Retention / Lapse Rate (%)
                             </label>
                             <input
@@ -1385,7 +1385,7 @@ export default function OnboardingWizard({
                                 )
                               }
                               placeholder="0"
-                              className="w-full rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
+                              className="w-full rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-red-500 dark:focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
                             />
                           </div>
                         )}
@@ -1399,14 +1399,14 @@ export default function OnboardingWizard({
             {step === 5 && (
               <div className="space-y-8 animate-in fade-in duration-300">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Goals & Compensation</h2>
-                  <p className="text-gray-500 mt-1">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Goals & Compensation</h2>
+                  <p className="text-gray-500 dark:text-slate-400 mt-1">
                     Set production targets and comp so the dashboard is accurate from launch day.
                   </p>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-indigo-900 mb-3 border-b border-indigo-100 pb-2">
+                  <h3 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-3 border-b border-indigo-100 dark:border-indigo-500/30 pb-2">
                     Annual Production Targets (Apps)
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
@@ -1420,7 +1420,7 @@ export default function OnboardingWizard({
                       ] as const
                     ).map((t) => (
                       <div key={t.field}>
-                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                        <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                           {t.label}
                         </label>
                         <input
@@ -1430,7 +1430,7 @@ export default function OnboardingWizard({
                             updateGoalsField(t.field, e.target.value === "" ? "" : Number(e.target.value))
                           }
                           placeholder="0"
-                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                          className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                         />
                       </div>
                     ))}
@@ -1438,7 +1438,7 @@ export default function OnboardingWizard({
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-indigo-900 mb-3 border-b border-indigo-100 pb-2">
+                  <h3 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-3 border-b border-indigo-100 dark:border-indigo-500/30 pb-2">
                     Base Compensation (%)
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1451,7 +1451,7 @@ export default function OnboardingWizard({
                       ] as const
                     ).map((b) => (
                       <div key={b.field}>
-                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                        <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                           {b.label}
                         </label>
                         <input
@@ -1461,18 +1461,18 @@ export default function OnboardingWizard({
                             updateGoalsField(b.field, e.target.value === "" ? "" : Number(e.target.value))
                           }
                           placeholder={b.placeholder}
-                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                          className="w-full rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 outline-none transition focus:border-purple-500 dark:focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
                         />
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-5">
-                  <label className="block text-sm font-bold text-blue-900 mb-1.5">
+                <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-5">
+                  <label className="block text-sm font-bold text-blue-900 dark:text-blue-300 mb-1.5">
                     Agency Additional Earned Comp (AEC) Total (%)
                   </label>
-                  <p className="text-xs text-blue-700 mb-3">
+                  <p className="text-xs text-blue-700 dark:text-blue-300 mb-3">
                     The single blended AEC rate used across the whole agency&apos;s Revenue/AEC engine.
                   </p>
                   <input
@@ -1482,7 +1482,7 @@ export default function OnboardingWizard({
                       updateGoalsField("agencyVcTotal", e.target.value === "" ? "" : Number(e.target.value))
                     }
                     placeholder="0"
-                    className="w-full max-w-xs rounded-lg border border-blue-200 bg-white px-4 py-3 text-base font-bold text-blue-900 placeholder:text-blue-300 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full max-w-xs rounded-lg border border-blue-200 dark:border-blue-500/30 bg-white dark:bg-slate-800 px-4 py-3 text-base font-bold text-blue-900 dark:text-blue-300 placeholder:text-blue-300 outline-none transition focus:border-blue-500 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
@@ -1490,13 +1490,13 @@ export default function OnboardingWizard({
           </div>
 
           {submitError && (
-            <div className="mt-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="mt-6 flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
               <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
               <div>
                 <p className="font-semibold">Something didn&apos;t save</p>
-                <p className="text-red-600">{submitError}</p>
+                <p className="text-red-600 dark:text-red-400">{submitError}</p>
                 {step === 2 && step2Failures.length > 0 && (
-                  <ul className="mt-2 list-disc list-inside text-xs text-red-600">
+                  <ul className="mt-2 list-disc list-inside text-xs text-red-600 dark:text-red-400">
                     {step2Failures.map((f, i) => (
                       <li key={i}>
                         {f.email}: {f.error}
@@ -1509,12 +1509,12 @@ export default function OnboardingWizard({
           )}
 
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-10 pt-6 border-t border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-10 pt-6 border-t border-gray-100 dark:border-slate-800">
             <button
               type="button"
               onClick={goBack}
               disabled={step === 1 || busy}
-              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-0 disabled:pointer-events-none"
+              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-slate-400 transition hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-0 disabled:pointer-events-none"
             >
               <ArrowLeft size={16} /> Back
             </button>
@@ -1530,7 +1530,7 @@ export default function OnboardingWizard({
                 type="button"
                 onClick={handleSaveProgress}
                 disabled={busy || (step === 1 && !isStep1Valid) || (step === 2 && !isStep2Valid)}
-                className="flex items-center gap-2 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-slate-800 px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-slate-400 transition hover:bg-gray-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {pendingAction === "save" ? (
                   <Loader2 size={16} className="animate-spin" />

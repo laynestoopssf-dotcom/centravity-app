@@ -128,8 +128,8 @@ function OnboardingGate() {
 
   if (status === "checking") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <Loader2 className="h-8 w-8 animate-spin text-purple-600" aria-label="Loading" />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-800/50">
+        <Loader2 className="h-8 w-8 animate-spin text-purple-600 dark:text-purple-400" aria-label="Loading" />
       </div>
     );
   }
@@ -155,8 +155,8 @@ export default function OnboardingPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50">
-          <Loader2 className="h-8 w-8 animate-spin text-purple-600" aria-label="Loading" />
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-800/50">
+          <Loader2 className="h-8 w-8 animate-spin text-purple-600 dark:text-purple-400" aria-label="Loading" />
         </div>
       }
     >

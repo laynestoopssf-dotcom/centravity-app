@@ -111,21 +111,21 @@ export default function MissedOpportunitiesPanel({ profile, team, isManagerLevel
 
   if (tableMissing) {
     return (
-      <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-6 text-sm font-semibold">
+      <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-2xl p-6 text-sm font-semibold">
         Missed Opportunities aren&apos;t set up yet — the <code>deal_autopsies</code> database migration hasn&apos;t been applied. Ask your admin to run it.
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-      <div className="p-5 border-b border-gray-100 bg-gray-50 flex items-center gap-3">
-        <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="p-5 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 flex items-center gap-3">
+        <div className="p-2 bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-200 rounded-lg">
           <Stethoscope size={20} />
         </div>
         <div>
-          <h3 className="font-bold text-gray-900">Missed Opportunities</h3>
-          <p className="text-xs text-gray-500">
+          <h3 className="font-bold text-gray-900 dark:text-slate-100">Missed Opportunities</h3>
+          <p className="text-xs text-gray-500 dark:text-slate-400">
             {isManagerLevel ? "Deals your team has tagged \u201cSend to Coaching\u201d from the Active Pipeline." : "Deals you\u2019ve tagged \u201cSend to Coaching\u201d — describe the objection and get an exact talk-path back."}
           </p>
         </div>
@@ -140,22 +140,22 @@ export default function MissedOpportunitiesPanel({ profile, team, isManagerLevel
           </p>
         ) : (
           rows.map((row) => (
-            <div key={row.id} className="p-4 border border-gray-200 rounded-xl bg-gray-50/60">
+            <div key={row.id} className="p-4 border border-gray-200 dark:border-slate-800 rounded-xl bg-gray-50/60 dark:bg-slate-800/50">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2 text-sm font-bold text-gray-800">
+                <div className="flex items-center gap-2 text-sm font-bold text-gray-800 dark:text-slate-200">
                   <IdentifierChip policyId={row.policy_id} hash={row.policies?.client_identifier_hash} ciphertext={row.policies?.client_identifier_ciphertext} iv={row.policies?.client_identifier_iv} agencyId={profile?.agency_id} />
                   <span className="text-gray-400 font-medium">·</span>
                   <span>{row.policies?.product_line || "Policy"}</span>
                   {isManagerLevel && (
                     <>
                       <span className="text-gray-400 font-medium">·</span>
-                      <span className="text-gray-500">{nameFor(row.producer_id)}</span>
+                      <span className="text-gray-500 dark:text-slate-400">{nameFor(row.producer_id)}</span>
                     </>
                   )}
                 </div>
                 <span
                   className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                    row.status === "reviewed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    row.status === "reviewed" ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   }`}
                 >
                   {row.status === "reviewed" ? "Reviewed" : "Awaiting Objection"}
@@ -164,13 +164,13 @@ export default function MissedOpportunitiesPanel({ profile, team, isManagerLevel
 
               {row.status === "reviewed" ? (
                 <div className="space-y-2 mt-2">
-                  <p className="text-xs text-gray-500">
-                    <span className="font-bold text-gray-700">Objection: </span>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    <span className="font-bold text-gray-700 dark:text-slate-300">Objection: </span>
                     {row.objection_text}
                   </p>
-                  <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-3 flex gap-2">
+                  <div className="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/30 rounded-lg p-3 flex gap-2">
                     <Sparkles size={16} className="text-indigo-500 shrink-0 mt-0.5" />
-                    <p className="text-sm text-indigo-900 font-medium leading-relaxed">{row.ai_talk_path}</p>
+                    <p className="text-sm text-indigo-900 dark:text-indigo-300 font-medium leading-relaxed">{row.ai_talk_path}</p>
                   </div>
                 </div>
               ) : !isManagerLevel ? (
@@ -180,7 +180,7 @@ export default function MissedOpportunitiesPanel({ profile, team, isManagerLevel
                     onChange={(e) => setDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
                     placeholder="What objection did you get on this deal?"
                     rows={2}
-                    className="flex-1 p-2.5 bg-white border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                    className="flex-1 p-2.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none dark:text-slate-100"
                   />
                   <button
                     onClick={() => submitObjection(row.id)}

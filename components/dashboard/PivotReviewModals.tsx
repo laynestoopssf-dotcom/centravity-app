@@ -102,17 +102,17 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
 
   return (
     <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
         <div className="flex items-start justify-between mb-1">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2"><Shuffle className="text-amber-600" size={22} /> Log a Pivot</h2>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 -mt-1 -mr-1"><X size={18} /></button>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2"><Shuffle className="text-amber-600" size={22} /> Log a Pivot</h2>
+          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 -mt-1 -mr-1"><X size={18} /></button>
         </div>
-        <p className="text-sm text-gray-500 mb-6">Track a household you pivoted to a different product line.</p>
+        <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Track a household you pivoted to a different product line.</p>
 
         <form onSubmit={submit} className="space-y-4">
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <label className="block text-sm font-semibold text-gray-700">Identifier</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">Identifier</label>
               <span title="For compliance, this identifier is cryptographically scrambled before leaving your browser and is never stored in plain text." className="cursor-help shrink-0">
                 <ShieldCheck size={14} className="text-blue-500" />
               </span>
@@ -123,17 +123,17 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
               placeholder="e.g. Lead #459"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 dark:text-slate-100"
               autoFocus
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Pivoted To</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Pivoted To</label>
             <select
               value={pivotedToLine}
               onChange={(e) => setPivotedToLine(e.target.value)}
-              className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-amber-500 text-sm font-bold text-gray-900"
+              className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-amber-500 text-sm font-bold text-gray-900 dark:text-slate-100"
             >
               {availableLines.map((lineObj: any) => (
                 <option key={lineObj.name} value={lineObj.name}>{lineObj.name}</option>
@@ -141,8 +141,8 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
             </select>
           </div>
 
-          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100">
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
             <button type="submit" disabled={isSubmitting} className="flex-1 py-3 px-4 text-white font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-amber-600 hover:bg-amber-700">{isSubmitting ? "Saving..." : "Save Pivot"}</button>
           </div>
         </form>
@@ -203,17 +203,17 @@ export function AskForReviewModal({ isOpen, profile, onClose, onSuccess, onError
 
   return (
     <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
         <div className="flex items-start justify-between mb-1">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2"><MessageSquareHeart className="text-teal-600" size={22} /> Ask for Review</h2>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 -mt-1 -mr-1"><X size={18} /></button>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2"><MessageSquareHeart className="text-teal-600" size={22} /> Ask for Review</h2>
+          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 -mt-1 -mr-1"><X size={18} /></button>
         </div>
-        <p className="text-sm text-gray-500 mb-6">Track a household you asked for a review.</p>
+        <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Track a household you asked for a review.</p>
 
         <form onSubmit={submit} className="space-y-4">
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <label className="block text-sm font-semibold text-gray-700">Identifier</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">Identifier</label>
               <span title="For compliance, this identifier is cryptographically scrambled before leaving your browser and is never stored in plain text." className="cursor-help shrink-0">
                 <ShieldCheck size={14} className="text-blue-500" />
               </span>
@@ -224,13 +224,13 @@ export function AskForReviewModal({ isOpen, profile, onClose, onSuccess, onError
               placeholder="e.g. Lead #459"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 dark:text-slate-100"
               autoFocus
             />
           </div>
 
-          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100">
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+          <div className="flex gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 py-3 px-4 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
             <button type="submit" disabled={isSubmitting} className="flex-1 py-3 px-4 text-white font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-teal-600 hover:bg-teal-700">{isSubmitting ? "Saving..." : "Save Request"}</button>
           </div>
         </form>

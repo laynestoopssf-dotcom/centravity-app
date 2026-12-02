@@ -9,22 +9,232 @@
    that `.dark` class on <html> at runtime. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =====================================================================================
+   Centravity Theme Standard — see .cursor/rules/ui-theme-standard.mdc.
+   Semantic tokens; every value has a Light AND a Dark definition. Enforced by
+   `npm run audit:theme` (scripts/verify/theme-audit.mts).
+   ===================================================================================== */
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
+
+  --bg-canvas: #f8fafc;         /* slate-50: app backdrop */
+  --bg-card: #ffffff;           /* panels, tables, modals */
+  --border-subtle: #e5e7eb;     /* gray-200: card / table borders */
+  --bg-control: #ffffff;        /* input, select, textarea, date/month pickers, filter buttons */
+  --text-control: #0f172a;
+  --text-placeholder: #94a3b8;
+  --border-control: #d1d5db;    /* gray-300 */
+  --ring-focus: #2563eb;
+  --text-primary: #0f172a;
+  --text-muted: #475569;        /* slate-600 — 7.6:1 on card */
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  color-scheme: dark;           /* native <select> menus, <option> lists, date/month picker icons, scrollbars */
+  --background: #020617;
+  --foreground: #f1f5f9;
+
+  --bg-canvas: #020617;         /* slate-950 */
+  --bg-card: #0f172a;           /* slate-900 */
+  --border-subtle: #1e293b;     /* slate-800 */
+  --bg-control: #1e293b;        /* slate-800 — elevated above the card */
+  --text-control: #f8fafc;
+  --text-placeholder: #94a3b8;  /* slate-400 — 5.7:1 on control */
+  --border-control: #475569;    /* slate-600 */
+  --ring-focus: #3b82f6;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;        /* slate-400 — 6.9:1 on card */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Auto-switching semantic colors: bg-canvas, bg-card, bg-control, border-subtle, text-ink, text-ink-muted */
+  --color-canvas: var(--bg-canvas);
+  --color-card: var(--bg-card);
+  --color-control: var(--bg-control);
+  --color-subtle: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-muted);
+}
+
+/* Recipes — one class, correct in both modes. */
+@utility ui-card {
+  background-color: var(--bg-card);
+  border-color: var(--border-subtle);
+}
+
+@utility ui-control {
+  background-color: var(--bg-control);
+  color: var(--text-control);
+  border-color: var(--border-control);
+  &::placeholder {
+    color: var(--text-placeholder);
+  }
+  &:focus-visible {
+    outline: none;
+    border-color: var(--ring-focus);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring-focus) 35%, transparent);
+  }
+}
+
+/* Semantic tints: light pastel fill / -200 border / -700 text; dark 12% accent fill over the
+   surface, 30% accent border, -300 text. Never an opaque -50/-100 pastel in dark mode. */
+@utility ui-tint-emerald {
+  background-color: var(--color-emerald-50);
+  border-color: var(--color-emerald-200);
+  color: var(--color-emerald-700);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-emerald-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-emerald-500) 30%, transparent);
+    color: var(--color-emerald-300);
+  }
+}
+@utility ui-tint-purple {
+  background-color: var(--color-purple-50);
+  border-color: var(--color-purple-200);
+  color: var(--color-purple-700);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-purple-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-purple-500) 30%, transparent);
+    color: var(--color-purple-300);
+  }
+}
+@utility ui-tint-indigo {
+  background-color: var(--color-indigo-50);
+  border-color: var(--color-indigo-200);
+  color: var(--color-indigo-700);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-indigo-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-indigo-500) 30%, transparent);
+    color: var(--color-indigo-300);
+  }
+}
+@utility ui-tint-blue {
+  background-color: var(--color-blue-50);
+  border-color: var(--color-blue-200);
+  color: var(--color-blue-700);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-blue-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-blue-500) 30%, transparent);
+    color: var(--color-blue-300);
+  }
+}
+@utility ui-tint-amber {
+  background-color: var(--color-amber-50);
+  border-color: var(--color-amber-200);
+  color: var(--color-amber-800);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-amber-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-amber-500) 30%, transparent);
+    color: var(--color-amber-300);
+  }
+}
+@utility ui-tint-red {
+  background-color: var(--color-red-50);
+  border-color: var(--color-red-200);
+  color: var(--color-red-700);
+  @variant dark {
+    background-color: color-mix(in oklab, var(--color-red-500) 12%, transparent);
+    border-color: color-mix(in oklab, var(--color-red-500) 30%, transparent);
+    color: var(--color-red-300);
+  }
 }
 
 body {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* -------------------------------------------------------------------------------------
+   Native controls in dark mode. Deliberately UNLAYERED: Tailwind utilities live in
+   `@layer utilities`, and an unlayered rule outranks every layered one regardless of
+   specificity — a `@layer base` fallback loses to any stray `text-gray-900` / `text-black`.
+   Inputs/textareas that state their own `dark:text-*` keep it; selects follow the <select> rules below.
+   Page-level `!important` control rules (app/dashboard/page.tsx GlobalStyles) are scoped to
+   `html:not(.dark)` so they never reach dark mode.
+   ------------------------------------------------------------------------------------- */
+html.dark,
+.dark input,
+.dark select,
+.dark textarea {
+  color-scheme: dark;
+}
+
+.dark :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):not([class*="dark:text-"]) {
+  color: var(--text-control);
+}
+
+/* -webkit-text-fill-color paints over `color` and is inherited (into ::placeholder too), so pin it
+   to the element's own color instead of a fixed value. */
+.dark :is(input, select, textarea),
+.dark :is(input, textarea)::placeholder {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* <select>: macOS Chrome's native (Aqua) menulist can paint its own label and arrow, so dark selects are
+   drawn by us — no native appearance, a light chevron, room for it on the right. Neutral selects get the
+   control surface and light text; semantic status pills (dark:text-{purple|emerald|amber|blue|red|indigo|
+   rose|green|yellow}-*) keep their tint, and bg-transparent inline selects keep blending into their card. */
+.dark select:not([multiple], [size]) {
+  appearance: none;
+  -webkit-appearance: none;
+}
+/* A select that already opts out of native chrome (`appearance-none` + its own <ChevronDown>) keeps its icon. */
+.dark select:not([multiple], [size], .appearance-none) {
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem 1rem;
+}
+.dark select:not(:is([class*="dark:text-purple-"], [class*="dark:text-emerald-"], [class*="dark:text-amber-"], [class*="dark:text-blue-"], [class*="dark:text-red-"], [class*="dark:text-indigo-"], [class*="dark:text-rose-"], [class*="dark:text-green-"], [class*="dark:text-yellow-"])) {
+  color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
+}
+.dark select:not(:is([class*="dark:text-purple-"], [class*="dark:text-emerald-"], [class*="dark:text-amber-"], [class*="dark:text-blue-"], [class*="dark:text-red-"], [class*="dark:text-indigo-"], [class*="dark:text-rose-"], [class*="dark:text-green-"], [class*="dark:text-yellow-"], .bg-transparent)) {
+  background-color: var(--bg-control);
+}
+.dark select:not(:is([class*="dark:text-purple-"], [class*="dark:text-emerald-"], [class*="dark:text-amber-"], [class*="dark:text-blue-"], [class*="dark:text-red-"], [class*="dark:text-indigo-"], [class*="dark:text-rose-"], [class*="dark:text-green-"], [class*="dark:text-yellow-"], .bg-transparent)):not(:focus) {
+  border-color: #334155;
+}
+
+/* Option lists render outside the page (Windows/Linux Chrome, Firefox): give them the control surface. */
+.dark option,
+.dark optgroup {
+  background-color: var(--bg-control);
+  color: var(--text-control);
+}
+
+/* Chrome/WebKit date, month, time: the visible value lives in shadow-DOM sub-fields. */
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit,
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit-fields-wrapper,
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit-text,
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit-month-field,
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit-day-field,
+.dark input:not([class*="dark:text-"])::-webkit-datetime-edit-year-field {
+  color: var(--text-control);
+  -webkit-text-fill-color: var(--text-control);
+}
+.dark input[class*="dark:text-"]::-webkit-datetime-edit,
+.dark input[class*="dark:text-"]::-webkit-datetime-edit-fields-wrapper,
+.dark input[class*="dark:text-"]::-webkit-datetime-edit-text,
+.dark input[class*="dark:text-"]::-webkit-datetime-edit-month-field,
+.dark input[class*="dark:text-"]::-webkit-datetime-edit-day-field,
+.dark input[class*="dark:text-"]::-webkit-datetime-edit-year-field {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
+
+@layer base {
+  .dark ::placeholder {
+    color: var(--text-placeholder);
+  }
+
+  :where(input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"])::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
 }

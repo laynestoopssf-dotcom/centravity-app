@@ -255,12 +255,12 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
       <header className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-            <GraduationCap className="text-indigo-600" size={32} /> Coaching
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-3">
+            <GraduationCap className="text-indigo-600 dark:text-indigo-400" size={32} /> Coaching
           </h2>
-          <p className="text-gray-500 mt-1">1-on-1s, missed opportunities, and AI-powered objection practice.</p>
+          <p className="text-gray-500 dark:text-slate-400 mt-1">1-on-1s, missed opportunities, and AI-powered objection practice.</p>
         </div>
-        <div className="flex bg-white border border-gray-200 rounded-xl p-1 shadow-sm">
+        <div className="flex bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
           {innerTabs.filter((t) => t.show).map((t) => {
             const Icon = t.icon;
             return (
@@ -268,7 +268,7 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
                 key={t.id}
                 onClick={() => setInnerTab(t.id)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
-                  innerTab === t.id ? "bg-indigo-600 text-white" : "text-gray-500 hover:bg-gray-100"
+                  innerTab === t.id ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800"
                 }`}
               >
                 <Icon size={14} /> {t.label}
@@ -296,12 +296,12 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
 
       {innerTab === "snapshot" && isManagerLevel && (
         <div className="space-y-6">
-          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-1.5 shadow-sm h-[44px] w-fit">
+          <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-1.5 shadow-sm h-[44px] w-fit">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">PRODUCER:</span>
             <select
               value={selectedProducerId}
               onChange={(e) => setSelectedProducerId(e.target.value)}
-              className="bg-transparent text-sm font-bold text-gray-900 outline-none cursor-pointer"
+              className="bg-transparent text-sm font-bold text-gray-900 dark:text-slate-100 outline-none cursor-pointer"
             >
               {producers.map((t: any) => (
                 <option key={t.id} value={t.id}>
@@ -312,12 +312,12 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
           </div>
 
           {alerts.length > 0 && (
-            <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-5 space-y-2">
-              <h3 className="text-sm font-black text-red-700 uppercase tracking-wider flex items-center gap-2">
+            <div className="bg-red-50 dark:bg-red-500/10 border-2 border-red-200 dark:border-red-500/30 rounded-2xl p-5 space-y-2">
+              <h3 className="text-sm font-black text-red-700 dark:text-red-300 uppercase tracking-wider flex items-center gap-2">
                 <AlertTriangle size={18} /> Suggested Action
               </h3>
               {alerts.map((a) => (
-                <p key={a.id} className="text-sm text-red-800 font-semibold">
+                <p key={a.id} className="text-sm text-red-800 dark:text-red-300 font-semibold">
                   {a.message}
                 </p>
               ))}
@@ -327,58 +327,58 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
           {snapshot && (
             <div className="space-y-4">
               {/* Individual YTD Premium — split by product line, no office/agency blend */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
                     <DollarSign size={14} className="text-emerald-500" /> Individual YTD Premium
                   </p>
-                  <p className="text-sm font-black text-gray-900">
+                  <p className="text-sm font-black text-gray-900 dark:text-slate-100">
                     ${Math.round(snapshot.ytdPremiumTotal).toLocaleString()}{" "}
                     <span className="text-[10px] font-semibold text-gray-400">({snapshot.ytdAppsTotal} bound apps)</span>
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-blue-50 rounded-xl p-3">
-                    <p className="text-[9px] font-bold text-blue-500 uppercase tracking-wider">Auto</p>
-                    <p className="text-lg font-black text-blue-900">${Math.round(snapshot.ytdPremiumByLine.auto).toLocaleString()}</p>
+                  <div className="bg-blue-50 dark:bg-blue-500/10 rounded-xl p-3">
+                    <p className="text-[9px] font-bold text-blue-500 dark:text-blue-400 uppercase tracking-wider">Auto</p>
+                    <p className="text-lg font-black text-blue-900 dark:text-blue-300">${Math.round(snapshot.ytdPremiumByLine.auto).toLocaleString()}</p>
                   </div>
-                  <div className="bg-orange-50 rounded-xl p-3">
+                  <div className="bg-orange-50 dark:bg-orange-500/10 rounded-xl p-3">
                     <p className="text-[9px] font-bold text-orange-500 uppercase tracking-wider">Fire</p>
-                    <p className="text-lg font-black text-orange-900">${Math.round(snapshot.ytdPremiumByLine.fire).toLocaleString()}</p>
+                    <p className="text-lg font-black text-orange-900 dark:text-orange-300">${Math.round(snapshot.ytdPremiumByLine.fire).toLocaleString()}</p>
                   </div>
-                  <div className="bg-purple-50 rounded-xl p-3">
-                    <p className="text-[9px] font-bold text-purple-500 uppercase tracking-wider">Life</p>
-                    <p className="text-lg font-black text-purple-900">${Math.round(snapshot.ytdPremiumByLine.life).toLocaleString()}</p>
+                  <div className="bg-purple-50 dark:bg-purple-500/10 rounded-xl p-3">
+                    <p className="text-[9px] font-bold text-purple-500 dark:text-purple-400 uppercase tracking-wider">Life</p>
+                    <p className="text-lg font-black text-purple-900 dark:text-purple-300">${Math.round(snapshot.ytdPremiumByLine.life).toLocaleString()}</p>
                   </div>
-                  <div className="bg-teal-50 rounded-xl p-3">
+                  <div className="bg-teal-50 dark:bg-teal-500/10 rounded-xl p-3">
                     <p className="text-[9px] font-bold text-teal-500 uppercase tracking-wider">Health</p>
-                    <p className="text-lg font-black text-teal-900">${Math.round(snapshot.ytdPremiumByLine.health).toLocaleString()}</p>
+                    <p className="text-lg font-black text-teal-900 dark:text-teal-300">${Math.round(snapshot.ytdPremiumByLine.health).toLocaleString()}</p>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                     <Percent size={14} className="text-indigo-500" /> Close Rate
                   </p>
-                  <p className="text-2xl font-black text-gray-900">{snapshot.closeRate30.toFixed(0)}%</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-slate-100">{snapshot.closeRate30.toFixed(0)}%</p>
                   <p className="text-[10px] font-semibold text-gray-400 mt-1">
                     {snapshot.closeRateRecent.toFixed(0)}% last 7 days · 30-day quote-to-bind
                   </p>
                 </div>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                     <Target size={14} className="text-amber-500" /> Pipeline Potential
                   </p>
-                  <p className="text-2xl font-black text-gray-900">${Math.round(snapshot.pipelinePotential).toLocaleString()}</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-slate-100">${Math.round(snapshot.pipelinePotential).toLocaleString()}</p>
                   <p className="text-[10px] font-semibold text-gray-400 mt-1">{snapshot.pipelineCount} open quoted/bound policies</p>
                 </div>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                     <Activity size={14} className="text-blue-500" /> Today&apos;s Activity
                   </p>
-                  <p className="text-2xl font-black text-gray-900">
+                  <p className="text-2xl font-black text-gray-900 dark:text-slate-100">
                     {snapshot.dailyQuotes}
                     <span className="text-sm text-gray-400 font-bold">/{snapshot.dailyQuoteTarget}</span>
                   </p>
@@ -386,11 +386,11 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
                     quotes · {snapshot.dailyTouchpoints}/{snapshot.dailyTouchpointTarget} touchpoints
                   </p>
                 </div>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                     <CalendarRange size={14} className="text-violet-500" /> Weekly Activity
                   </p>
-                  <p className="text-2xl font-black text-gray-900">
+                  <p className="text-2xl font-black text-gray-900 dark:text-slate-100">
                     {snapshot.weeklyQuotes}
                     <span className="text-sm text-gray-400 font-bold">/{snapshot.weeklyQuoteTarget}</span>
                   </p>
@@ -403,8 +403,8 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
+              <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2">
                 <NotebookPen size={20} className="text-indigo-500" /> Log This Week&apos;s 1-on-1
               </h3>
               <div className="space-y-3">
@@ -413,14 +413,14 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
                   onChange={(e) => setNotesInput(e.target.value)}
                   placeholder="Notes from this session..."
                   rows={3}
-                  className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
+                  className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none dark:text-slate-100"
                 />
                 <textarea
                   value={commitmentsInput}
                   onChange={(e) => setCommitmentsInput(e.target.value)}
                   placeholder="What did they commit to this week?"
                   rows={2}
-                  className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
+                  className="w-full p-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none dark:text-slate-100"
                 />
                 <button
                   onClick={saveCoachingSession}
@@ -432,12 +432,12 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
+              <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2">
                 <History size={20} className="text-amber-500" /> Last Commitment vs. Actual
               </h3>
               {sessionsTableMissing ? (
-                <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg p-3">
                   Coaching Sessions aren&apos;t set up yet — the <code>coaching_sessions</code> migration hasn&apos;t been applied.
                 </p>
               ) : sessionsLoading ? (
@@ -450,22 +450,22 @@ export default function CoachingTab({ profile, team, agencySettings, pipeline, s
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                       Committed on {new Date(lastSession.created_at).toLocaleDateString()}
                     </p>
-                    <p className="text-sm text-gray-800 font-medium bg-gray-50 border border-gray-100 rounded-lg p-3">
+                    <p className="text-sm text-gray-800 dark:text-slate-200 font-medium bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-800 rounded-lg p-3">
                       {lastSession.commitments || "No specific commitment logged."}
                     </p>
                   </div>
                   {actualSinceLastSession && (
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-blue-50 rounded-lg p-2.5">
-                        <p className="text-lg font-black text-blue-700">{actualSinceLastSession.quotes}</p>
-                        <p className="text-[9px] font-bold text-blue-500 uppercase">Quotes Since</p>
+                      <div className="bg-blue-50 dark:bg-blue-500/10 rounded-lg p-2.5">
+                        <p className="text-lg font-black text-blue-700 dark:text-blue-300">{actualSinceLastSession.quotes}</p>
+                        <p className="text-[9px] font-bold text-blue-500 dark:text-blue-400 uppercase">Quotes Since</p>
                       </div>
-                      <div className="bg-emerald-50 rounded-lg p-2.5">
-                        <p className="text-lg font-black text-emerald-700">{actualSinceLastSession.bound}</p>
+                      <div className="bg-emerald-50 dark:bg-emerald-500/10 rounded-lg p-2.5">
+                        <p className="text-lg font-black text-emerald-700 dark:text-emerald-300">{actualSinceLastSession.bound}</p>
                         <p className="text-[9px] font-bold text-emerald-500 uppercase">Bound Since</p>
                       </div>
-                      <div className="bg-amber-50 rounded-lg p-2.5">
-                        <p className="text-lg font-black text-amber-700">${Math.round(actualSinceLastSession.premium).toLocaleString()}</p>
+                      <div className="bg-amber-50 dark:bg-amber-500/10 rounded-lg p-2.5">
+                        <p className="text-lg font-black text-amber-700 dark:text-amber-300">${Math.round(actualSinceLastSession.premium).toLocaleString()}</p>
                         <p className="text-[9px] font-bold text-amber-500 uppercase">Premium Since</p>
                       </div>
                     </div>

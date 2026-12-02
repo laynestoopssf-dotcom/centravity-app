@@ -116,36 +116,36 @@ export default function RetentionLoggingWidget({ profile, agencySettings }: Rete
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
       <div className="flex items-center gap-2.5 mb-1">
-        <div className="bg-indigo-50 text-indigo-600 p-2 rounded-xl">
+        <div className="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 p-2 rounded-xl">
           <ShieldAlert size={18} />
         </div>
-        <h2 className="text-xl font-bold text-gray-900">Premium Rescued</h2>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Premium Rescued</h2>
       </div>
-      <p className="text-sm text-gray-500 mb-4">Log every save/loss decision the moment a customer threatens to cancel.</p>
+      <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">Log every save/loss decision the moment a customer threatens to cancel.</p>
 
       {/* Personal MTD stats — the rep's own numbers, distinct from the agency-wide
           Retention Leaderboard the Owner/Manager sees on RetentionMetricsTile. */}
       <div className="grid grid-cols-2 gap-3 mb-5">
-        <div className="flex items-center gap-2.5 bg-indigo-50/60 border border-indigo-100 rounded-xl px-4 py-2.5">
-          <LifeBuoy size={16} className="text-indigo-600 shrink-0" />
+        <div className="flex items-center gap-2.5 bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/30 rounded-xl px-4 py-2.5">
+          <LifeBuoy size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider">My Premium Rescued (MTD)</p>
-            <p className="text-base font-black text-gray-900 truncate">{personalEvents === null ? "…" : formatCurrency(personalRescued)}</p>
+            <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider">My Premium Rescued (MTD)</p>
+            <p className="text-base font-black text-gray-900 dark:text-slate-100 truncate">{personalEvents === null ? "…" : formatCurrency(personalRescued)}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 bg-emerald-50/60 border border-emerald-100 rounded-xl px-4 py-2.5">
+        <div className="flex items-center gap-2.5 bg-emerald-50/60 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/30 rounded-xl px-4 py-2.5">
           <Percent size={16} className="text-emerald-600 shrink-0" />
           <div className="min-w-0">
             <p className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider">My Save Rate (MTD)</p>
-            <p className="text-base font-black text-gray-900 truncate">{personalEvents === null ? "…" : personalLoggedCount > 0 ? `${Math.round(personalSaveRatePct)}%` : "—"}</p>
+            <p className="text-base font-black text-gray-900 dark:text-slate-100 truncate">{personalEvents === null ? "…" : personalLoggedCount > 0 ? `${Math.round(personalSaveRatePct)}%` : "—"}</p>
           </div>
         </div>
       </div>
 
       <div className="mb-5">
-        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Product Line(s) — select all that apply</label>
+        <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2">Product Line(s) — select all that apply</label>
         <div className="flex flex-wrap gap-2">
           {RETENTION_LINES.map((line) => {
             const active = selectedLines.includes(line);
@@ -158,7 +158,7 @@ export default function RetentionLoggingWidget({ profile, agencySettings }: Rete
                 className={`px-3.5 py-2 rounded-xl border text-sm font-bold transition-colors ${
                   active
                     ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
-                    : "bg-gray-50 border-gray-200 text-gray-600 hover:border-indigo-300"
+                    : "bg-gray-50 dark:bg-slate-800/50 border-gray-200 dark:border-slate-800 text-gray-600 dark:text-slate-400 hover:border-indigo-300 dark:hover:border-indigo-500/50"
                 }`}
               >
                 {line}
@@ -169,16 +169,16 @@ export default function RetentionLoggingWidget({ profile, agencySettings }: Rete
       </div>
 
       <div className="mb-5">
-        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Household Premium at Risk</label>
+        <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Household Premium at Risk</label>
         <FormattedNumberInput
           value={premiumAtRisk}
           onChange={setPremiumAtRisk}
           placeholder="$0"
-          className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 text-sm"
+          className="w-full p-3 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 dark:text-slate-100 text-sm"
         />
       </div>
 
-      {error && <p className="text-xs font-bold text-red-600 mb-4">{error}</p>}
+      {error && <p className="text-xs font-bold text-red-600 dark:text-red-400 mb-4">{error}</p>}
 
       <div className="grid grid-cols-2 gap-4">
         <button
@@ -200,7 +200,7 @@ export default function RetentionLoggingWidget({ profile, agencySettings }: Rete
       </div>
 
       {lastLogged && (
-        <p className={`mt-4 text-xs font-bold text-center ${lastLogged.outcome === "saved" ? "text-emerald-600" : "text-red-600"}`}>
+        <p className={`mt-4 text-xs font-bold text-center ${lastLogged.outcome === "saved" ? "text-emerald-600" : "text-red-600 dark:text-red-400"}`}>
           Logged: {lastLogged.outcome === "saved" ? "Saved" : "Cancelled"} — {lastLogged.lines.join(" + ")} ({formatCurrency(lastLogged.premium)})
         </p>
       )}

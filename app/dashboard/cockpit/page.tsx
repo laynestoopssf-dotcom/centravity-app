@@ -981,7 +981,7 @@ export default function CockpitPage() {
           <div>
             <button
               onClick={() => router.push("/dashboard")}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-300 transition-colors mb-3"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-300 transition-colors mb-3"
             >
               <ArrowLeft size={14} /> Back To Dashboard
             </button>
@@ -989,7 +989,7 @@ export default function CockpitPage() {
               <Crosshair size={14} /> Executive Cockpit
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white">The What-If Engine</h1>
-            <p className="text-slate-500 mt-2 max-w-xl">
+            <p className="text-slate-400 mt-2 max-w-xl">
               Run reverse-math on your goals — pick an Additional Earned Comp (AEC) tier or a revenue target, and see
               exactly what it takes to get there, built from your actual Year-to-Date (YTD) performance.
             </p>
@@ -1025,18 +1025,18 @@ export default function CockpitPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {planLines.map((l) => (
                   <div key={l.key} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{l.label} PIF</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{l.label} PIF</p>
                     <p className="mt-1 text-lg font-black text-white">
-                      {ap.baseline_pif[l.key].toLocaleString()} <span className="text-slate-500 text-sm">→</span>{" "}
+                      {ap.baseline_pif[l.key].toLocaleString()} <span className="text-slate-400 text-sm">→</span>{" "}
                       {(ap.baseline_pif[l.key] + ap.gain_targets[l.key]).toLocaleString()}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-400">
                       Gain target +{ap.gain_targets[l.key].toLocaleString()} · YTD {l.ytdNet >= 0 ? "+" : ""}{l.ytdNet.toLocaleString()}
                     </p>
                   </div>
                 ))}
               </div>
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="mt-4 text-xs text-slate-400">
                 Producer goals: <span className="font-bold text-slate-300">{ap.monthlyAppTotal.toLocaleString()}</span> apps/month
                 ({(ap.monthlyAppTotal * 12).toLocaleString()} for the year) · {ytdApps.toLocaleString()} bound YTD
                 {ap.revenue_goal > 0 && <> · Revenue goal <span className="font-bold text-slate-300">${ap.revenue_goal.toLocaleString()}</span></>}
@@ -1057,7 +1057,7 @@ export default function CockpitPage() {
                   AEC 2.0 Pacing Scorecard
                   <InfoTooltip text="Each row earns along a straight line from its Min to its Max, up to its Available Rate. The FS P&C Production gate must be met before the Life and IPS rows pay out. The total is capped at the Max Total Rate Cap." />
                 </h2>
-                <p className="text-xs text-slate-500">Earned year-to-date and Year-End Pace, per office</p>
+                <p className="text-xs text-slate-400">Earned year-to-date and Year-End Pace, per office</p>
               </div>
             </div>
             <div className="space-y-5">
@@ -1076,8 +1076,8 @@ export default function CockpitPage() {
               target_travel_active) - default off for carrier-agnostic compliance. */}
           {!agencySettings?.target_vc_active && !agencySettings?.target_travel_active && (
             <div className="bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-10 text-center">
-              <p className="text-sm font-semibold text-slate-500">Additional Earned Comp (AEC) and Roam Target Tracking are currently disabled for this agency.</p>
-              <p className="text-xs text-slate-600 mt-1">An owner can turn them on under Settings → Corporate Targets.</p>
+              <p className="text-sm font-semibold text-slate-400">Additional Earned Comp (AEC) and Roam Target Tracking are currently disabled for this agency.</p>
+              <p className="text-xs text-slate-400 mt-1">An owner can turn them on under Settings → Corporate Targets.</p>
             </div>
           )}
 
@@ -1093,25 +1093,25 @@ export default function CockpitPage() {
                   Additional Earned Comp (AEC) Tier Sniper
                   <InfoTooltip text="Reverse-math tool: pick the AEC (Additional Earned Comp) rate you want by year-end, and this shows exactly how many more Auto/Fire apps or Financial Services (FS) commission dollars you need to get there." />
                 </h2>
-                <p className="text-xs text-slate-500">Auto/Fire Gain + Financial Services (FS) Commission → your Additional Earned Comp (AEC) rate</p>
+                <p className="text-xs text-slate-400">Auto/Fire Gain + Financial Services (FS) Commission → your Additional Earned Comp (AEC) rate</p>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-5">
               <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Auto Gain</p>
-                <p className="text-xl font-black text-white">{model.autoVcPts.toFixed(2)}<span className="text-xs text-slate-500"> / 1.0</span></p>
-                <p className="text-[10px] text-slate-500 mt-0.5">{model.netAutoApps} net apps</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Auto Gain</p>
+                <p className="text-xl font-black text-white">{model.autoVcPts.toFixed(2)}<span className="text-xs text-slate-400"> / 1.0</span></p>
+                <p className="text-[10px] text-slate-400 mt-0.5">{model.netAutoApps} net apps</p>
               </div>
               <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Fire Gain</p>
-                <p className="text-xl font-black text-white">{model.fireVcPts.toFixed(2)}<span className="text-xs text-slate-500"> / 1.0</span></p>
-                <p className="text-[10px] text-slate-500 mt-0.5">{model.netFireApps} net apps</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Fire Gain</p>
+                <p className="text-xl font-black text-white">{model.fireVcPts.toFixed(2)}<span className="text-xs text-slate-400"> / 1.0</span></p>
+                <p className="text-[10px] text-slate-400 mt-0.5">{model.netFireApps} net apps</p>
               </div>
               <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">FS Commission</p>
-                <p className="text-xl font-black text-white">{model.fsVcPts.toFixed(2)}<span className="text-xs text-slate-500"> / 2.0</span></p>
-                <p className="text-[10px] text-slate-500 mt-0.5">${money(model.ytdFsComm)}</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">FS Commission</p>
+                <p className="text-xl font-black text-white">{model.fsVcPts.toFixed(2)}<span className="text-xs text-slate-400"> / 2.0</span></p>
+                <p className="text-[10px] text-slate-400 mt-0.5">${money(model.ytdFsComm)}</p>
               </div>
             </div>
 
@@ -1119,10 +1119,10 @@ export default function CockpitPage() {
               <div>
                 <p className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider mb-1">Current AEC Rate</p>
                 <p className="text-3xl font-black text-white">{model.currentVcTotal.toFixed(2)}%</p>
-                <p className="text-[10px] text-slate-500 mt-1">Additional Earned Comp earned year-to-date</p>
+                <p className="text-[10px] text-slate-400 mt-1">Additional Earned Comp earned year-to-date</p>
               </div>
               <div className="text-right">
-                <label className="flex items-center justify-end gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="flex items-center justify-end gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                   Target Year-End AEC (%)
                   <InfoTooltip text="The Additional Earned Comp rate you're aiming to hit by December 31st. Max is 3% - up to 1% each from Auto and Fire, up to 2% from Financial Services (Life/Health) commission." />
                 </label>
@@ -1157,21 +1157,21 @@ export default function CockpitPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="bg-slate-800/60 rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">More Auto Apps</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">More Auto Apps</p>
                     <p className="text-lg font-black text-white">+{additionalAutoApps}</p>
-                    {additionalAutoPremium !== null && <p className="text-[10px] text-slate-500">~${money(additionalAutoPremium)} premium</p>}
+                    {additionalAutoPremium !== null && <p className="text-[10px] text-slate-400">~${money(additionalAutoPremium)} premium</p>}
                     <p className="text-[10px] text-cyan-400 mt-1">{(additionalAutoApps / Math.max(1, weeksRemaining)).toFixed(1)}/week</p>
                   </div>
                   <div className="bg-slate-800/60 rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">More Fire Apps</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">More Fire Apps</p>
                     <p className="text-lg font-black text-white">+{additionalFireApps}</p>
-                    {additionalFirePremium !== null && <p className="text-[10px] text-slate-500">~${money(additionalFirePremium)} premium</p>}
+                    {additionalFirePremium !== null && <p className="text-[10px] text-slate-400">~${money(additionalFirePremium)} premium</p>}
                     <p className="text-[10px] text-cyan-400 mt-1">{(additionalFireApps / Math.max(1, weeksRemaining)).toFixed(1)}/week</p>
                   </div>
                   <div className="bg-slate-800/60 rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">More FS Commission</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">More FS Commission</p>
                     <p className="text-lg font-black text-white">+${money(additionalFsComm)}</p>
-                    <p className="text-[10px] text-slate-500">Life/Health commission $</p>
+                    <p className="text-[10px] text-slate-400">Life/Health commission $</p>
                     <p className="text-[10px] text-cyan-400 mt-1">${money(additionalFsComm / Math.max(1, weeksRemaining))}/week</p>
                   </div>
                 </div>
@@ -1182,7 +1182,7 @@ export default function CockpitPage() {
                     style={{ width: `${Math.min(100, (model.currentVcTotal / Math.max(targetVc, 0.01)) * 100)}%` }}
                   />
                 </div>
-                <p className="text-[10px] text-slate-500">
+                <p className="text-[10px] text-slate-400">
                   {Math.round(workingDaysRemaining)} working days left this year · {monthsRemaining.toFixed(1)} months
                 </p>
               </div>
@@ -1203,7 +1203,7 @@ export default function CockpitPage() {
                     Roam &amp; Incentive Qualifier
                     <InfoTooltip text="Shows which roam/promotion tier you'd currently qualify for, blending real Year-to-Date (YTD) production with whatever hypothetical premium you've added on the sliders below." />
                   </h2>
-                  <p className="text-xs text-slate-500">Real Year-to-Date (YTD) pipeline + Cash Flow Architect What-If</p>
+                  <p className="text-xs text-slate-400">Real Year-to-Date (YTD) pipeline + Cash Flow Architect What-If</p>
                 </div>
               </div>
               <span
@@ -1225,7 +1225,7 @@ export default function CockpitPage() {
             ) : (
               <>
                 <div className="flex items-center justify-between mb-4">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Next Milestone</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Next Milestone</p>
                   <p className="text-sm font-black text-amber-400">{travelTargetTier.name}</p>
                 </div>
 
@@ -1239,7 +1239,7 @@ export default function CockpitPage() {
                           {m.gain > 0.5 && (
                             <span className="text-emerald-400"> +{m.format === "money" ? `$${money(m.gain)}` : Math.round(m.gain)}</span>
                           )}
-                          <span className="text-slate-500 font-semibold"> / {m.format === "money" ? `$${money(m.target)}` : m.target}</span>
+                          <span className="text-slate-400 font-semibold"> / {m.format === "money" ? `$${money(m.target)}` : m.target}</span>
                         </span>
                       </div>
                       <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden flex">
@@ -1291,11 +1291,11 @@ export default function CockpitPage() {
                   Cash Flow Architect
                   <InfoTooltip text="Set a revenue goal for the year and this splits the gap between where you are and that goal across Auto/Fire/Life/Health, using your agency's own historical product mix - then translates each line's share into new premium, apps, and daily activity targets." />
                 </h2>
-                <p className="text-xs text-slate-500">Auto-distributed by your historical product mix</p>
+                <p className="text-xs text-slate-400">Auto-distributed by your historical product mix</p>
               </div>
             </div>
 
-            <label className="flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+            <label className="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
               Target Annual Gross Revenue
               <InfoTooltip text="The total agency revenue (commission dollars, not premium) you want to hit by year-end. Everything below - the sliders, required apps, and daily quote targets - reverse-engineers from this one number." />
             </label>
@@ -1313,11 +1313,11 @@ export default function CockpitPage() {
 
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div className="bg-slate-900/60 rounded-xl p-4 border border-slate-800">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Projected Revenue</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Projected Revenue</p>
                 <p className="text-xl font-black text-white">${money(model.projectedAnnualRevenue)}</p>
               </div>
               <div className="bg-slate-900/60 rounded-xl p-4 border border-slate-800">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Revenue Gap</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Revenue Gap</p>
                 <p className="text-xl font-black text-orange-400">${money(revenueGap)}</p>
               </div>
             </div>
@@ -1325,7 +1325,7 @@ export default function CockpitPage() {
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <Sliders size={14} className="text-purple-400" />
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                   Fill the gap with new production
                   <InfoTooltip text="Drag a line's slider to model writing more of that new premium this year. Each slider's dollar value converts to revenue using that line's own commission rate, so the 'Gap Filled' bar below reflects real payout, not raw premium." />
                 </p>
@@ -1355,7 +1355,7 @@ export default function CockpitPage() {
                     className="w-full h-2 rounded-full appearance-none cursor-pointer bg-slate-800 accent-purple-500"
                   />
                   <div className="flex justify-between mt-1">
-                    <span className="text-[10px] text-slate-500">@ {(model.sliderRates[k] * 100).toFixed(1)}% rate</span>
+                    <span className="text-[10px] text-slate-400">@ {(model.sliderRates[k] * 100).toFixed(1)}% rate</span>
                     <span className="text-[10px] text-slate-400 font-bold">+${money(fills[k])} revenue</span>
                   </div>
                 </div>
@@ -1364,7 +1364,7 @@ export default function CockpitPage() {
 
             <div className="mt-6 pt-5 border-t border-slate-800">
               <div className="flex justify-between items-baseline mb-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gap Filled</span>
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Gap Filled</span>
                 <span className="text-sm font-black text-white">
                   ${money(totalFill)} / ${money(revenueGap)}
                 </span>
@@ -1380,7 +1380,7 @@ export default function CockpitPage() {
                   <Sparkles size={16} /> Gap fully closed — this mix hits your target revenue.
                 </p>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">
+                <p className="mt-3 text-sm text-slate-400">
                   <span className="text-white font-bold">${money(remainingGapAfterSliders)}</span> still needed to hit
                   your target.
                 </p>
@@ -1389,13 +1389,13 @@ export default function CockpitPage() {
 
             {/* TRANSLATION LAYER (Tweak 3): premium → required apps */}
             <div className="mt-6 pt-5 border-t border-slate-800">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-3">Total Year-End Bound Apps Required</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Total Year-End Bound Apps Required</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {LINE_KEYS.map((k) => (
                   <div key={k} className="bg-slate-900/60 rounded-lg p-3 border border-slate-800 text-center">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">{LINE_LABELS[k]}</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">{LINE_LABELS[k]}</p>
                     <p className="text-lg font-black text-white">{requiredApps[k] ?? "—"}</p>
-                    <p className="text-[9px] text-slate-500">
+                    <p className="text-[9px] text-slate-400">
                       {model.avgPremiumPerApp[k] ? `@ $${money(model.avgPremiumPerApp[k]!)}/app` : "no YTD data"}
                     </p>
                     {requiredApps[k] !== null && (
@@ -1421,16 +1421,16 @@ export default function CockpitPage() {
                 Activity Pacing Engine
                 <InfoTooltip text="Turns the 'Total Year-End Bound Apps Required' numbers above into a daily quote target, using each producer's own close rate (Settings → Conversion Metrics) and the number of working days left in the year." />
               </h2>
-              <p className="text-xs text-slate-500">Required apps above, reverse-engineered into daily quotes</p>
+              <p className="text-xs text-slate-400">Required apps above, reverse-engineered into daily quotes</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             {LINE_KEYS.map((k) => (
               <div key={k} className="bg-slate-900/60 rounded-xl p-4 border border-slate-800 text-center">
-                <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">{LINE_LABELS[k]} Quotes/Day</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">{LINE_LABELS[k]} Quotes/Day</p>
                 <p className="text-2xl font-black text-emerald-400">{globalDailyTargets[k] ?? "—"}</p>
-                <p className="text-[9px] text-slate-500 mt-0.5">agency-wide @ {model.globalCloseRate}% close rate</p>
+                <p className="text-[9px] text-slate-400 mt-0.5">agency-wide @ {model.globalCloseRate}% close rate</p>
               </div>
             ))}
           </div>
@@ -1439,11 +1439,11 @@ export default function CockpitPage() {
             <div className="overflow-x-auto">
               <div className="flex items-center gap-2 mb-3">
                 <Users size={14} className="text-emerald-400" />
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Per-Producer Daily Quote Targets</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Per-Producer Daily Quote Targets</p>
               </div>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-800">
+                  <tr className="text-left text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
                     <th className="pb-2 pr-4">Producer</th>
                     <th className="pb-2 pr-4">Close Rate</th>
                     {LINE_KEYS.map((k) => (
@@ -1458,7 +1458,7 @@ export default function CockpitPage() {
                       <td className="py-2.5 pr-4 text-slate-400">
                         {p.closeRatePct.toFixed(1)}%{" "}
                         <span
-                          className="text-[9px] font-bold uppercase tracking-wide text-slate-600"
+                          className="text-[9px] font-bold uppercase tracking-wide text-slate-400"
                           title={
                             p.closeRateSource === "override"
                               ? "Set manually in Settings → Conversion Metrics"
@@ -1488,7 +1488,7 @@ export default function CockpitPage() {
               <Wallet size={18} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Annual Book Premium</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Annual Book Premium</p>
               <p className="text-lg font-black text-white">${money(model.totalBookPremium)}</p>
             </div>
           </div>
@@ -1497,7 +1497,7 @@ export default function CockpitPage() {
               <TrendingUp size={18} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">New Business (YTD)</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">New Business (YTD)</p>
               <p className="text-lg font-black text-white">${money(model.totalNbRev)}</p>
             </div>
           </div>
@@ -1506,7 +1506,7 @@ export default function CockpitPage() {
               <Target size={18} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Net Renewals (P&amp;C)</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Net Renewals (P&amp;C)</p>
               <p className="text-lg font-black text-white">${money(model.pncRenRev)}</p>
             </div>
           </div>
@@ -1515,7 +1515,7 @@ export default function CockpitPage() {
               <Target size={18} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Life/Health Renewals</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Life/Health Renewals</p>
               <p className="text-lg font-black text-white">${money(model.lifeHealthRenRev)}</p>
             </div>
           </div>

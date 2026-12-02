@@ -50,19 +50,19 @@ const CATEGORIES = FAQ_CATEGORIES.map((cat) => ({
 
 function AccordionRow({ item, isOpen, onToggle }: { item: FaqItem; isOpen: boolean; onToggle: () => void }) {
   return (
-    <div className="border-b border-gray-100 last:border-b-0">
+    <div className="border-b border-gray-100 dark:border-slate-800 last:border-b-0">
       <button
         type="button"
         onClick={onToggle}
         className="w-full flex items-center justify-between gap-4 py-4 text-left"
       >
-        <span className="text-sm font-semibold text-gray-900">{item.question}</span>
+        <span className="text-sm font-semibold text-gray-900 dark:text-slate-100">{item.question}</span>
         <ChevronDown
           size={18}
           className={`shrink-0 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
-      {isOpen && <p className="pb-4 -mt-1 text-sm text-gray-600 leading-relaxed pr-6">{item.answer}</p>}
+      {isOpen && <p className="pb-4 -mt-1 text-sm text-gray-600 dark:text-slate-400 leading-relaxed pr-6">{item.answer}</p>}
     </div>
   );
 }
@@ -132,12 +132,12 @@ export default function HelpPage() {
       <div className="max-w-4xl mx-auto">
         <header className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
+            <div className="p-2.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-xl">
               <LifeBuoy size={26} />
             </div>
-            <h1 className="text-3xl font-black text-gray-900">Help &amp; FAQ</h1>
+            <h1 className="text-3xl font-black text-gray-900 dark:text-slate-100">Help &amp; FAQ</h1>
           </div>
-          <p className="text-gray-500 max-w-2xl">
+          <p className="text-gray-500 dark:text-slate-400 max-w-2xl">
             Answers to common questions about logging activity, commissions, and settings. Can&apos;t find
             what you need? Reach out using the contact box at the bottom of the page.
           </p>
@@ -150,7 +150,7 @@ export default function HelpPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search for a topic — e.g. &quot;renewal&quot;, &quot;AEC&quot;, &quot;identifier&quot;..."
-            className="w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-2xl text-sm text-gray-900 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            className="w-full pl-11 pr-4 py-3.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-2xl text-sm text-gray-900 dark:text-slate-100 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-blue-500 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
 
@@ -164,12 +164,12 @@ export default function HelpPage() {
           {filteredCategories.map((cat) => {
             const Icon = cat.icon;
             return (
-              <div key={cat.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center gap-3">
-                  <div className="p-1.5 bg-white border border-gray-200 rounded-lg text-blue-600">
+              <div key={cat.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 flex items-center gap-3">
+                  <div className="p-1.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-blue-600 dark:text-blue-400">
                     <Icon size={16} />
                   </div>
-                  <h2 className="font-bold text-gray-900 text-sm">{cat.label}</h2>
+                  <h2 className="font-bold text-gray-900 dark:text-slate-100 text-sm">{cat.label}</h2>
                 </div>
                 <div className="px-6">
                   {cat.items.map((item) => {
@@ -189,7 +189,7 @@ export default function HelpPage() {
           })}
 
           {filteredCategories.length === 0 && (
-            <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-10 text-center">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-gray-200 dark:border-slate-800 p-10 text-center">
               <p className="text-sm font-semibold text-gray-400">No articles match &quot;{query}&quot;.</p>
               <p className="text-xs text-gray-400 mt-1">Try a different search term, or reach out below.</p>
             </div>
