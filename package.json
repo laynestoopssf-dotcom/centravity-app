@@ -11,7 +11,12 @@
     "backfill:demo-lines": "tsx --env-file=.env.local scripts/backfill_demo_product_lines.ts",
     "backfill:demo-identifiers": "tsx --env-file=.env.local scripts/backfill_demo_identifiers.ts",
     "normalize:demo-metrics": "tsx --env-file=.env.local scripts/normalize_demo_metrics.ts",
-    "boost:demo-volume": "tsx --env-file=.env.local scripts/boost_demo_volume.ts"
+    "boost:demo-volume": "tsx --env-file=.env.local scripts/boost_demo_volume.ts",
+    "verify:phase1": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/verify-aec.mts",
+    "verify:phase2": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/verify-aec2.mts",
+    "verify:phase3": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/verify-rls.mts",
+    "verify:db": "npm run verify:phase1 && npm run verify:phase2 && npm run verify:phase3 && PHASE3=1 npm run verify:phase1 && PHASE3=1 npm run verify:phase2",
+    "typecheck:verify": "tsc --noEmit -p scripts/verify"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.47",
@@ -35,6 +40,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

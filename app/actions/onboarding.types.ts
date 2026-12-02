@@ -125,6 +125,7 @@ export interface Step4Payload {
   retentionRateFire?: number | "";
   bookSizeLifePremium?: number | "";
   bookSizeLifeCount?: number | "";
+  retentionRateLife?: number | "";
   bookSizeHealthPremium?: number | "";
   bookSizeHealthCount?: number | "";
 }
@@ -203,6 +204,7 @@ export interface OnboardingState {
   retentionRateFire: number | "";
   bookSizeLifePremium: number | "";
   bookSizeLifeCount: number | "";
+  retentionRateLife: number | "";
   bookSizeHealthPremium: number | "";
   bookSizeHealthCount: number | "";
 

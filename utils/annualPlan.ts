@@ -5,6 +5,8 @@
 // one row per (agency, office, plan_year). Pure module (no Supabase import) so the rules are trivially
 // testable and usable from anywhere.
 
+import { normalizeAec2Config, type Aec2Config } from "./aec2Math";
+
 const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -57,8 +59,8 @@ export interface CommissionAndBook {
 /** Onboarding "Prior Year PIF", last month's lapse %, YTD lapse/cancel rates. */
 export interface LapseCancelRates {
   prior_pif: FourLines;
-  last_month: { auto: number; fire: number };
-  ytd: { auto: number; fire: number; global: number };
+  last_month: { auto: number; fire: number; life: number };
+  ytd: { auto: number; fire: number; life: number; global: number };
 }
 
 export interface MinMax {
@@ -88,7 +90,10 @@ export interface AnnualBusinessPlan {
   annual_production_targets: AnnualProductionTargets;
   commission_and_book: CommissionAndBook;
   lapse_cancel_rates: LapseCancelRates;
+  /** Base AEC Rate for every year; the 3-bucket limits apply to plan_year <= 2026 only. */
   aec_targets: AecTargets;
+  /** AEC 2.0 benchmarks, used for plan_year >= 2027 (AEC2_START_YEAR). */
+  aec_v2_config: Aec2Config;
   /** false = draft (or edited since the last push); true = pushed to the live scoreboard. */
   is_deployed: boolean;
   deployed_at: string | null;
@@ -140,8 +145,8 @@ export function normalizeLapseCancelRates(raw: unknown): LapseCancelRates {
   const ytd = obj(o.ytd);
   return {
     prior_pif: toFourLines(o.prior_pif),
-    last_month: { auto: num(lm.auto), fire: num(lm.fire) },
-    ytd: { auto: num(ytd.auto), fire: num(ytd.fire), global: num(ytd.global) },
+    last_month: { auto: num(lm.auto), fire: num(lm.fire), life: num(lm.life) },
+    ytd: { auto: num(ytd.auto), fire: num(ytd.fire), life: num(ytd.life), global: num(ytd.global) },
   };
 }
 export function normalizeAecTargets(raw: unknown): AecTargets {
@@ -176,6 +181,7 @@ export function normalizeAnnualPlan(row: Record<string, unknown>): AnnualBusines
     commission_and_book: normalizeCommissionAndBook(row.commission_and_book),
     lapse_cancel_rates: normalizeLapseCancelRates(row.lapse_cancel_rates),
     aec_targets: normalizeAecTargets(row.aec_targets),
+    aec_v2_config: normalizeAec2Config(row.aec_v2_config),
     is_deployed: row.is_deployed === true,
     deployed_at: (row.deployed_at as string | null | undefined) ?? null,
   };
@@ -187,7 +193,7 @@ export function normalizeAnnualPlan(row: Record<string, unknown>): AnnualBusines
  */
 export function officeToPlanSections(office: Record<string, unknown> | null | undefined): Pick<
   AnnualBusinessPlan,
-  "annual_production_targets" | "commission_and_book" | "lapse_cancel_rates" | "aec_targets"
+  "annual_production_targets" | "commission_and_book" | "lapse_cancel_rates" | "aec_targets" | "aec_v2_config"
 > {
   const o = office || {};
   return {
@@ -205,8 +211,8 @@ export function officeToPlanSections(office: Record<string, unknown> | null | un
     },
     lapse_cancel_rates: {
       prior_pif: { auto: num(o.prior_pif_auto), fire: num(o.prior_pif_fire), life: num(o.prior_pif_life), health: num(o.prior_pif_health) },
-      last_month: { auto: num(o.prev_month_lapse_auto), fire: num(o.prev_month_lapse_fire) },
-      ytd: { auto: num(o.ytd_lapse_cancel_auto), fire: num(o.ytd_lapse_cancel_fire), global: num(o.ytd_lapse_cancel_rate) },
+      last_month: { auto: num(o.prev_month_lapse_auto), fire: num(o.prev_month_lapse_fire), life: num(o.prev_month_lapse_life) },
+      ytd: { auto: num(o.ytd_lapse_cancel_auto), fire: num(o.ytd_lapse_cancel_fire), life: num(o.ytd_lapse_cancel_life), global: num(o.ytd_lapse_cancel_rate) },
     },
     aec_targets: {
       base_rate: num(o.current_vc_rate),
@@ -214,6 +220,7 @@ export function officeToPlanSections(office: Record<string, unknown> | null | un
       fire_gain: { min: num(o.vc_min_fire_gain), max: o.vc_max_fire_gain == null ? DEFAULT_GAIN_MAX : num(o.vc_max_fire_gain) },
       fs_comm: { min: num(o.vc_min_fs_comm), max: o.vc_max_fs_comm == null ? DEFAULT_FS_COMM_MAX : num(o.vc_max_fs_comm) },
     },
+    aec_v2_config: normalizeAec2Config(o.aec_v2_config),
   };
 }
 
@@ -365,6 +372,50 @@ export const ANNUAL_PLAN_SAVED_EVENT = "centravity:annual-plan-saved";
  */
 export function getDefaultPlanYear(now: Date = new Date()): number {
   return now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+/** Calendar year of `now` in the agency's IANA timezone; the browser's local year if it's unset or invalid. */
+export function calendarYearInTimeZone(timeZone?: string | null, now: Date = new Date()): number {
+  const zone = typeof timeZone === "string" ? timeZone.trim() : "";
+  if (zone) {
+    try {
+      const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric" }).format(now));
+      if (Number.isInteger(year)) return year;
+    } catch {
+      // RangeError for an unknown zone - fall through to local time.
+    }
+  }
+  return now.getFullYear();
+}
+
+export type PlanPushLock =
+  | { locked: false }
+  | { locked: true; reason: "future" | "archived"; buttonLabel: string; helper: string; error: string };
+
+/**
+ * "Push to Live" only exists for the current calendar year: a future plan would overwrite the team's active
+ * year-end targets early, and an archived plan would roll the live scoreboard back. Saving is never locked.
+ */
+export function getPlanPushLock(planYear: number, currentYear: number): PlanPushLock {
+  if (planYear > currentYear) {
+    return {
+      locked: true,
+      reason: "future",
+      buttonLabel: `🔒 Push to Live Unlocks Jan 1, ${planYear}`,
+      helper: `Save your ${planYear} plan anytime—pushing live unlocks on January 1, ${planYear} so your team's active ${currentYear} year-end goals stay protected.`,
+      error: `The ${planYear} plan can't be pushed live until January 1, ${planYear}. Save it as a draft for now - your team's active ${currentYear} goals stay protected.`,
+    };
+  }
+  if (planYear < currentYear) {
+    return {
+      locked: true,
+      reason: "archived",
+      buttonLabel: `🔒 Archived ${planYear} Plan`,
+      helper: `Historical plans are preserved for Executive Cockpit comparison and can't overwrite the ${currentYear} live scoreboard.`,
+      error: `The ${planYear} plan is archived. Historical plans are preserved for Executive Cockpit comparison and can't overwrite the ${currentYear} live scoreboard.`,
+    };
+  }
+  return { locked: false };
 }
 
 /**

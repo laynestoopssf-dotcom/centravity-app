@@ -334,9 +334,9 @@ export default function CoachingInsightsPanel({ profile, team, onAdjustGoals, sh
                         {/* Raw T30 volume behind the ratio, so the manager can judge how much weight it carries. */}
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {f.metric === "touchToContact"
-                            ? `T30 Volume: ${f.t30Counts.touches.toLocaleString()} Touches | ${f.t30Counts.contacts.toLocaleString()} Contacts`
+                            ? `T30 Volume: ${f.t30Counts.touches.toLocaleString()} Touches | ${f.t30Counts.contacts.toLocaleString()} Convos`
                             : f.metric === "contactToQuote"
-                            ? `T30 Volume: ${f.t30Counts.contacts.toLocaleString()} Contacts | ${f.t30Counts.quotes.toLocaleString()} Quotes`
+                            ? `T30 Volume: ${f.t30Counts.contacts.toLocaleString()} Convos | ${f.t30Counts.quotes.toLocaleString()} Quotes`
                             : f.metric === "touchToQuote"
                             ? `T30 Volume: ${f.t30Counts.touches.toLocaleString()} Touches | ${f.t30Counts.quotes.toLocaleString()} Quotes`
                             : `T30 Volume: ${f.t30Counts.quotes.toLocaleString()} Quotes | ${f.t30Counts.bound.toLocaleString()} Apps`}

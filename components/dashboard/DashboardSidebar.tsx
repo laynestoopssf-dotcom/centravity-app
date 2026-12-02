@@ -20,6 +20,7 @@ import {
   Crown,
   UserCircle,
   GraduationCap,
+  PiggyBank,
 } from "lucide-react";
 import { useDashboardTab, type DashboardTabId } from "./DashboardShellContext";
 
@@ -43,6 +44,8 @@ export interface DashboardSidebarPermissions {
   // canView* flags, so it's checked directly below rather than via a
   // permission default.
   isBookkeeper: boolean;
+  // owner/admin or profiles.is_registered_rep (utils/roles.ts canAccessIps) - no custom_roles override.
+  canViewIps: boolean;
 }
 
 interface NavItem {
@@ -95,6 +98,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
     canViewReports,
     isOwner,
     isBookkeeper,
+    canViewIps,
   } = permissions;
 
   const primaryItems: NavItem[] = [
@@ -106,6 +110,8 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
       // flags at all - see DashboardSidebarPermissions.isBookkeeper.
       show: !isBookkeeper,
     },
+    // Directly under the Scoreboard and above Commissions. Absent entirely (not just disabled) without IPS access.
+    { tab: "ips", label: "IPS Production", icon: PiggyBank, show: canViewIps && !isBookkeeper },
     {
       tab: "commission",
       label: canViewTeamComm ? "Team Commissions" : "My Commissions",

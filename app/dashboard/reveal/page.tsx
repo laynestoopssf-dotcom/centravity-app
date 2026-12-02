@@ -20,6 +20,7 @@ import { resolveParentLine } from "../../../utils/productLines";
 import { resolveCommissionRates } from "../../../utils/commissionRates";
 import { sumOfficeBookSizes, totalBookPremiumOf } from "../../../utils/officeFields";
 import { resolveOfficeRates, calculateEnterpriseRenewalRevenue, calculateNewBusinessRevenue } from "../../../utils/revenueEngine";
+import { sumYtdBaselines } from "../../../utils/ytdBaseline";
 
 // =============================================================================
 // Protected route: /dashboard/reveal
@@ -215,20 +216,7 @@ export default function RevealPage() {
     // 1. The onboarding baseline — production that already existed before the
     // agency started logging activity in Centravity (profiles.starting_ytd_*,
     // written by OnboardingWizard Step 3 → saveStep3YTD).
-    const baseline = team.reduce(
-      (acc, m) => {
-        acc.autoApps += num(m.starting_ytd_auto_apps);
-        acc.autoPremium += num(m.starting_ytd_auto_premium);
-        acc.fireApps += num(m.starting_ytd_fire_apps);
-        acc.firePremium += num(m.starting_ytd_fire_premium);
-        acc.lifeApps += num(m.starting_ytd_life_apps);
-        acc.lifePremium += num(m.starting_ytd_life_premium);
-        acc.healthApps += num(m.starting_ytd_health_apps);
-        acc.healthPremium += num(m.starting_ytd_health_premium);
-        return acc;
-      },
-      { autoApps: 0, autoPremium: 0, fireApps: 0, firePremium: 0, lifeApps: 0, lifePremium: 0, healthApps: 0, healthPremium: 0 }
-    );
+    const baseline = sumYtdBaselines(team, today.getFullYear());
 
     // 2. Any real production actually logged in-app this year, blended on top
     // of the baseline (bound/issued only — matches the main dashboard's rule).

@@ -47,3 +47,13 @@ export function isOwnerLevelRole(role: string | null | undefined): boolean {
 export function isManagerLevelRole(role: string | null | undefined): boolean {
   return isOwnerLevelRole(role) || role === "manager";
 }
+
+// IPS Production (investment New Money) is a securities-licensing boundary, not a management tier: no
+// custom_roles override, and a manager only gets in if they're a Registered Rep. Mirrors the
+// user_has_ips_access() RLS helper (supabase/migrations/20261201000000_add_ips_and_life_billing.sql),
+// which is the real enforcement - this only decides whether the tab/queries exist at all.
+export function canAccessIps(profile: { role?: string | null; is_registered_rep?: boolean | null; is_archived?: boolean | null } | null | undefined): boolean {
+  if (!profile || profile.is_archived) return false;
+  if (isOwnerLevelRole(profile.role)) return true;
+  return profile.is_registered_rep === true && profile.role !== "bookkeeper";
+}

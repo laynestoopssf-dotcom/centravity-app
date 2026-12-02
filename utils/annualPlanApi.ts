@@ -1,5 +1,7 @@
 import { supabase } from "./supabase";
 import {
+  calendarYearInTimeZone,
+  getPlanPushLock,
   normalizeAnnualPlan,
   type AecTargets,
   type AnnualBusinessPlan,
@@ -9,6 +11,7 @@ import {
   type PifBreakdown,
   type PremiumGoals,
 } from "./annualPlan";
+import { isAec2Year, type Aec2Config } from "./aec2Math";
 import {
   DAILY_WEEKLY_GOAL_FIELDS,
   deriveProducerGoals,
@@ -47,6 +50,8 @@ export interface SaveAnnualPlanInput {
   commissionAndBook: CommissionAndBook;
   lapseCancelRates: LapseCancelRates;
   aecTargets: AecTargets;
+  /** Written only for plan_year >= 2027, so 2026 plans keep saving before migration 20261201010000. */
+  aecV2Config?: Aec2Config;
 }
 
 /**
@@ -71,6 +76,7 @@ export async function saveAnnualPlan(input: SaveAnnualPlanInput): Promise<Annual
         commission_and_book: input.commissionAndBook,
         lapse_cancel_rates: input.lapseCancelRates,
         aec_targets: input.aecTargets,
+        ...(isAec2Year(input.planYear) && input.aecV2Config ? { aec_v2_config: input.aecV2Config } : {}),
         is_deployed: false,
         deployed_at: null,
         updated_at: new Date().toISOString(),
@@ -82,6 +88,9 @@ export async function saveAnnualPlan(input: SaveAnnualPlanInput): Promise<Annual
   if (error) {
     if (MISSING_TABLE_CODES.has((error as { code?: string }).code || "")) {
       throw new Error("The annual_business_plans table doesn't exist yet - run migration 20261102000000_add_annual_business_plans.sql in Supabase.");
+    }
+    if (isAec2Year(input.planYear) && ["42703", "PGRST204"].includes((error as { code?: string }).code || "")) {
+      throw new Error("AEC 2.0 plans need migration 20261201010000_add_aec_v2_and_life_pif.sql - run it in Supabase, then save again.");
     }
     throw error;
   }
@@ -102,9 +111,17 @@ export interface DeployResult {
  * "Push to Live": calls the deploy_annual_business_plan Postgres function, which in ONE transaction updates
  * profiles.monthly_target_bound for the plan's producers, the plan office's live targets, and sets
  * is_deployed = true. Authorization is enforced inside the function (auth.uid() must be able to manage
- * this agency's plans).
+ * this agency's plans). Only the current calendar year (agency timezone) can be pushed - see getPlanPushLock;
+ * a future or archived plan_year throws before the RPC is called.
  */
-export async function deployAnnualPlan(planId: string): Promise<DeployResult> {
+export async function deployAnnualPlan(
+  planId: string,
+  planYear: number,
+  options: { timeZone?: string | null; currentYear?: number } = {}
+): Promise<DeployResult> {
+  const currentYear = options.currentYear ?? calendarYearInTimeZone(options.timeZone);
+  const lock = getPlanPushLock(planYear, currentYear);
+  if (lock.locked) throw new Error(lock.error);
   const { data, error } = await supabase.rpc("deploy_annual_business_plan", { p_plan_id: planId });
   if (error) {
     if ((error as { code?: string }).code === "PGRST202" || (error as { code?: string }).code === "42883") {

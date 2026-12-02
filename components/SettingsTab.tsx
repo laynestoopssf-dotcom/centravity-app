@@ -9,6 +9,8 @@ import type { TeamInviteRole } from '../app/actions/teamInvites.types';
 import { CUSTOM_TARGET_METRICS, CUSTOM_TARGET_PERIODS, getMetricDef, type CustomTargetRow } from '../utils/customTargets';
 import InfoTooltip from './ui/InfoTooltip';
 import AnnualPlanEditor from './settings/AnnualPlanEditor';
+import Aec2ConfigEditor from './aec/Aec2ConfigEditor';
+import { AEC2_START_YEAR, isAec2Year, normalizeAec2Config, validateAec2Config } from '../utils/aec2Math';
 import { consumeSettingsSection, peekSettingsSection, SETTINGS_SECTION_EVENT } from '../utils/settingsDeepLink';
 import FormattedNumberInput from './ui/FormattedNumberInput';
 import ProfileAvatar from './ui/ProfileAvatar';
@@ -16,6 +18,7 @@ import HistoricalYtdEditor from './dashboard/HistoricalYtdEditor';
 import { sanitizeProductionDays, deriveProducerGoals, goalFieldsFromReverseGoals, DAILY_WEEKLY_GOAL_FIELDS, type DerivedProducerGoals } from '../utils/goalMath';
 import { GoalModeHeader, ProducerGoalColumns } from './goals/ProducerGoalControls';
 import { formatConversionPct } from '../utils/ratioMath';
+import { setProfileRegisteredRep } from '../utils/ipsApi';
 
 // Mirrors Stripe's own Subscription.status enum (see
 // app/actions/stripeAdmin.ts / app/api/stripe/webhook/route.ts, which write
@@ -405,8 +408,20 @@ export default function SettingsTab({
     { min: 'vc_min_fire_gain', max: 'vc_max_fire_gain', label: 'Fire Gain Limits' },
     { min: 'vc_min_fs_comm', max: 'vc_max_fs_comm', label: 'FS Comm Limits' },
   ];
+  const currentCalendarYear = new Date().getFullYear();
+  const aec2Live = isAec2Year(currentCalendarYear);
   const handleSaveBranchClick = (officeId: string) => {
     const draft = localOfficeData[officeId] || {};
+    if (aec2Live) {
+      const config = normalizeAec2Config(draft.aec_v2_config);
+      const problem = validateAec2Config(config);
+      if (problem) {
+        showToast(problem, 'error');
+        return;
+      }
+      handleSaveOfficeGoals && handleSaveOfficeGoals(officeId, { ...draft, aec_v2_config: config });
+      return;
+    }
     for (const pair of VC_MIN_MAX_PAIRS) {
       const min = Number(draft[pair.min] ?? 0);
       const max = Number(draft[pair.max] ?? 0);
@@ -425,6 +440,23 @@ export default function SettingsTab({
   const updateCustomBonus = (index: number, field: string, value: any) => { const updated = [...(editingPlan.rules.custom_bonuses || [])]; updated[index] = { ...updated[index], [field]: value }; setEditingPlan((prev: any) => ({ ...prev, rules: { ...prev.rules, custom_bonuses: updated } })); };
   const removeCustomBonus = (index: number) => { const updated = [...(editingPlan.rules.custom_bonuses || [])]; updated.splice(index, 1); setEditingPlan((prev: any) => ({ ...prev, rules: { ...prev.rules, custom_bonuses: updated } })); };
   const updateTeamMember = (id: string, field: string, value: any) => { setTeam((prev: any[]) => prev.map(m => m.id === id ? { ...m, [field]: value } : m)); };
+
+  // Registered Rep (IPS Access) saves immediately through its own owner/admin-checked RPC rather than the batch
+  // "Save" below: profiles' team-update RLS doesn't cover admins, and the DB rejects anyone else changing it.
+  const canEditRegisteredRep = isOwnerLevelRole(profile?.role);
+  const [registeredRepSavingId, setRegisteredRepSavingId] = useState<string | null>(null);
+  const toggleRegisteredRep = async (member: { id: string; first_name?: string | null }, value: boolean) => {
+    setRegisteredRepSavingId(member.id);
+    try {
+      await setProfileRegisteredRep(member.id, value);
+      setTeam((prev: { id: string }[]) => prev.map(m => m.id === member.id ? { ...m, is_registered_rep: value } : m));
+      showToast(`${member.first_name} ${value ? 'now has' : 'no longer has'} IPS Production access.`, 'success');
+    } catch (err) {
+      showToast((err instanceof Error && err.message) || 'Could not update Registered Rep status.', 'error');
+    } finally {
+      setRegisteredRepSavingId(null);
+    }
+  };
 
   // ---- Reverse goal math (Team Management) --------------------------------------------------
   // Non-service producers have ONE editable goal - Monthly App Target - and every other activity
@@ -1487,23 +1519,50 @@ export default function SettingsTab({
                          3. Prior Year Policies In Force (PIF) &amp; Lapse/Cancel Rates (%)
                          <InfoTooltip text="PIF = Policies In Force, i.e. how many active policies this branch carried at the end of last year. Lapse/Cancel Rate is the % of that book that lapsed or got cancelled - used to project renewal book decay." />
                        </h4>
-                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
                          <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Auto PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_auto || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_auto', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
                          <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Fire PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_fire || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_fire', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                         <div className="bg-white border border-gray-200 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prior Year Life PIF</label><input type="number" value={localOfficeData[office.id]?.prior_pif_life || 0} onChange={e => updateLocalOffice(office.id, 'prior_pif_life', Number(e.target.value))} className="w-full p-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
                          <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Auto Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_auto || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
                          <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Fire Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_fire || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
+                         <div className="bg-red-50 border border-red-100 p-3 rounded-lg dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"><label className="block text-[10px] font-bold text-red-800 uppercase tracking-wider mb-1">Life Last Month (%)</label><input type="number" value={localOfficeData[office.id]?.prev_month_lapse_life || 0} onChange={e => updateLocalOffice(office.id, 'prev_month_lapse_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-red-200 rounded-lg text-sm font-bold" /></div>
                        </div>
-                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Global Rate</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_rate || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_rate', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Auto</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_auto || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_auto', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
                          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Fire</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_fire || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_fire', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
+                         <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">YTD Life</label><input type="number" value={localOfficeData[office.id]?.ytd_lapse_cancel_life || 0} onChange={e => updateLocalOffice(office.id, 'ytd_lapse_cancel_life', Number(e.target.value))} className="w-full p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-lg text-sm font-bold" /></div>
                        </div>
 
-                       {/* VARIABLE COMP */}
+                       {/* ADDITIONAL EARNED COMP - AEC 2.0 from calendar 2027; legacy 3-bucket layout through Dec 31, 2026 */}
+                       {aec2Live ? (
+                       <>
+                       <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 flex items-center gap-1.5">
+                         4. Additional Earned Comp — AEC 2.0
+                         <InfoTooltip text="Eight earning rows plus the FS P&C Production qualifier gate. Each row earns linearly from Min to Max up to its Available Rate; the total is capped at the Max Total Rate Cap." />
+                       </h4>
+                       <div className="mb-6">
+                         <Aec2ConfigEditor
+                           config={normalizeAec2Config(localOfficeData[office.id]?.aec_v2_config)}
+                           onChange={next => updateLocalOffice(office.id, 'aec_v2_config', next)}
+                           baseRate={Number(localOfficeData[office.id]?.current_vc_rate) || 0}
+                           onBaseRateChange={v => updateLocalOffice(office.id, 'current_vc_rate', v)}
+                           carryoverYear={currentCalendarYear}
+                           carryoverSource={agencySettings?.id ? { agencyId: agencySettings.id, officeId: office.id, productLines: agencySettings?.custom_product_lines, soleOffice: offices.length === 1 } : undefined}
+                         />
+                       </div>
+                       </>
+                       ) : (
+                       <>
                        <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 flex items-center gap-1.5">
                          4. Additional Earned Comp (AEC) Targets
                          <InfoTooltip text="Additional Earned Comp is the extra 0-3% commission bump on top of base rates, earned by hitting Auto/Fire app-gain and Financial Services commission thresholds. Set the Min/Max app or dollar range for each bucket below." />
                        </h4>
+                       <div className="mb-4 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs font-medium text-indigo-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                         AEC 2.0 for {AEC2_START_YEAR} can be configured in{' '}
+                         <button type="button" onClick={() => setActiveSettingsSection('annual_plan')} className="font-bold underline underline-offset-2">Settings → Annual Plan</button>
+                         {' '}(plan year {AEC2_START_YEAR}). These {currentCalendarYear} limits stay live through December 31.
+                       </div>
                        <div className="w-1/3 mb-4">
                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Current Base AEC Rate (%)</label>
                          <input type="number" value={localOfficeData[office.id]?.current_vc_rate || 0} onChange={e => updateLocalOffice(office.id, 'current_vc_rate', Number(e.target.value))} className="w-full p-2.5 bg-white border border-blue-200 rounded-lg text-sm font-bold text-blue-900 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200" />
@@ -1534,6 +1593,8 @@ export default function SettingsTab({
                             </div>
                          </div>
                        </div>
+                       </>
+                       )}
 
                        {/* LOCAL BONUS WIDGET */}
                        <h4 className="text-sm font-bold text-indigo-900 mb-4 border-b border-indigo-100 pb-2 mt-8">5. Branch Live Bonus Widget</h4>
@@ -1929,6 +1990,21 @@ export default function SettingsTab({
                         <input type="checkbox" id={`floater-${member.id}`} checked={member.is_floater || false} onChange={e => updateTeamMember(member.id, 'is_floater', e.target.checked)} className="rounded text-blue-600" />
                         <label htmlFor={`floater-${member.id}`} className="text-gray-600 dark:text-slate-300 font-bold text-xs uppercase cursor-pointer">Floater</label>
                      </div>
+                     {member.role !== 'bookkeeper' && (
+                       <div className="flex items-center bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 rounded-lg px-3 py-1.5 gap-2">
+                          <input
+                            type="checkbox"
+                            id={`registered-rep-${member.id}`}
+                            checked={!!member.is_registered_rep}
+                            disabled={!canEditRegisteredRep || registeredRepSavingId === member.id}
+                            onChange={e => toggleRegisteredRep(member, e.target.checked)}
+                            className="rounded text-teal-600 disabled:opacity-50"
+                          />
+                          <label htmlFor={`registered-rep-${member.id}`} className={`text-teal-800 dark:text-teal-200 font-bold text-xs uppercase ${canEditRegisteredRep ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>Registered Rep (IPS Access)</label>
+                          {registeredRepSavingId === member.id && <Loader2 size={12} className="animate-spin text-teal-600" />}
+                          <InfoTooltip text={canEditRegisteredRep ? "Securities-licensed rep: can see and log IPS Production (investment New Money). Saves immediately. Owners and admins always have access." : "Only an owner or admin can change Registered Rep status."} />
+                       </div>
+                     )}
                      <div className="flex items-center bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-1.5 gap-2">
                         <span className="text-gray-500 dark:text-slate-400 font-bold text-xs uppercase">System Role:</span>
                         <select value={member.role} onChange={e => handleUpdateRole(member.id, e.target.value)} className="bg-transparent text-sm font-bold outline-none text-gray-800">
@@ -2545,14 +2621,14 @@ export default function SettingsTab({
                     {m.role !== 'service' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                         <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-800/60 rounded-xl p-3">
-                          <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">Touch → Contact (YTD)</p>
+                          <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">Touch → Convo (YTD)</p>
                           <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">{(rates?.ytdTouches ?? 0) > 0 ? `${formatConversionPct(rates?.ytdContacts, rates?.ytdTouches)}%` : '—'}</p>
-                          <p className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">{rates?.ytdContacts ?? 0} Contacts / {rates?.ytdTouches ?? 0} Touches</p>
+                          <p className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">{rates?.ytdContacts ?? 0} Convos / {rates?.ytdTouches ?? 0} Touches</p>
                         </div>
                         <div className="bg-teal-50 dark:bg-teal-500/10 border border-teal-100 dark:border-teal-800/60 rounded-xl p-3">
-                          <p className="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider mb-1">Contact → Quote (YTD)</p>
+                          <p className="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider mb-1">Convo → Quote (YTD)</p>
                           <p className="text-xl font-black text-teal-700 dark:text-teal-300">{(rates?.ytdContacts ?? 0) > 0 ? `${formatConversionPct(rates?.ytdQuotes, rates?.ytdContacts)}%` : '—'}</p>
-                          <p className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">{rates?.ytdQuotes ?? 0} Quotes / {rates?.ytdContacts ?? 0} Contacts</p>
+                          <p className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">{rates?.ytdQuotes ?? 0} Quotes / {rates?.ytdContacts ?? 0} Convos</p>
                         </div>
                       </div>
                     )}

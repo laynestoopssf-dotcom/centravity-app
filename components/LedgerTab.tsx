@@ -8,6 +8,8 @@ import IdentifierChip from "./ui/IdentifierChip";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import { DATE_RANGE_OPTIONS } from "../utils/dateRanges";
 import { quoteOriginBadge } from "../utils/quoteOrigin";
+import { resolveParentLine } from "../utils/productLines";
+import { BILLING_FREQUENCY_OPTIONS, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../utils/lifeCreditsMath";
 
 // Bulk-Delete row selection - one independent instance per ledger table (Bound Policies,
 // Quotes, Complex Resolutions, Calls & Touches, etc.), NOT shared globally, so checking rows
@@ -85,10 +87,10 @@ const toDateTimeLocalValue = (iso: string) => {
 
 type EditingEntry =
   | { kind: "activity"; id: string; loggedAt: string }
-  | { kind: "policyPremium"; id: string; identifier: string; productLine: string; premiumAmount: number; paymentCycle: string; loggedAt: string }
+  | { kind: "policyPremium"; id: string; identifier: string; productLine: string; premiumAmount: number; paymentCycle: string; loggedAt: string; billingFrequency: BillingFrequency | null }
   | { kind: "resolution"; id: string; identifier: string; status: "positive" | "negative"; loggedAt: string };
 
-export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
+export default function LedgerTab({ profile, team, agencySettings, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
   
   // FIX 1: Dynamically determine if we should show the Service View
   // It activates if the logged-in user is a Service role OR if an Owner/Manager filters by a Service team member
@@ -127,7 +129,13 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
   // always claimed ("the current (hidden) identifier") instead of contradicting it by quietly
   // populating the real plaintext into the form every time.
   const openEditResolution = (pol: any) => setEditingEntry({ kind: "resolution", id: pol.id, identifier: "", status: pol.status === 'positive' ? 'positive' : 'negative', loggedAt: pol.logged_at });
-  const openEditPolicy = (pol: any) => setEditingEntry({ kind: "policyPremium", id: pol.id, identifier: "", productLine: pol.product_line || "", premiumAmount: Number(pol.premium_amount) || 0, paymentCycle: pol.payment_cycle || "monthly", loggedAt: pol.logged_at });
+  // billingFrequency stays null (selector hidden, column never written) for non-Life rows and for rows
+  // fetched before migration 20261201000000 added policies.billing_frequency.
+  const openEditPolicy = (pol: any) => {
+    const isLife = resolveParentLine(pol.product_line || "", agencySettings?.custom_product_lines || []) === "Life";
+    const billingFrequency = isLife && pol.billing_frequency !== undefined ? resolveLifeBillingFrequency(pol) : null;
+    setEditingEntry({ kind: "policyPremium", id: pol.id, identifier: "", productLine: pol.product_line || "", premiumAmount: Number(pol.premium_amount) || 0, paymentCycle: pol.payment_cycle || "monthly", loggedAt: pol.logged_at, billingFrequency });
+  };
 
   const saveEdit = async () => {
     if (!editingEntry) return;
@@ -161,7 +169,9 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
         await updateLedgerPolicy(editingEntry.id, {
           ...(trimmed ? { client_identifier_hash: newHash, client_identifier_trigrams: newTrigrams, client_identifier_ciphertext: newCiphertext, client_identifier_iv: newIv } : {}),
           premium_amount: Number(editingEntry.premiumAmount) || 0,
-          payment_cycle: editingEntry.paymentCycle,
+          ...(editingEntry.billingFrequency
+            ? { billing_frequency: editingEntry.billingFrequency, payment_cycle: paymentCycleForBilling(editingEntry.billingFrequency) }
+            : { payment_cycle: editingEntry.paymentCycle }),
           logged_at: new Date(editingEntry.loggedAt).toISOString(),
         });
         if (trimmed) cacheIdentifier(editingEntry.id, trimmed, newHash);
@@ -249,7 +259,7 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
           ? { text: '💬 TEXT', className: 'bg-indigo-100 text-indigo-800' }
           : { text: '📞 CALL', className: 'bg-blue-100 text-blue-800' };
       case 'inbound_call': return { text: 'INBOUND CALL', className: 'bg-sky-100 text-sky-800' };
-      case 'contact': return { text: '🗣️ CONTACT', className: 'bg-emerald-100 text-emerald-800' };
+      case 'contact': return { text: '🗣️ CONVO', className: 'bg-emerald-100 text-emerald-800' };
       case 'complex_res': return { text: 'COMPLEX RESOLUTION', className: 'bg-amber-100 text-amber-800' };
       case 'cross_sell': return { text: 'CROSS-SELL', className: 'bg-emerald-100 text-emerald-800' };
       default: return { text: type?.toUpperCase() || 'ACTIVITY', className: 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200' };
@@ -263,7 +273,7 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
     return (
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
          <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 flex justify-between items-center gap-3">
-           <h3 className="text-lg font-bold text-emerald-900 flex items-center gap-2"><span aria-hidden>🗣️</span> Contacts</h3>
+           <h3 className="text-lg font-bold text-emerald-900 flex items-center gap-2"><span aria-hidden>🗣️</span> Convos</h3>
            <div className="flex items-center gap-2">
              <DeleteSelectedButton selection={contactSelection} onDelete={deleteActivitiesBulk} />
              <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">{contactActivities.length} Records</span>
@@ -275,7 +285,7 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
                <tr><th className="px-6 py-4 w-8"><SelectAllCheckbox visibleIds={contactActivities.map((a: any) => a.id)} selection={contactSelection} /></th><th className="px-6 py-4">Date & Time</th>{showProducer && <th className="px-6 py-4">Producer</th>}<th className="px-6 py-4">Action Logged</th><th className="px-6 py-4 text-right">Actions</th></tr>
              </thead>
              <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
-               {ledgerLoading ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : contactActivities.length === 0 ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No contacts logged.</td></tr>) : (
+               {ledgerLoading ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : contactActivities.length === 0 ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No convos logged.</td></tr>) : (
                  contactActivities.map((act: any) => {
                    const label = activityTypeLabel(act.activity_type, act.communication_method);
                    return (
@@ -361,9 +371,9 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
           <p className="text-sm text-gray-500 dark:text-slate-400 flex flex-wrap items-center"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">&uarr; {outboundTexts} Out</span><span className="mx-2 text-gray-300 dark:text-slate-600">|</span><span className="text-sky-600 dark:text-sky-400 font-semibold">&darr; {inboundTexts} In</span><span className="ml-2 text-gray-500 dark:text-slate-400">&middot; {touchPct(totalTexts)}%</span></p>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-xl shadow-sm p-4">
-          <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>🗣️</span> Contacts</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>🗣️</span> Convos</p>
           <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{contactActivities.length.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Conversations (separate from Touches)</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Quoting conversations (separate from Touches)</p>
         </div>
       </div>
 
@@ -795,14 +805,26 @@ export default function LedgerTab({ profile, team, ledgerActivities, ledgerPolic
                       <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Premium Amount</label>
                       <FormattedNumberInput allowDecimal value={editingEntry.premiumAmount} onChange={v => setEditingEntry({ ...editingEntry, premiumAmount: v === '' ? 0 : v })} className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600" />
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Renewal Cycle</label>
-                      <select value={editingEntry.paymentCycle} onChange={e => setEditingEntry({ ...editingEntry, paymentCycle: e.target.value })} className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
-                        <option value="monthly">6-Month Term</option>
-                        <option value="annual">12-Month Term</option>
-                      </select>
-                    </div>
+                    {editingEntry.billingFrequency ? (
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Billing Frequency</label>
+                        <select value={editingEntry.billingFrequency} onChange={e => setEditingEntry({ ...editingEntry, billingFrequency: e.target.value as BillingFrequency })} className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
+                          {BILLING_FREQUENCY_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                        </select>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Renewal Cycle</label>
+                        <select value={editingEntry.paymentCycle} onChange={e => setEditingEntry({ ...editingEntry, paymentCycle: e.target.value })} className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
+                          <option value="monthly">6-Month Term</option>
+                          <option value="annual">12-Month Term</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
+                  {editingEntry.billingFrequency && (
+                    <p className="-mt-2 text-[11px] text-gray-400 dark:text-slate-400">Sets how this Life premium splits between its issue year and next year&apos;s Life credit.</p>
+                  )}
                 </>
               )}
 

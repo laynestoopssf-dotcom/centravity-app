@@ -2,8 +2,13 @@ import React from "react";
 import { DollarSign, RefreshCw, TrendingUp, Target } from "lucide-react";
 import InfoTooltip from "./ui/InfoTooltip";
 import { formatDollars } from "../utils/formatNumber";
+import Aec2PacingScorecard from "./aec/Aec2PacingScorecard";
+import type { Aec2OfficeScorecard } from "../utils/aec2Math";
 
-export default function RevenueTab({ revenueOverviewData, agencySettings, primaryOffice, customTargets }: any) {
+// aec2Scorecards is non-null from calendar year 2027 (AEC 2.0); through Dec 31, 2026 the legacy 3-bucket
+// scorecard below stays exactly as it was.
+export default function RevenueTab({ revenueOverviewData, agencySettings, primaryOffice, customTargets, aec2Scorecards }: any) {
+  const isAec2 = Array.isArray(aec2Scorecards);
   const money = (n: any) => {
     const v = Number(n);
     return Number.isFinite(v) ? Math.round(v).toLocaleString() : "0";
@@ -73,8 +78,14 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
         {agencySettings?.target_vc_active && (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col justify-center text-center">
            <h3 className="text-sm font-bold text-gray-500 mb-4 uppercase tracking-wider flex items-center justify-center gap-1.5">
-             Current Additional Earned Comp (AEC) Rate
-             <InfoTooltip text="Additional Earned Comp is the extra 0-3% commission bump earned on top of base rates, based on Auto/Fire app growth plus Financial Services commission. See the pacing scorecard below for the breakdown." />
+             {isAec2 ? "Current Base AEC Rate" : "Current Additional Earned Comp (AEC) Rate"}
+             <InfoTooltip
+               text={
+                 isAec2
+                   ? "The AEC rate currently applied to Auto & Fire base commissions in the revenue estimate. The AEC 2.0 scorecard below shows what this year's production is earning toward next year's rate."
+                   : "Additional Earned Comp is the extra 0-3% commission bump earned on top of base rates, based on Auto/Fire app growth plus Financial Services commission. See the pacing scorecard below for the breakdown."
+               }
+             />
            </h3>
            
            {/* If Multiple Locations, stack them */}
@@ -99,7 +110,22 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
 
       {/* Corporate Targets toggle (Settings -> Corporate Targets, agencies.target_vc_active) -
           defaults off for carrier-agnostic compliance; an owner opts in explicitly. */}
-      {agencySettings?.target_vc_active && (
+      {agencySettings?.target_vc_active && isAec2 && (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
+         <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
+           <RefreshCw size={24} className="text-blue-600"/> AEC 2.0 Pacing Scorecard
+           <InfoTooltip text="Each row earns along a straight line from its Min to its Max, up to its Available Rate. The FS P&C Production gate must be met before the Life and IPS rows pay out. The total is capped at the Max Total Rate Cap." />
+         </h3>
+         <p className="text-gray-500 mb-8 max-w-3xl">Where each office stands today (Earned YTD) and where its current run rate lands by December 31st (Year-End Pace). Benchmarks come from Settings → Office Locations → Additional Earned Comp, or a deployed Annual Plan.</p>
+         <div className="space-y-6">
+           {(aec2Scorecards as Aec2OfficeScorecard[]).map((s) => (
+             <Aec2PacingScorecard key={s.officeId} data={s} />
+           ))}
+         </div>
+      </div>
+      )}
+
+      {agencySettings?.target_vc_active && !isAec2 && (
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
          <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
            <RefreshCw size={24} className="text-blue-600"/> 2027 Additional Earned Comp (AEC) Pacing Scorecard

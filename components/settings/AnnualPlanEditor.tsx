@@ -5,7 +5,9 @@ import { CalendarRange, Loader2, Save, Info, Rocket, CheckCircle2 } from "lucide
 import {
   ANNUAL_PLAN_SAVED_EVENT,
   EMPTY_PREMIUM_GOALS,
+  calendarYearInTimeZone,
   getDefaultPlanYear,
+  getPlanPushLock,
   getPlanYearOptions,
   officeToPlanSections,
   resolveOfficePlan,
@@ -27,6 +29,8 @@ import {
 } from "../../utils/goalMath";
 import { consumeAnnualPlanYear, peekAnnualPlanYear, SETTINGS_SECTION_EVENT } from "../../utils/settingsDeepLink";
 import FormattedNumberInput from "../ui/FormattedNumberInput";
+import Aec2ConfigEditor from "../aec/Aec2ConfigEditor";
+import { isAec2Configured, isAec2Year, normalizeAec2Config, validateAec2Config, type Aec2Config } from "../../utils/aec2Math";
 
 // =============================================================================
 // Settings -> Annual Plan: the editor for public.annual_business_plans - one plan per OFFICE per YEAR.
@@ -75,6 +79,8 @@ interface Draft {
   commission: CommissionAndBook;
   lapse: LapseCancelRates;
   aec: AecTargets;
+  /** Edited and saved only for plan_year >= AEC2_START_YEAR. */
+  aecV2: Aec2Config;
   gains: PifBreakdown;
   premium: PremiumGoals;
   revenue: number;
@@ -91,8 +97,11 @@ interface InitialDraft {
 // year (the same plan the app is silently falling back to); else the office's CURRENT live values.
 function buildInitialDraft(plans: AnnualBusinessPlan[], year: number, office: any, producers: any[]): InitialDraft {
   const resolved = resolveOfficePlan(plans, String(office?.id), year);
+  const live = officeToPlanSections(office);
   if (resolved.plan) {
     const p = resolved.plan;
+    // Cloning a pre-2027 plan (no AEC 2.0 rows) into 2027+ starts from the office's live AEC 2.0 config instead.
+    const aecV2 = normalizeAec2Config(isAec2Configured(p.aec_v2_config) ? p.aec_v2_config : live.aec_v2_config);
     return {
       draft: {
         production: { ...p.annual_production_targets },
@@ -108,6 +117,7 @@ function buildInitialDraft(plans: AnnualBusinessPlan[], year: number, office: an
           fire_gain: { ...p.aec_targets.fire_gain },
           fs_comm: { ...p.aec_targets.fs_comm },
         },
+        aecV2,
         gains: { ...p.gain_targets },
         premium: { ...p.premium_goals },
         revenue: p.revenue_goal,
@@ -117,7 +127,6 @@ function buildInitialDraft(plans: AnnualBusinessPlan[], year: number, office: an
       sourceYear: resolved.sourceYear,
     };
   }
-  const live = officeToPlanSections(office);
   const targets: Record<string, number> = {};
   producers.forEach((m: any) => {
     if (num(m.monthly_target_bound) > 0) targets[m.id] = num(m.monthly_target_bound);
@@ -128,6 +137,7 @@ function buildInitialDraft(plans: AnnualBusinessPlan[], year: number, office: an
       commission: live.commission_and_book,
       lapse: live.lapse_cancel_rates,
       aec: live.aec_targets,
+      aecV2: live.aec_v2_config,
       gains: { auto: 0, fire: 0, life: 0 },
       premium: { ...EMPTY_PREMIUM_GOALS },
       revenue: 0,
@@ -195,6 +205,7 @@ function PlanForm({
   agencySettings,
   conversionMetricsData,
   office,
+  soleOffice,
   producers,
   planYear,
   initial,
@@ -207,6 +218,7 @@ function PlanForm({
   agencySettings: any;
   conversionMetricsData?: any;
   office: any;
+  soleOffice: boolean;
   producers: any[];
   planYear: number;
   initial: InitialDraft;
@@ -217,6 +229,7 @@ function PlanForm({
   onDeployed?: () => void;
 }) {
   const priorYear = planYear - 1;
+  const isAec2Plan = isAec2Year(planYear);
   const [d, setD] = useState<Draft>(initial.draft);
   const [busy, setBusy] = useState<"save" | "push" | null>(null);
   // Producers whose field the owner has focused/edited - only these get a suggestion (and trigger the query).
@@ -226,6 +239,7 @@ function PlanForm({
 
   const productionDays = sanitizeProductionDays(agencySettings?.production_days_per_week);
   const set = (path: string[], v: number) => setD((prev) => setIn(prev, path, v) as Draft);
+  const pushLock = getPlanPushLock(planYear, calendarYearInTimeZone(agencySettings?.timezone));
 
   const loadCounts = (key: string, userId?: string) => {
     if (requested.current.has(key)) return;
@@ -290,6 +304,10 @@ function PlanForm({
     Object.entries(d.targets).forEach(([id, v]) => {
       if (num(v) > 0 && producers.some((p: any) => p.id === id)) producerTargets[id] = num(v);
     });
+    if (isAec2Plan) {
+      const problem = validateAec2Config(d.aecV2);
+      if (problem) throw new Error(problem);
+    }
     const saved = await saveAnnualPlan({
       agencyId,
       officeId: String(office.id),
@@ -303,6 +321,7 @@ function PlanForm({
       commissionAndBook: d.commission,
       lapseCancelRates: d.lapse,
       aecTargets: d.aec,
+      aecV2Config: isAec2Plan ? d.aecV2 : undefined,
     });
     onSaved(saved);
     return saved;
@@ -322,16 +341,15 @@ function PlanForm({
   };
 
   const handlePush = async () => {
-    const currentYear = new Date().getFullYear();
-    const warnYear = planYear !== currentYear ? `\n\nHeads up: this is the ${planYear} plan, not the current year (${currentYear}). Pushing it now replaces your CURRENT live targets.` : "";
+    if (pushLock.locked) return showToast(pushLock.error, "error");
     const ok = window.confirm(
-      `Push the ${planYear} plan for ${office.name || "this location"} to the live scoreboard?\n\nThis overwrites the listed producers' Monthly App Targets and this location's live production, commission, PIF/lapse and AEC settings.${warnYear}`
+      `Push the ${planYear} plan for ${office.name || "this location"} to the live scoreboard?\n\nThis overwrites the listed producers' Monthly App Targets and this location's live production, commission, PIF/lapse and AEC settings.`
     );
     if (!ok) return;
     setBusy("push");
     try {
       const saved = await persist(); // never deploy something the user can't see saved
-      const res = await deployAnnualPlan(saved.id as string);
+      const res = await deployAnnualPlan(saved.id as string, saved.plan_year, { timeZone: agencySettings?.timezone });
       onSaved({ ...saved, is_deployed: true, deployed_at: new Date().toISOString() });
       window.dispatchEvent(new Event(ANNUAL_PLAN_SAVED_EVENT));
       // The deploy is already committed; a goal-sync failure is reported but doesn't un-push the plan.
@@ -428,13 +446,29 @@ function PlanForm({
           ))}
           <Field id="lm-auto" label="Auto Last Month (%)" decimal value={d.lapse.last_month.auto} onChange={(v) => set(["lapse", "last_month", "auto"], v)} />
           <Field id="lm-fire" label="Fire Last Month (%)" decimal value={d.lapse.last_month.fire} onChange={(v) => set(["lapse", "last_month", "fire"], v)} />
+          <Field id="lm-life" label="Life Last Month (%)" decimal value={d.lapse.last_month.life} onChange={(v) => set(["lapse", "last_month", "life"], v)} />
+          <div className="hidden sm:block" aria-hidden />
           <Field id="ytd-auto" label="YTD Auto (%)" decimal value={d.lapse.ytd.auto} onChange={(v) => set(["lapse", "ytd", "auto"], v)} />
           <Field id="ytd-fire" label="YTD Fire (%)" decimal value={d.lapse.ytd.fire} onChange={(v) => set(["lapse", "ytd", "fire"], v)} />
+          <Field id="ytd-life" label="YTD Life (%)" decimal value={d.lapse.ytd.life} onChange={(v) => set(["lapse", "ytd", "life"], v)} />
           <Field id="ytd-global" label="YTD Global Rate (%)" decimal value={d.lapse.ytd.global} onChange={(v) => set(["lapse", "ytd", "global"], v)} />
         </div>
       </div>
 
-      {/* AEC */}
+      {/* AEC: AEC 2.0 for plan_year >= 2027, legacy 3-bucket limits before that */}
+      {isAec2Plan ? (
+      <div>
+        <h4 className={sectionTitleCls}>Additional Earned Comp — AEC 2.0</h4>
+        <Aec2ConfigEditor
+          config={d.aecV2}
+          onChange={(next) => setD((p) => ({ ...p, aecV2: next }))}
+          baseRate={d.aec.base_rate}
+          onBaseRateChange={(v) => set(["aec", "base_rate"], v)}
+          carryoverYear={planYear}
+          carryoverSource={{ agencyId, officeId: String(office.id), productLines: agencySettings?.custom_product_lines, soleOffice }}
+        />
+      </div>
+      ) : (
       <div>
         <h4 className={sectionTitleCls}>Additional Earned Comp (AEC)</h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -450,6 +484,7 @@ function PlanForm({
           <Field id="aec-fs-max" label="FS Comm Max ($)" money value={d.aec.fs_comm.max} onChange={(v) => set(["aec", "fs_comm", "max"], v)} />
         </div>
       </div>
+      )}
 
       {/* PIF gain targets */}
       <div>
@@ -529,15 +564,31 @@ function PlanForm({
         >
           {busy === "save" ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
         </button>
-        <button
-          type="button"
-          onClick={handlePush}
-          disabled={busy !== null}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-blue-600/20 hover:bg-blue-500 disabled:opacity-60"
-        >
-          {busy === "push" ? <Loader2 size={16} className="animate-spin" /> : <Rocket size={16} />} Push {planYear} Plan to Live Scoreboard
-        </button>
+        {pushLock.locked ? (
+          <button
+            type="button"
+            disabled
+            aria-describedby="plan-push-lock-help"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gray-200 dark:bg-slate-800 px-6 py-3 text-sm font-black text-gray-500 dark:text-slate-400 cursor-not-allowed"
+          >
+            {pushLock.buttonLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handlePush}
+            disabled={busy !== null}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-blue-600/20 hover:bg-blue-500 disabled:opacity-60"
+          >
+            {busy === "push" ? <Loader2 size={16} className="animate-spin" /> : <Rocket size={16} />} Push {planYear} Plan to Live Scoreboard
+          </button>
+        )}
       </div>
+      {pushLock.locked && (
+        <p id="plan-push-lock-help" className="-mt-5 text-xs text-gray-500 dark:text-slate-400 sm:text-right">
+          {pushLock.helper}
+        </p>
+      )}
     </div>
   );
 }
@@ -656,6 +707,7 @@ export default function AnnualPlanEditor({
           agencySettings={agencySettings}
           conversionMetricsData={conversionMetricsData}
           office={office}
+          soleOffice={offices.length === 1}
           producers={producers}
           planYear={planYear}
           initial={initial}

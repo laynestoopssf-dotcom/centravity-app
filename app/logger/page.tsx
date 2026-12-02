@@ -13,6 +13,7 @@ import LogActivityModal, {
 } from "../../components/dashboard/LogActivityModal";
 import { supabase } from "../../utils/supabase";
 import { postLoggerAction, postLoggerDataChanged, type LoggerAction } from "../../utils/loggerBridge";
+import { CONVO_GUIDANCE, CONVO_LABEL } from "../../utils/funnelCopy";
 
 // =============================================================================
 // Standalone "Launch Logger" pop-out (see the "Pop Out" button in
@@ -87,7 +88,7 @@ function LoggerContent() {
 
     const { data: profileRow, error: profileErr } = await supabase
       .from("profiles")
-      .select("id, agency_id, office_id, is_floater")
+      .select("id, agency_id, office_id, is_floater, role")
       .eq("id", session.user.id)
       .maybeSingle();
     if (profileErr || !profileRow) {
@@ -95,6 +96,11 @@ function LoggerContent() {
       setDataStatus("error");
       return;
     }
+
+    // Separate, tolerant read (same as app/dashboard/layout.tsx): a pre-migration database without
+    // profiles.is_registered_rep must only hide the VUL / IPS section, never break the pop-out.
+    const repRes = await supabase.from("profiles").select("is_registered_rep").eq("id", profileRow.id).maybeSingle();
+    const isRegisteredRep = !repRes.error && (repRes.data as { is_registered_rep?: boolean } | null)?.is_registered_rep === true;
 
     const [agencyRes, officesRes, quotedRes] = await Promise.all([
       supabase.from("agencies").select("name, custom_product_lines").eq("id", profileRow.agency_id).maybeSingle(),
@@ -117,7 +123,7 @@ function LoggerContent() {
     if (quotedRes.error) console.error("[logger] quoted-pipeline fetch failed:", quotedRes.error);
 
     setPopoutData({
-      profile: profileRow,
+      profile: { ...profileRow, is_registered_rep: isRegisteredRep },
       agencySettings: agencyRes.data || null,
       offices: officesRes.data || [],
       quotedPipeline: quotedRes.data || [],
@@ -140,7 +146,7 @@ function LoggerContent() {
       // toast lands in the (possibly minimized/backgrounded) dashboard tab, which the user has no
       // reason to jump back to for these two.
       flashMessage(
-        action === "inbound" ? "Inbound Call Logged!" : action === "contact" ? "Contact Logged!" : action === "outbound_text" ? "Text Logged!" : "Call Logged!"
+        action === "inbound" ? "Inbound Call Logged!" : action === "contact" ? "🗣️ +1 Convo!" : action === "outbound_text" ? "Text Logged!" : "Call Logged!"
       );
       return;
     }
@@ -220,6 +226,9 @@ function LoggerContent() {
           onOpenQuoteModal={() => dispatch("quote")}
           onOpenBoundModal={() => dispatch("bound")}
         />
+        <p className="w-full text-center text-[10px] font-semibold text-gray-500 leading-snug">
+          <span aria-hidden>🗣️</span> {CONVO_LABEL}: {CONVO_GUIDANCE}
+        </p>
 
         {flash && (
           <div

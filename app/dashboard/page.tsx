@@ -5,7 +5,7 @@ import { supabase } from "../../utils/supabase";
 import { resolveParentLine } from "../../utils/productLines";
 import { calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
 import { enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
-import { isOwnerLevelRole, isManagerLevelRole } from "../../utils/roles";
+import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
 import { resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
 import { generateCoachingInsight as generateCoachingInsightAction } from "../actions/coaching";
 import type { CoachingInsightPayload } from "../actions/coaching.types";
@@ -33,6 +33,7 @@ import DashboardTab from '../../components/DashboardTab';
 import AgentDashboardTab from '../../components/AgentDashboardTab';
 import MyPerformanceTab from '../../components/MyPerformanceTab';
 import CommissionTab from '../../components/CommissionTab';
+import IpsProductionTab from '../../components/IpsProductionTab';
 import WeeklyRankTab from '../../components/WeeklyRankTab';
 import AgencyOverviewTab from '../../components/AgencyOverviewTab';
 import LifeTab from '../../components/LifeTab';
@@ -44,6 +45,7 @@ import FeedbackTab from '../../components/FeedbackTab';
 import TrainingTab from '../../components/TrainingTab';
 import MyProfileTab from '../../components/MyProfileTab';
 import { useDashboardTab } from '../../components/dashboard/DashboardShellContext';
+import { memberYtdBaseline, sumYtdBaselines } from '../../utils/ytdBaseline';
 
 const GlobalStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
@@ -854,19 +856,7 @@ export default function Home() {
     const statsBaselineMembers = userId !== 'all'
       ? team.filter(t => t.id === userId)
       : (officeMemberIds ? team.filter(t => officeMemberIds.includes(t.id)) : team);
-    const statsBaseline = statsBaselineMembers.reduce(
-      (acc, m: any) => ({
-        autoApps: acc.autoApps + (Number(m.starting_ytd_auto_apps) || 0),
-        autoPremium: acc.autoPremium + (Number(m.starting_ytd_auto_premium) || 0),
-        fireApps: acc.fireApps + (Number(m.starting_ytd_fire_apps) || 0),
-        firePremium: acc.firePremium + (Number(m.starting_ytd_fire_premium) || 0),
-        lifeApps: acc.lifeApps + (Number(m.starting_ytd_life_apps) || 0),
-        lifePremium: acc.lifePremium + (Number(m.starting_ytd_life_premium) || 0),
-        healthApps: acc.healthApps + (Number(m.starting_ytd_health_apps) || 0),
-        healthPremium: acc.healthPremium + (Number(m.starting_ytd_health_premium) || 0),
-      }),
-      { autoApps: 0, autoPremium: 0, fireApps: 0, firePremium: 0, lifeApps: 0, lifePremium: 0, healthApps: 0, healthPremium: 0 }
-    );
+    const statsBaseline = sumYtdBaselines(statsBaselineMembers, actualToday.getFullYear());
     tempStats.ytdAutoApps += statsBaseline.autoApps;
     tempStats.ytdFireApps += statsBaseline.fireApps;
     tempStats.ytdHealthApps += statsBaseline.healthApps;
@@ -2007,7 +1997,14 @@ export default function Home() {
 
   const handleSaveOfficeGoals = async (officeId: string, officeData: any) => {
     try {
-      const { error } = await supabase.from('offices').update({
+      // Life PIF/lapse + AEC 2.0 (migration 20261201010000): only sent when the row has them, and dropped on a
+      // database that doesn't have the columns yet so the rest of Branch Settings still saves.
+      const aecV2Fields: Record<string, unknown> = {};
+      for (const k of ['prior_pif_life', 'prev_month_lapse_life', 'ytd_lapse_cancel_life', 'aec_v2_config']) {
+        if (officeData[k] !== undefined) aecV2Fields[k] = officeData[k];
+      }
+      const update = (extra: Record<string, unknown>) => supabase.from('offices').update({
+        ...extra,
         annual_target_premium: officeData.annual_target_premium,
         annual_target_life_apps: officeData.annual_target_life_apps,
         annual_target_auto_apps: officeData.annual_target_auto_apps,
@@ -2051,8 +2048,19 @@ export default function Home() {
         team_bonus_reward: officeData.team_bonus_reward
       }).eq('id', officeId);
 
+      let { error } = await update(aecV2Fields);
+      let skippedNewFields = false;
+      if (error && ['42703', 'PGRST204'].includes(error.code) && Object.keys(aecV2Fields).length > 0) {
+        ({ error } = await update({}));
+        skippedNewFields = !error;
+      }
+
       if (error) throw error;
-      showToast("Office goals saved successfully!", "success");
+      if (skippedNewFields) {
+        showToast("Office goals saved, but Life lapse and AEC 2.0 fields need migration 20261201010000 first.", "error");
+      } else {
+        showToast("Office goals saved successfully!", "success");
+      }
 
       // Keep in-memory offices in sync so Enterprise book/renewal sums update immediately
       setOffices((prev: any[]) =>
@@ -2426,7 +2434,7 @@ export default function Home() {
     if (error) { console.error("Database Error:", error); showToast("Cloud Sync Failed", "error"); return; }
 
     setStats(prev => ({ ...prev, todayContacts: prev.todayContacts + 1, weekContacts: prev.weekContacts + 1, monthContacts: prev.monthContacts + 1 }));
-    showToast("🗣️ +1 Contact!");
+    showToast("🗣️ +1 Convo!");
     if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
   };
 
@@ -2670,6 +2678,9 @@ export default function Home() {
   // components/AgentDashboardTab.tsx's header comment for why this is
   // deliberately narrower than canManageSettings/isOwnerLevelRole.
   const isStrictOwner = profile?.role === 'owner';
+  // IPS Production: owner/admin or a flagged Registered Rep only. No custom_roles override - this is a
+  // securities-licensing gate mirrored 1:1 by the ips_* RLS (user_has_ips_access), not a UI preference.
+  const canViewIps = canAccessIps(profile);
 
   const canViewWeeklyRank = userRoleConfig?.permissions?.view_weekly_rank ?? canViewAgencyDash;
   const canViewAgencyMtd = userRoleConfig?.permissions?.view_agency_mtd ?? canViewAgencyDash;
@@ -3307,14 +3318,15 @@ export default function Home() {
       // leaderboard stat (avg premium by line, accelerator thresholds, the What-If YTD engine) read
       // as if the member had zero production before they started logging activity in Centravity.
       // No baseline exists for Commercial (never collected by the wizard), so it's untouched here.
-      const memberAutoBaselineApps = Number((member as any).starting_ytd_auto_apps) || 0;
-      const memberAutoBaselinePremium = Number((member as any).starting_ytd_auto_premium) || 0;
-      const memberFireBaselineApps = Number((member as any).starting_ytd_fire_apps) || 0;
-      const memberFireBaselinePremium = Number((member as any).starting_ytd_fire_premium) || 0;
-      const memberLifeBaselineApps = Number((member as any).starting_ytd_life_apps) || 0;
-      const memberLifeBaselinePremium = Number((member as any).starting_ytd_life_premium) || 0;
-      const memberHealthBaselineApps = Number((member as any).starting_ytd_health_apps) || 0;
-      const memberHealthBaselinePremium = Number((member as any).starting_ytd_health_premium) || 0;
+      const memberBaseline = memberYtdBaseline(member, targetYear);
+      const memberAutoBaselineApps = memberBaseline.autoApps;
+      const memberAutoBaselinePremium = memberBaseline.autoPremium;
+      const memberFireBaselineApps = memberBaseline.fireApps;
+      const memberFireBaselinePremium = memberBaseline.firePremium;
+      const memberLifeBaselineApps = memberBaseline.lifeApps;
+      const memberLifeBaselinePremium = memberBaseline.lifePremium;
+      const memberHealthBaselineApps = memberBaseline.healthApps;
+      const memberHealthBaselinePremium = memberBaseline.healthPremium;
 
       ytdLineAgg.Auto.apps += memberAutoBaselineApps;
       ytdLineAgg.Auto.premium += memberAutoBaselinePremium;
@@ -3585,8 +3597,9 @@ export default function Home() {
       // Fold in this member's onboarding "starting YTD" Life baseline (profiles.starting_ytd_life_*)
       // so the Life Module's Annual Progress bars don't start at zero for an agency that hasn't
       // logged real Life policies yet — mirrors the same blend used everywhere else.
-      ytdApps += Number((member as any).starting_ytd_life_apps) || 0;
-      ytdPrem += Number((member as any).starting_ytd_life_premium) || 0;
+      const lifeBaseline = memberYtdBaseline(member, targetYear);
+      ytdApps += lifeBaseline.lifeApps;
+      ytdPrem += lifeBaseline.lifePremium;
 
       return { ...member, lifeWritten: mWritten, lifeIssued: mIssued, lifePremium: mPremium, lifeQuotes: mQuotes, closeRate: mQuotes > 0 ? ((mWritten / mQuotes) * 100).toFixed(1) : "0.0", ytdApps, ytdPrem };
     });
@@ -3881,6 +3894,11 @@ export default function Home() {
           profile={profile} stats={stats} chartData={chartData} agencySettings={agencySettings} 
           team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} 
           offices={offices} selectedOffice={selectedOffice} setSelectedOffice={setSelectedOffice}
+        />}
+
+        {activeTab === 'ips' && canViewIps && !isBookkeeper && <IpsProductionTab
+          profile={profile} team={team} offices={offices} agencySettings={agencySettings}
+          initialOfficeId={globalOfficeFilter} showToast={showToast}
         />}
 
         {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={commissionPolicies} agencySettings={agencySettings} />}

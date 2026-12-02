@@ -17,6 +17,7 @@ import RetentionMetricsTile from './dashboard/RetentionMetricsTile';
 import OriginSelect from './ui/OriginSelect';
 import type { QuoteOrigin } from '../utils/quoteOrigin';
 import { formatConversionPct } from '../utils/ratioMath';
+import { CONVO_GUIDANCE } from '../utils/funnelCopy';
 
 /** Sort-key helper only now - actual on-screen rendering goes through <IdentifierChip> instead, which keeps the plaintext out of the DOM by default (see components/ui/IdentifierChip.tsx). */
 const displayIdentifier = (policyId: string, hash?: string | null) => getCachedIdentifier(policyId, hash) || '—';
@@ -894,8 +895,12 @@ export default function DashboardTab({
               <button onClick={() => { logTouchpoint('text'); setShowLogMenu(false); }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-400 transition-colors">
                 <span aria-hidden>💬</span> Text
               </button>
-              <button onClick={() => { logContact(); setShowLogMenu(false); }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors">
-                <span aria-hidden>🗣️</span> Contact
+              <button onClick={() => { logContact(); setShowLogMenu(false); }} title={CONVO_GUIDANCE} className="w-full flex items-start gap-2.5 px-4 py-2.5 text-sm font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors text-left">
+                <span aria-hidden>🗣️</span>
+                <span>
+                  Convo
+                  <span className="block text-[10px] font-semibold leading-snug text-emerald-700/80 dark:text-emerald-300/80">{CONVO_GUIDANCE}</span>
+                </span>
               </button>
               <button onClick={() => { openLogModal(isService ? 'complex_res' : 'quote'); setShowLogMenu(false); }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-700 dark:hover:text-purple-400 transition-colors">
                 {isService ? <RefreshCw size={15}/> : <FileText size={15}/>} {isService ? 'Complex Res.' : 'Quote'}
@@ -968,8 +973,8 @@ export default function DashboardTab({
                  </div>
                  {/* Contacts sit between Touches and Quotes in the funnel: real conversations, tracked
                      separately (NOT part of Total Touches / the Touches target). */}
-                 <div className="mb-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400" title="Contacts = two-way conversations, answered calls, or replied texts. Tracked separately from Touches.">
-                   <span aria-hidden>🗣️</span> Contacts: <span className="font-black">{currents.contacts || 0}</span>
+                 <div className="mb-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400" title={`Convos = real 2-way quoting conversations. ${CONVO_GUIDANCE} Tracked separately from Touches.`}>
+                   <span aria-hidden>🗣️</span> Convos: <span className="font-black">{currents.contacts || 0}</span>
                  </div>
                  <div className="flex justify-between text-xs font-semibold text-gray-500 dark:text-slate-400 mb-2"><span>Touches / {targets.t} Target</span></div>
                  <div className="w-full bg-gray-100 dark:bg-slate-800 rounded-full h-1.5"><div className="bg-blue-500 h-1.5 rounded-full transition-all duration-500" style={{width: `${Math.min(100, targets.t > 0 ? (currents.t/targets.t)*100 : 0)}%`}}></div></div>
@@ -977,7 +982,7 @@ export default function DashboardTab({
                    <button type="button" onClick={() => logTouchpoint('call')} className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 active:scale-95 transition-all"><span aria-hidden>📞</span> Call</button>
                    <button type="button" onClick={() => logTouchpoint('text')} className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 active:scale-95 transition-all"><span aria-hidden>💬</span> Text</button>
                    {/* Solid emerald gradient (vs. the pastel outbound Call/Text above) so a connection feels like a win. */}
-                   <button type="button" onClick={logContact} className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm hover:from-emerald-600 hover:to-teal-600 active:scale-95 transition-all"><span aria-hidden>🗣️</span> Contact</button>
+                   <button type="button" onClick={logContact} title={CONVO_GUIDANCE} className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm hover:from-emerald-600 hover:to-teal-600 active:scale-95 transition-all"><span aria-hidden>🗣️</span> Convo</button>
                  </div>
               </div>
            </div>
@@ -1139,8 +1144,8 @@ export default function DashboardTab({
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
                    <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><TrendingUp size={18} className="text-blue-500"/> Daily Conversion</h3>
                    <div className="space-y-4">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Contact</span><span className="font-black text-blue-600">{funnelPct(stats.todayContacts, stats.todayTouches)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Contact to Quote</span><span className="font-black text-indigo-600">{funnelPct(stats.todayQuotes, stats.todayContacts)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-blue-600">{funnelPct(stats.todayContacts, stats.todayTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-indigo-600">{funnelPct(stats.todayQuotes, stats.todayContacts)}%</span></div>
                       <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-sky-600">{funnelPct(stats.todayQuotes, stats.todayTouches)}%</span></div>
                       <div className="flex justify-between items-center"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Quote to Bind</span><span className="font-black text-emerald-600">{funnelPct(stats.todayBound, stats.todayQuotes)}%</span></div>
                    </div>
@@ -1148,8 +1153,8 @@ export default function DashboardTab({
                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
                    <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2"><Calendar size={18} className="text-purple-500"/> Month-to-Date (MTD) Conversion</h3>
                    <div className="space-y-4">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Contact</span><span className="font-black text-purple-600">{funnelPct(stats.monthContacts, stats.monthTouches)}%</span></div>
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Contact to Quote</span><span className="font-black text-fuchsia-600">{funnelPct(stats.monthQuotes, stats.monthContacts)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Convo</span><span className="font-black text-purple-600">{funnelPct(stats.monthContacts, stats.monthTouches)}%</span></div>
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Convo to Quote</span><span className="font-black text-fuchsia-600">{funnelPct(stats.monthQuotes, stats.monthContacts)}%</span></div>
                       <div className="flex justify-between items-center pb-3 border-b border-gray-50"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Touch to Quote</span><span className="font-black text-violet-600">{funnelPct(stats.monthQuotes, stats.monthTouches)}%</span></div>
                       <div className="flex justify-between items-center"><span className="text-sm font-bold text-gray-500 dark:text-slate-400">Quote to Bind</span><span className="font-black text-emerald-600">{funnelPct(stats.monthBound, stats.monthQuotes)}%</span></div>
                    </div>

@@ -129,6 +129,7 @@ interface OnboardingFormData {
   retentionRateFire: number | "";
   bookSizeLifePremium: number | "";
   bookSizeLifeCount: number | "";
+  retentionRateLife: number | "";
   bookSizeHealthPremium: number | "";
   bookSizeHealthCount: number | "";
 
@@ -154,6 +155,7 @@ type BaselineField =
   | "retentionRateFire"
   | "bookSizeLifePremium"
   | "bookSizeLifeCount"
+  | "retentionRateLife"
   | "bookSizeHealthPremium"
   | "bookSizeHealthCount";
 
@@ -259,6 +261,7 @@ const initialFormData: OnboardingFormData = {
   retentionRateFire: "",
   bookSizeLifePremium: "",
   bookSizeLifeCount: "",
+  retentionRateLife: "",
   bookSizeHealthPremium: "",
   bookSizeHealthCount: "",
   targetAuto: "",
@@ -418,6 +421,7 @@ export default function OnboardingWizard({
             retentionRateFire: s.retentionRateFire,
             bookSizeLifePremium: s.bookSizeLifePremium,
             bookSizeLifeCount: s.bookSizeLifeCount,
+            retentionRateLife: s.retentionRateLife,
             bookSizeHealthPremium: s.bookSizeHealthPremium,
             bookSizeHealthCount: s.bookSizeHealthCount,
             targetAuto: s.targetAuto,
@@ -735,6 +739,7 @@ export default function OnboardingWizard({
         retentionRateFire: formData.retentionRateFire,
         bookSizeLifePremium: formData.bookSizeLifePremium,
         bookSizeLifeCount: formData.bookSizeLifeCount,
+        retentionRateLife: formData.retentionRateLife,
         bookSizeHealthPremium: formData.bookSizeHealthPremium,
         bookSizeHealthCount: formData.bookSizeHealthCount,
       });
@@ -1324,7 +1329,7 @@ export default function OnboardingWizard({
                         label: "Life",
                         premium: "bookSizeLifePremium" as BaselineField,
                         count: "bookSizeLifeCount" as BaselineField,
-                        retention: null,
+                        retention: "retentionRateLife" as BaselineField,
                       },
                       {
                         key: "health",

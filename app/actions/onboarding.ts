@@ -3,6 +3,7 @@
 import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin";
 import { sendBetaWelcomeEmail } from "./email";
 import { DEFAULT_STATE_FARM_PRODUCT_LINES } from "../../utils/defaultProductLines";
+import { isOwnerLevelRole } from "../../utils/roles";
 import type {
   Step1Payload,
   Step1Result,
@@ -169,17 +170,20 @@ async function authenticateCaller(
 }
 
 // Re-derives the caller's own agency/office from their profile row — never
-// trust a client-supplied agencyId/officeId.
+// trust a client-supplied agencyId/officeId. Steps 2-5 (and Manage Historical
+// Data, which reuses them) write agency-wide data with the service role, so
+// only an active owner/admin of that agency gets a context back.
 async function getCallerAgencyContext(
   ownerId: string
 ): Promise<{ agencyId: string; officeId: string | null } | null> {
   const { data, error } = await supabaseAdmin
     .from("profiles")
-    .select("agency_id, office_id")
+    .select("agency_id, office_id, role, is_archived")
     .eq("id", ownerId)
     .maybeSingle();
 
   if (error || !data?.agency_id) return null;
+  if (data.is_archived || !isOwnerLevelRole(data.role as string)) return null;
   return { agencyId: data.agency_id as string, officeId: (data.office_id as string) || null };
 }
 
@@ -266,13 +270,19 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
 
     const { data: existingProfile, error: existingProfileError } = await supabaseAdmin
       .from("profiles")
-      .select("agency_id, office_id")
+      .select("agency_id, office_id, role, is_archived")
       .eq("id", ownerId)
       .maybeSingle();
 
     if (existingProfileError) {
       console.error("[onboarding:step1] failed to check existing profile", existingProfileError);
       return { success: false, ownerId, error: existingProfileError.message };
+    }
+
+    // upsertOwner below stamps role 'owner'. That's only legitimate for a brand-new signup (no
+    // agency yet) or the agency's existing owner re-saving Step 1 - never for a teammate.
+    if (existingProfile?.agency_id && (existingProfile.role !== "owner" || existingProfile.is_archived)) {
+      return { success: false, ownerId, error: "Only the agency owner can change Agency Setup." };
     }
 
     let agencyId = (existingProfile?.agency_id as string) || undefined;
@@ -463,7 +473,8 @@ export async function saveStep2Roster(payload: Step2Payload): Promise<Step2Resul
           .from("profiles")
           .update({ first_name, last_name, role })
           .eq("id", member.authUserId)
-          .eq("agency_id", agencyId);
+          .eq("agency_id", agencyId)
+          .neq("role", "owner");
 
         if (updateError) {
           console.error(`[onboarding:step2] profile update failed for ${email}`, updateError);
@@ -696,6 +707,20 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
       );
     }
 
+    // Life lapse % (migration 20261201010000) - same tolerance.
+    if (payload.retentionRateLife !== undefined) {
+      const { error: lifeLapseError } = await supabaseAdmin
+        .from("offices")
+        .update({ ytd_lapse_cancel_life: toFiniteNumber(payload.retentionRateLife) })
+        .eq("id", context.officeId);
+      if (lifeLapseError && !isMissingColumnError(lifeLapseError)) {
+        console.error("[onboarding:step4] life lapse update failed", lifeLapseError);
+        return { success: false, error: lifeLapseError.message };
+      } else if (lifeLapseError) {
+        console.warn("[onboarding:step4] ytd_lapse_cancel_life missing — run migration 20261201010000. Skipping for now.");
+      }
+    }
+
     await advanceOnboardingStep(auth.ownerId, 5);
 
     return { success: true };
@@ -827,6 +852,7 @@ export async function fetchOnboardingState(
       retentionRateFire: "" as number | "",
       bookSizeLifePremium: "" as number | "",
       bookSizeLifeCount: "" as number | "",
+      retentionRateLife: "" as number | "",
       bookSizeHealthPremium: "" as number | "",
       bookSizeHealthCount: "" as number | "",
       targetAuto: "" as number | "",
@@ -861,6 +887,10 @@ export async function fetchOnboardingState(
           resumeStep: 1,
         },
       };
+    }
+
+    if (ownerProfile.is_archived || !isOwnerLevelRole(ownerProfile.role as string)) {
+      return { success: false, error: "Only agency owners/admins can view onboarding data." };
     }
 
     const agencyId = ownerProfile.agency_id as string;
@@ -901,6 +931,7 @@ export async function fetchOnboardingState(
         retentionRateFire: numberOrEmpty(office?.ytd_lapse_cancel_fire),
         bookSizeLifePremium: numberOrEmpty(office?.book_size_life),
         bookSizeLifeCount: numberOrEmpty(office?.prior_pif_life),
+        retentionRateLife: numberOrEmpty(office?.ytd_lapse_cancel_life),
         bookSizeHealthPremium: numberOrEmpty(office?.book_size_health),
         bookSizeHealthCount: numberOrEmpty(office?.prior_pif_health),
         targetAuto: numberOrEmpty(office?.annual_target_auto_apps),

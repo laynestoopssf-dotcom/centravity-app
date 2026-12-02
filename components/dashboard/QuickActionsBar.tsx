@@ -2,6 +2,7 @@
 
 import React from "react";
 import { PhoneIncoming, FileText, ShieldCheck, RefreshCw, Users } from "lucide-react";
+import { CONVO_GUIDANCE, CONVO_LABEL } from "../../utils/funnelCopy";
 
 export interface QuickActionsBarProps {
   // Service reps log "Complex Res." / "Cross-Sells" instead of "Quote" /
@@ -41,13 +42,15 @@ interface ActionButtonProps {
   label: string;
   colorClass: string;
   onClick: () => void;
+  title?: string;
 }
 
-function ActionButton({ icon: Icon, label, colorClass, onClick }: ActionButtonProps) {
+function ActionButton({ icon: Icon, label, colorClass, onClick, title }: ActionButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      title={title}
       className="flex flex-col items-center justify-center gap-1 rounded-xl py-2.5 px-1 hover:bg-gray-50 active:scale-95 transition-all"
     >
       <div className={`flex h-9 w-9 items-center justify-center rounded-full ${colorClass}`}>
@@ -91,7 +94,7 @@ export default function QuickActionsBar({
       <ActionButton icon={CallEmoji} label="Call" colorClass="bg-blue-50 text-blue-600" onClick={onLogOutboundCall} />
       <ActionButton icon={TextEmoji} label="Text" colorClass="bg-indigo-50 text-indigo-600" onClick={onLogOutboundText} />
       {/* Solid emerald "win" button - visually distinct from the pastel outbound Call/Text touches. */}
-      <ActionButton icon={ContactEmoji} label="Contact" colorClass="bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm ring-2 ring-emerald-200" onClick={onLogContact} />
+      <ActionButton icon={ContactEmoji} label={CONVO_LABEL} title={CONVO_GUIDANCE} colorClass="bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm ring-2 ring-emerald-200" onClick={onLogContact} />
       <ActionButton
         icon={isService ? RefreshCw : FileText}
         label={isService ? "Complex Res" : "Quote"}

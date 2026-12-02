@@ -29,7 +29,7 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
     id: "mgr-customizing-scoreboard",
     academy: "manager",
     title: "Customizing Your Scoreboard",
-    description: "Show or hide Contacts, Pivots, Reviews and the conversion panels from Settings → Dashboard Layout, with a live preview.",
+    description: "Show or hide Convos, Pivots, Reviews and the conversion panels from Settings → Dashboard Layout, with a live preview.",
   },
   {
     id: "mgr-coaching-insights",
@@ -42,7 +42,7 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
     id: "prod-quick-log",
     academy: "producer",
     title: "Using the Quick Log",
-    description: "Log calls, texts, contacts, quotes and bound apps in one tap so your numbers stay accurate all day.",
+    description: "Log calls, texts, convos, quotes and bound apps in one tap so your numbers stay accurate all day.",
   },
   {
     id: "prod-tracking-commissions",

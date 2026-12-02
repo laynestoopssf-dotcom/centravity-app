@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { MessageSquare, Bug, Sparkles, ArrowUp, Plus, X, Lightbulb, Clock, CheckCircle2, Archive } from "lucide-react";
 import { supabase } from "../utils/supabase";
-import { isOwnerLevelRole } from "../utils/roles";
 
 export default function FeedbackTab({ profile, showToast }: any) {
   const [feedbackList, setFeedbackList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // Board status is set by Centravity (feedback_godmode_update RLS), not by agency owners.
+  const [canSetStatus, setCanSetStatus] = useState(false);
   const [sortBy, setSortBy] = useState<'votes' | 'newest'>('votes');
   const [viewMode, setViewMode] = useState<'active' | 'archived'>('active');
   
@@ -18,6 +19,15 @@ export default function FeedbackTab({ profile, showToast }: any) {
   useEffect(() => {
     if (profile) fetchFeedback();
   }, [profile, sortBy]);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    let cancelled = false;
+    supabase.rpc('is_godmode_admin').then(({ data }) => {
+      if (!cancelled) setCanSetStatus(data === true);
+    });
+    return () => { cancelled = true; };
+  }, [profile?.id]);
 
   const fetchFeedback = async () => {
     try {
@@ -80,8 +90,9 @@ export default function FeedbackTab({ profile, showToast }: any) {
 
   const updateStatus = async (id: string, newStatus: string) => {
     try {
-      const { error } = await supabase.from('feedback').update({ status: newStatus }).eq('id', id);
+      const { data, error } = await supabase.from('feedback').update({ status: newStatus }).eq('id', id).select('id');
       if (error) throw error;
+      if (!data?.length) throw new Error("Not allowed to change this request's status.");
       
       setFeedbackList(prev => prev.map(item => item.id === id ? { ...item, status: newStatus } : item));
       
@@ -205,7 +216,7 @@ export default function FeedbackTab({ profile, showToast }: any) {
                   </div>
                   
                   {/* ADMIN STATUS CONTROLS */}
-                  {isOwnerLevelRole(profile?.role) ? (
+                  {canSetStatus ? (
                     <select 
                       value={item.status} 
                       onChange={(e) => updateStatus(item.id, e.target.value)}

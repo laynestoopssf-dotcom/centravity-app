@@ -238,12 +238,12 @@ export default function MyPerformanceTab({
         {/* Conversion cards: Touch-to-Contact, Contact-to-Quote, Touch-to-Quote, then Quote-to-Bind below. All
             ratios are zero-guarded and capped at 100% (utils/ratioMath.ts). */}
         {([
-          { key: 'touchToContact', title: 'Touch-to-Contact Conversion', icon: <PhoneCall className="text-blue-500" size={20}/>, bar: 'bg-blue-500', ytdText: 'text-blue-700',
-            num: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, numLabel: 'Contacts',
+          { key: 'touchToContact', title: 'Touch-to-Convo Conversion', icon: <PhoneCall className="text-blue-500" size={20}/>, bar: 'bg-blue-500', ytdText: 'text-blue-700',
+            num: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, numLabel: 'Convos',
             den: { week: stats.weekTouches, month: stats.monthTouches, qtd: stats.qtdTouches, ytd: stats.ytdTouches }, denLabel: 'Touches' },
-          { key: 'contactToQuote', title: 'Contact-to-Quote Conversion', icon: <Activity className="text-emerald-500" size={20}/>, bar: 'bg-emerald-500', ytdText: 'text-emerald-700',
+          { key: 'contactToQuote', title: 'Convo-to-Quote Conversion', icon: <Activity className="text-emerald-500" size={20}/>, bar: 'bg-emerald-500', ytdText: 'text-emerald-700',
             num: { week: stats.weekQuotes, month: stats.monthQuotes, qtd: stats.qtdQuotes, ytd: stats.ytdQuotes }, numLabel: 'Quotes',
-            den: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, denLabel: 'Contacts' },
+            den: { week: stats.weekContacts, month: stats.monthContacts, qtd: stats.qtdContacts, ytd: stats.ytdContacts }, denLabel: 'Convos' },
           { key: 'touchToQuote', title: 'Touch-to-Quote Conversion', icon: <TrendingUp className="text-sky-500" size={20}/>, bar: 'bg-sky-500', ytdText: 'text-sky-700',
             num: { week: stats.weekQuotes, month: stats.monthQuotes, qtd: stats.qtdQuotes, ytd: stats.ytdQuotes }, numLabel: 'Quotes',
             den: { week: stats.weekTouches, month: stats.monthTouches, qtd: stats.qtdTouches, ytd: stats.ytdTouches }, denLabel: 'Touches' },

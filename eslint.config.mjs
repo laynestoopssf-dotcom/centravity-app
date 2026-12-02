@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // PGlite regression harnesses (npm run verify:db); type-checked by scripts/verify/tsconfig.json.
+    "scripts/verify/**",
   ]),
 ]);
 

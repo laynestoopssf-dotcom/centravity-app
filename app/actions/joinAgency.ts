@@ -70,6 +70,26 @@ export async function joinAgencyWithInviteCode(
       };
     }
 
+    // Joining is a first-time-only path: an account that already belongs to an agency can't hop
+    // to another one (or re-run this to reset its own role back to producer).
+    const { data: existingProfile, error: existingProfileError } = await supabaseAdmin
+      .from("profiles")
+      .select("agency_id")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (existingProfileError) {
+      console.error("[joinAgency] existing profile lookup failed", existingProfileError);
+      return { success: false, error: "Something went wrong checking your account. Please try again." };
+    }
+
+    if (existingProfile?.agency_id) {
+      if (existingProfile.agency_id === agency.id) {
+        return { success: true, agencyId: agency.id, agencyName: (agency.name as string) || "" };
+      }
+      return { success: false, error: "This account already belongs to an agency. Ask that agency's owner to transfer you." };
+    }
+
     // Land the new producer on the agency's existing primary office (same
     // "just take the first one" convention used for primaryOffice fallbacks
     // elsewhere — e.g. app/dashboard/cockpit/page.tsx) so their activity has

@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileText, ShieldCheck, RefreshCw, ThumbsUp, ThumbsDown, X, CalendarDays } from "lucide-react";
+import { FileText, ShieldCheck, RefreshCw, ThumbsUp, ThumbsDown, X, CalendarDays, PiggyBank } from "lucide-react";
 import { supabase } from "../../utils/supabase";
 import InfoTooltip from "../ui/InfoTooltip";
 import FormattedNumberInput from "../ui/FormattedNumberInput";
 import { hashIdentifierFull } from "../../utils/crypto";
 import { encryptIdentifierForAgency } from "../../utils/e2ee";
 import { cacheIdentifier, getCachedIdentifierForAny, forgetCachedIdentifier } from "../../utils/identifierCache";
-import { ensureHealthProductOptions } from "../../utils/productLines";
+import { ensureHealthProductOptions, resolveParentLine } from "../../utils/productLines";
+import { BILLING_FREQUENCY_OPTIONS, DEFAULT_NEW_LIFE_BILLING_FREQUENCY, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../../utils/lifeCreditsMath";
+import { canAccessIps } from "../../utils/roles";
+import { createIpsAccount } from "../../utils/ipsApi";
+import { firstOfMonth } from "../../utils/ipsMath";
 import { QUOTE_ORIGIN_OPTIONS, type QuoteOrigin } from "../../utils/quoteOrigin";
 
 // =============================================================================
@@ -38,6 +42,9 @@ export type LineItemData = {
   count: number;
   premiumAmount: string;
   paymentCycle: string;
+  // Life only (policies.billing_frequency) - drives the Year 1 / Year 2 premium credit split in
+  // utils/lifeCreditsMath.ts. Ignored and never written for any other line.
+  billingFrequency: BillingFrequency;
   existingQuoteIds: string[];
 };
 
@@ -72,6 +79,9 @@ export interface LogActivityModalProfile {
   agency_id: string;
   office_id: string;
   is_floater?: boolean;
+  // Both optional so callers that don't select them simply never see the VUL / IPS section.
+  role?: string | null;
+  is_registered_rep?: boolean | null;
 }
 
 export interface LogActivityModalAgencySettings {
@@ -92,6 +102,7 @@ export interface LogActivityModalQuote {
   product_line: string;
   premium_amount: number;
   payment_cycle: string;
+  billing_frequency?: string | null;
   logged_at?: string | null;
 }
 
@@ -142,6 +153,14 @@ export default function LogActivityModal({
   // is informational only: production credit still lands on the Date Logged / bound_at, and
   // commission still keys off issued_at.
   const [effectiveDate, setEffectiveDate] = useState("");
+  // Optional "VUL Policy - Also log IPS New Money" (bound + IPS access + exactly one Life unit). Creates
+  // a linked ips_accounts row (account_type 'vul', linked_policy_id = the Life policy) right after the
+  // bind, so the policy keeps its Life app credit and the account carries the IPS New Money.
+  const [vulEnabled, setVulEnabled] = useState(false);
+  const [vulReference, setVulReference] = useState("");
+  const [vulLumpSum, setVulLumpSum] = useState<number | "">("");
+  const [vulMonthly, setVulMonthly] = useState<number | "">("");
+  const [vulFundedDate, setVulFundedDate] = useState(todayDateStr());
 
   // Resets every field each time the modal is (re)opened for a (possibly new) loggingType -
   // mirrors what openLogModal() used to do inline in app/dashboard/page.tsx.
@@ -149,13 +168,18 @@ export default function LogActivityModal({
     if (!isOpen) return;
     const defaultLine = agencySettings?.custom_product_lines?.[0]?.name || "Auto";
     setResolutionStatus("positive");
-    setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: defaultLine, count: 1, premiumAmount: "", paymentCycle: "monthly", existingQuoteIds: [] }]);
+    setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: defaultLine, count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
     setCustIdentifier("");
     setIsExistingQuote(false);
     setLogOfficeId(profile?.office_id || "");
     setLogDate(initialDate || todayDateStr());
     setOriginChoice("");
     setEffectiveDate("");
+    setVulEnabled(false);
+    setVulReference("");
+    setVulLumpSum("");
+    setVulMonthly("");
+    setVulFundedDate(initialDate || todayDateStr());
     // Only re-run when the modal transitions open (or the type/initialDate changes while open) -
     // not on every profile/agencySettings object identity change, which would blow away
     // in-progress edits.
@@ -164,9 +188,20 @@ export default function LogActivityModal({
 
   if (!isOpen) return null;
 
+  const productCatalog = agencySettings?.custom_product_lines || DEFAULT_PRODUCT_LINES;
+  const isLifeItem = (item: LineItemData) => resolveParentLine(item.productLine, productCatalog) === "Life";
+  // Spread into every policies payload - non-Life rows never carry the column, so non-Life logging
+  // keeps working even against a database that hasn't run migration 20261201000000 yet.
+  // Life has no 6/12-month term: payment_cycle just mirrors billing (spread after payment_cycle in every payload).
+  const billingFieldsFor = (item: LineItemData): { billing_frequency?: BillingFrequency; payment_cycle?: string } =>
+    isLifeItem(item) ? { billing_frequency: item.billingFrequency, payment_cycle: paymentCycleForBilling(item.billingFrequency) } : {};
+  const lifeUnitCount = lineItems.filter(isLifeItem).reduce((sum, item) => sum + Math.max(1, Math.trunc(Number(item.count)) || 1), 0);
+  const canLogVul = loggingType === "bound" && canAccessIps(profile);
+  const vulActive = canLogVul && vulEnabled && lifeUnitCount === 1;
+
   const addLineItem = () => {
     const defaultLine = agencySettings?.custom_product_lines?.[0]?.name || "Auto";
-    setLineItems((prev) => [...prev, { id: Date.now().toString(), parentCategory: "Auto", productLine: defaultLine, count: 1, premiumAmount: "", paymentCycle: "monthly", existingQuoteIds: [] }]);
+    setLineItems((prev) => [...prev, { id: Date.now().toString(), parentCategory: "Auto", productLine: defaultLine, count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
   };
   const removeLineItem = (id: string) => setLineItems((prev) => prev.filter((item) => item.id !== id));
   const updateLineItem = (id: string, field: string, value: any) => setLineItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
@@ -181,6 +216,11 @@ export default function LogActivityModal({
     if ((loggingType === "quote" || loggingType === "bound") && !originChoice) {
       onError(`Select an Origin for this ${loggingType === "quote" ? "quote" : "bound policy"} (Call, Text, or Inbound/Other).`);
       return;
+    }
+    if (vulActive) {
+      if (!vulReference.trim()) { onError("Enter a client / household reference for the IPS account."); return; }
+      if ((Number(vulLumpSum) || 0) <= 0 && (Number(vulMonthly) || 0) <= 0) { onError("Enter an IPS initial lump sum, a monthly contribution, or both."); return; }
+      if (!vulFundedDate || vulFundedDate > todayDateStr()) { onError("IPS funded date can't be in the future."); return; }
     }
     setIsSubmitting(true);
 
@@ -270,7 +310,7 @@ export default function LogActivityModal({
       if (loggingType === "quote" || loggingType === "cross_sell") {
         // Premium is split per-unit (card total / card quantity) so a bundled "$300 for 3 autos"
         // entry books $100/unit instead of multiplying the household's premium by 3.
-        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}) }));
+        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}) }));
         if (trimmedIdentifier) policiesPayload.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
         const insertedPolicyIds: string[] = [];
         for (const policy of policiesPayload) {
@@ -293,6 +333,7 @@ export default function LogActivityModal({
 
         onSuccess(`Successfully logged ${totalCount} Items to your Pipeline!`);
       } else if (loggingType === "bound") {
+        let boundLifePolicyId: string | null = null;
         for (const item of lineItems) {
           if (isExistingQuote && item.existingQuoteIds.length > 0) {
             const idsToUpdate = item.existingQuoteIds.slice(0, item.count);
@@ -300,25 +341,52 @@ export default function LogActivityModal({
               // bound_at = currentTime (not stampFor(i) - these rows are a single batch update, not
               // sequential inserts) so this conversion-from-quote is credited to the day it's
               // ACTUALLY bound.
-              const { error: updErr } = await supabase.from("policies").update({ status: "bound", client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, bound_at: currentTime, bound_origin: originChoice, ...(effectiveDate ? { effective_date: effectiveDate } : {}) }).in("id", idsToUpdate);
+              const { error: updErr } = await supabase.from("policies").update({ status: "bound", client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), bound_at: currentTime, bound_origin: originChoice, ...(effectiveDate ? { effective_date: effectiveDate } : {}) }).in("id", idsToUpdate);
               if (updErr) { console.error("[LogActivityModal] bind existing-quote update failed:", updErr); throw new Error(`Bind Update Error: ${updErr.message}`); }
               // Refresh (or clear) the local picker cache to match whatever the producer just
               // re-typed here - it may differ from what was cached when this was first quoted.
               idsToUpdate.forEach((id) => (trimmedIdentifier ? cacheIdentifier(id, trimmedIdentifier, identifierHash) : forgetCachedIdentifier(id)));
+              if (isLifeItem(item)) boundLifePolicyId = idsToUpdate[0];
             }
             if (item.count > idsToUpdate.length) {
               const extraCount = item.count - idsToUpdate.length;
-              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
               if (trimmedIdentifier) extraPolicies.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
               const { error: extraErr } = await supabase.from("policies").insert(extraPolicies);
               if (extraErr) { console.error("[LogActivityModal] bind extra-policies insert failed:", extraErr); throw new Error(`Bind Insert Error: ${extraErr.message}`); }
+              if (isLifeItem(item)) boundLifePolicyId = boundLifePolicyId || extraPolicies[0].id;
             }
           } else {
-            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
             if (trimmedIdentifier) policiesToLog.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
             const { error: bndErr } = await supabase.from("policies").insert(policiesToLog);
             if (bndErr) { console.error("[LogActivityModal] bound policies insert failed:", bndErr); throw new Error(`Bind Insert Error: ${bndErr.message}`); }
+            if (isLifeItem(item)) boundLifePolicyId = policiesToLog[0].id;
           }
+        }
+        if (vulActive && boundLifePolicyId) {
+          // The bind is already committed at this point, so an IPS failure must NOT keep the modal open
+          // (a retry would double-bind) - close it as a success, then surface the IPS error on top.
+          const monthly = Number(vulMonthly) || 0;
+          try {
+            await createIpsAccount({
+              officeId: targetOffice || null,
+              producerId: profile.id,
+              clientReference: vulReference.trim(),
+              accountType: "vul",
+              openedDate: vulFundedDate,
+              initialAmount: Number(vulLumpSum) || 0,
+              monthlyAmount: monthly,
+              firstDraftMonth: monthly > 0 ? firstOfMonth(vulFundedDate) : null,
+              linkedPolicyId: boundLifePolicyId,
+            });
+            onSuccess(`Successfully bound ${totalCount} items + logged IPS New Money!`);
+          } catch (ipsErr: any) {
+            console.error("[LogActivityModal] VUL IPS account create failed after bind:", ipsErr);
+            onSuccess(`Successfully bound ${totalCount} items!`);
+            onError(`Policy bound, but the IPS New Money was NOT saved (${ipsErr?.message || "unknown error"}). Log it from IPS Production and link this policy.`);
+          }
+          return;
         }
         onSuccess(`Successfully bound ${totalCount} items!`);
       }
@@ -431,7 +499,7 @@ export default function LogActivityModal({
                     setIsExistingQuote(e.target.checked);
                     if (!e.target.checked) {
                       setCustIdentifier("");
-                      setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", existingQuoteIds: [] }]);
+                      setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
                     }
                   }}
                   className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
@@ -465,6 +533,7 @@ export default function LogActivityModal({
                           count: 1,
                           premiumAmount: q.premium_amount.toString(),
                           paymentCycle: q.payment_cycle,
+                          billingFrequency: q.billing_frequency ? resolveLifeBillingFrequency(q) : DEFAULT_NEW_LIFE_BILLING_FREQUENCY,
                           existingQuoteIds: [q.id],
                         }));
                         setLineItems(newLineItems);
@@ -589,19 +658,64 @@ export default function LogActivityModal({
 
                     <div className="grid grid-cols-2 gap-4">
                       <div><label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Total Term Premium</label><FormattedNumberInput allowDecimal placeholder="$0.00" value={item.premiumAmount === "" ? "" : Number(item.premiumAmount)} onChange={(v) => updateLineItem(item.id, "premiumAmount", v === "" ? "" : String(v))} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm" /></div>
-                      <div>
-                        <label className="flex items-center gap-1 text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Renewal Cycle
-                          <InfoTooltip text="How often this policy's term premium is billed/renewed. This affects how the 'Total Term Premium' amount you entered gets annualized for commission math - pick the term length that matches the actual policy." />
-                        </label>
-                        <select value={item.paymentCycle} onChange={(e) => updateLineItem(item.id, "paymentCycle", e.target.value)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm"><option value="monthly">6-Month Term</option><option value="annual">12-Month Term</option></select>
-                      </div>
+                      {isLifeItem(item) ? (
+                        <div>
+                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                            Billing Frequency
+                            <InfoTooltip text="How the client pays this Life premium. Annual credits the full premium in the issue year; Monthly, Quarterly and Semi-Annual credit the payments due in the issue year and carry the rest into next year's Life premium credit." />
+                          </label>
+                          <select value={item.billingFrequency} onChange={(e) => updateLineItem(item.id, "billingFrequency", e.target.value as BillingFrequency)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900">
+                            {BILLING_FREQUENCY_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                          </select>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="flex items-center gap-1 text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                            Renewal Cycle
+                            <InfoTooltip text="How often this policy's term premium is billed/renewed. This affects how the 'Total Term Premium' amount you entered gets annualized for commission math - pick the term length that matches the actual policy." />
+                          </label>
+                          <select value={item.paymentCycle} onChange={(e) => updateLineItem(item.id, "paymentCycle", e.target.value)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm"><option value="monthly">6-Month Term</option><option value="annual">12-Month Term</option></select>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
 
               <button type="button" onClick={addLineItem} className="w-full mt-2 py-2.5 border-2 border-dashed border-gray-300 text-blue-600 font-bold rounded-xl hover:bg-blue-50 transition-colors text-sm">+ Add Another Product Line</button>
+
+              {canLogVul && lifeUnitCount > 0 && (
+                <div className="p-3 mt-2 bg-teal-50 border border-teal-200 rounded-xl">
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="vulToggle" checked={vulEnabled} disabled={lifeUnitCount !== 1} onChange={(e) => setVulEnabled(e.target.checked)} className="w-4 h-4 text-teal-600 rounded border-gray-300 focus:ring-teal-600" />
+                    <label htmlFor="vulToggle" className="text-sm font-semibold text-teal-900 cursor-pointer flex items-center gap-1.5"><PiggyBank size={14} /> VUL Policy — Also log IPS New Money</label>
+                    <InfoTooltip text="For a Variable Universal Life sale: the policy still counts as one Life app, and this also creates a linked IPS account so the invested money counts toward IPS New Money. Nothing is double-counted." />
+                  </div>
+                  {lifeUnitCount !== 1 && <p className="text-[11px] font-semibold text-teal-800 mt-1.5">Log one Life policy at a time to link IPS New Money.</p>}
+                  {vulActive && (
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Client / Household Reference</label>
+                        <input type="text" maxLength={120} value={vulReference} onChange={(e) => setVulReference(e.target.value)} placeholder="e.g. Smith Household (no SSNs or account numbers)" className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold" />
+                      </div>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Initial Lump Sum</label>
+                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulLumpSum} onChange={setVulLumpSum} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Monthly $/mo</label>
+                          <FormattedNumberInput allowDecimal placeholder="$0" value={vulMonthly} onChange={setVulMonthly} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Funded Date</label>
+                          <input type="date" max={todayDateStr()} value={vulFundedDate} onChange={(e) => setVulFundedDate(e.target.value)} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
 

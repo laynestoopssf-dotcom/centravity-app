@@ -45,6 +45,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     label: "Logging Activity",
     items: [
       {
+        question: "When should I log a 🗣️ Convo instead of a Call or Text?",
+        answer:
+          "Log a Convo only on a live phone pickup or 2-way reply where an actual quoting conversation happens. Every outbound dial or text is still a Call or Text (those are your Touches); voicemails, no-answers and one-word replies are not Convos. The outbound funnel reads Touches → Convos → Quotes → Bound, so Touch to Convo shows how often you reach a real conversation and Convo to Quote shows how often that conversation turns into a quote.",
+      },
+      {
         question: "What's the difference between Quote and Bind?",
         answer:
           "Quote logs a price you gave a prospect - it counts toward your quote pace but no premium/commission yet. Bind means the client actually took the policy - log it directly, or check \"Bind from existing Household Quote?\" to promote an earlier quote instead of re-typing everything.",

@@ -32,6 +32,11 @@ import InfoTooltip from "../../../components/ui/InfoTooltip";
 import FormattedNumberInput from "../../../components/ui/FormattedNumberInput";
 import { fetchAnnualPlans } from "../../../utils/annualPlanApi";
 import { aggregateAnnualPlans, type AnnualBusinessPlan } from "../../../utils/annualPlan";
+import { summarizeLifeCredits } from "../../../utils/lifeCreditsMath";
+import { AEC2_EARNING_ROWS, buildOfficeAec2Scorecards, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../../../utils/aec2Math";
+import { fetchDashboardPolicies, fetchIpsOfficeTotals, fetchLifeCreditPolicies } from "../../../utils/aec2Api";
+import Aec2PacingScorecard from "../../../components/aec/Aec2PacingScorecard";
+import { memberYtdBaseline, sumYtdBaselines } from "../../../utils/ytdBaseline";
 
 // =============================================================================
 // Protected route: /dashboard/cockpit — the "Executive Cockpit" What-If Engine.
@@ -179,6 +184,8 @@ interface CockpitCacheEntry {
   policies: any[];
   activities: any[];
   annualPlans: AnnualBusinessPlan[];
+  lifeCreditPolicies: Aec2PolicyRow[];
+  ipsTotals: Record<string, IpsOfficeTotals>;
 }
 let cockpitCache: CockpitCacheEntry | null = null;
 
@@ -195,6 +202,8 @@ export default function CockpitPage() {
   // annual_business_plans rows for this agency (all years). The model below picks the row whose
   // plan_year matches the viewed year via resolveAnnualPlan(); see utils/annualPlan.ts.
   const [annualPlans, setAnnualPlans] = useState<AnnualBusinessPlan[]>([]);
+  const [lifeCreditPolicies, setLifeCreditPolicies] = useState<Aec2PolicyRow[]>([]);
+  const [ipsTotals, setIpsTotals] = useState<Record<string, IpsOfficeTotals>>({});
 
   // --- Card 1: VC Tier Sniper ---
   const [targetVcInput, setTargetVcInput] = useState<string>("");
@@ -272,6 +281,8 @@ export default function CockpitPage() {
         setPolicies(cached.policies);
         setActivities(cached.activities);
         setAnnualPlans(cached.annualPlans);
+        setLifeCreditPolicies(cached.lifeCreditPolicies);
+        setIpsTotals(cached.ipsTotals);
         setStatus("ready");
       } else {
         setStatus("loading");
@@ -282,17 +293,13 @@ export default function CockpitPage() {
       // policies/activities batch, so splitting them into two sequential Promise.all rounds (as
       // this used to) cost a whole extra network round-trip for nothing. One flat Promise.all
       // fires all 5 at once.
-      const startOfYear = new Date(new Date().getFullYear(), 0, 1).toISOString();
-      const [agencyRes, officesRes, teamRes, policiesRes, activitiesRes, annualPlansRes] = await Promise.all([
+      const currentYear = new Date().getFullYear();
+      const startOfYear = new Date(currentYear, 0, 1).toISOString();
+      const [agencyRes, officesRes, teamRes, policiesRes, activitiesRes, annualPlansRes, lifeCreditRes, ipsRes] = await Promise.all([
         supabase.from("agencies").select("*").eq("id", agencyId).maybeSingle(),
         supabase.from("offices").select("*").eq("agency_id", agencyId),
         supabase.from("profiles").select("*").eq("agency_id", agencyId).eq("is_archived", false),
-        supabase
-          .from("policies")
-          .select("id, user_id, office_id, status, premium_amount, payment_cycle, product_line, logged_at, written_at, bound_at")
-          .eq("agency_id", agencyId)
-          .gte("logged_at", startOfYear)
-          .limit(20000),
+        fetchDashboardPolicies(agencyId, startOfYear),
         // Fuels the Activity Pacing Engine's live-calculated close rate (Logged Quotes vs.
         // Bound Apps) for producers with no Settings override — see the producerBreakdown
         // 3-tier fallback below.
@@ -305,6 +312,9 @@ export default function CockpitPage() {
           .limit(20000),
         // Never rejects: a missing table / failed read resolves to [] so the cockpit just keeps its legacy values.
         fetchAnnualPlans(agencyId),
+        // Never reject: no issued rows / no IPS totals just leaves those rows at 0.
+        fetchLifeCreditPolicies(agencyId, currentYear),
+        isAec2Year(currentYear) ? fetchIpsOfficeTotals(currentYear) : Promise.resolve({} as Record<string, IpsOfficeTotals>),
       ]);
 
       if (!mounted) return;
@@ -356,9 +366,11 @@ export default function CockpitPage() {
         agencySettings: agencyRes.data || null,
         offices: officesRes.data || [],
         team: teamRes.data || [],
-        policies: policiesRes.data || [],
+        policies: (policiesRes.data as any[]) || [],
         activities: activitiesRes.data || [],
         annualPlans: annualPlansRes,
+        lifeCreditPolicies: lifeCreditRes,
+        ipsTotals: ipsRes,
       };
       setAgencySettings(fresh.agencySettings);
       setOffices(fresh.offices);
@@ -366,6 +378,8 @@ export default function CockpitPage() {
       setPolicies(fresh.policies);
       setActivities(fresh.activities);
       setAnnualPlans(fresh.annualPlans);
+      setLifeCreditPolicies(fresh.lifeCreditPolicies);
+      setIpsTotals(fresh.ipsTotals);
       setStatus("ready");
       cockpitCache = fresh;
     };
@@ -407,14 +421,15 @@ export default function CockpitPage() {
     const memberTotals = new Map<string, LineTotalsMap>();
     team.forEach((m: any) => {
       const t = emptyLineTotals();
-      t.auto.apps += num(m.starting_ytd_auto_apps);
-      t.auto.premium += num(m.starting_ytd_auto_premium);
-      t.fire.apps += num(m.starting_ytd_fire_apps);
-      t.fire.premium += num(m.starting_ytd_fire_premium);
-      t.life.apps += num(m.starting_ytd_life_apps);
-      t.life.premium += num(m.starting_ytd_life_premium);
-      t.health.apps += num(m.starting_ytd_health_apps);
-      t.health.premium += num(m.starting_ytd_health_premium);
+      const b = memberYtdBaseline(m, currentYear);
+      t.auto.apps += b.autoApps;
+      t.auto.premium += b.autoPremium;
+      t.fire.apps += b.fireApps;
+      t.fire.premium += b.firePremium;
+      t.life.apps += b.lifeApps;
+      t.life.premium += b.lifePremium;
+      t.health.apps += b.healthApps;
+      t.health.premium += b.healthPremium;
       memberTotals.set(m.id, t);
     });
 
@@ -600,58 +615,56 @@ export default function CockpitPage() {
     // "real" pipeline numbers can never drift from what the YTD Projections tab shows. The
     // What-If layer (Cash Flow Architect sliders) is blended in below, outside this useMemo,
     // since it needs to react instantly as the user drags a slider.
-    const currentMonthRemaining = 12 - today.getMonth();
-    let issuedLifeCred = 0;
-    let carryOverCred = 0;
-    let pendingLifeCred = 0;
-    let pendingCarryOver = 0;
-    let pendingLifeApps = 0;
     let issuedHealthCred = 0;
     let pendingHealthCred = 0;
     policies.forEach((pol) => {
       // Same bound_at fallback as the Commercial-premium loop above - quoted rows have no
-      // bound_at yet, so this naturally falls back to written_at (their quote date), unchanged
-      // from before; bound/issued rows now key off their real bind date.
+      // bound_at yet, so this naturally falls back to written_at (their quote date).
       const logDate = new Date(pol.bound_at || pol.written_at || pol.logged_at);
       if (logDate.getFullYear() !== currentYear) return;
-      const prem = num(pol.premium_amount);
-      const isAnnual = pol.payment_cycle === "annual";
-      const parentLine = getParentLine(pol.product_line);
-      if (parentLine === "Life") {
-        let earnedThisYear = 0;
-        let carryOver = 0;
-        if (pol.status === "issued") {
-          if (isAnnual) {
-            earnedThisYear = prem;
-          } else {
-            earnedThisYear = (prem / 12) * (12 - logDate.getMonth());
-            carryOver = prem - earnedThisYear;
-          }
-          issuedLifeCred += earnedThisYear;
-          carryOverCred += carryOver;
-        } else if (pol.status === "bound" || pol.status === "quoted") {
-          if (pol.status !== "quoted") pendingLifeApps++;
-          if (isAnnual) {
-            earnedThisYear = prem;
-          } else {
-            earnedThisYear = (prem / 12) * currentMonthRemaining;
-            carryOver = prem - earnedThisYear;
-          }
-          pendingLifeCred += earnedThisYear;
-          pendingCarryOver += carryOver;
-        }
-      } else if (parentLine === "Health") {
-        if (pol.status === "issued") issuedHealthCred += prem;
-        else if (pol.status === "bound" || pol.status === "quoted") pendingHealthCred += prem;
-      }
+      if (getParentLine(pol.product_line) !== "Health") return;
+      if (pol.status === "issued") issuedHealthCred += num(pol.premium_amount);
+      else if (pol.status === "bound" || pol.status === "quoted") pendingHealthCred += num(pol.premium_amount);
     });
+
+    // Life credits - same utils/lifeCreditsMath.ts summary as the Agent Dashboard: issued Life earns by
+    // issued_at + billing frequency, the bound/quoted pipeline as if it issued this month, and from 2027 the
+    // year's credits include last year's tracked spillover plus every office's manual carryover adjustment.
+    const aec2Year = isAec2Year(currentYear);
+    const life = summarizeLifeCredits({
+      policies: [...policies, ...lifeCreditPolicies],
+      year: currentYear,
+      asOfMonth: today.getMonth() + 1,
+      isLife: (line) => getParentLine(line) === "Life",
+      priorYearCarryoverAdjustment: aec2Year
+        ? offices.reduce((s: number, o: any) => s + normalizeAec2Config(o?.aec_v2_config).prior_year_life_credit_carryover, 0)
+        : 0,
+    });
+    const carryOverCred = life.carryoverIntoNextYear;
+    const pendingLifeCred = life.pendingInYear;
+    const pendingCarryOver = life.pendingCarryover;
+    const pendingLifeApps = life.boundCount;
 
     // Baseline (onboarding starting_ytd_*) Life/Health premium is already-earned credit, same
     // treatment as the dashboard's calculateStats() baseline blend.
-    const baselineLifePremium = team.reduce((s: number, m) => s + num(m.starting_ytd_life_premium), 0);
-    const baselineHealthPremium = team.reduce((s: number, m) => s + num(m.starting_ytd_health_premium), 0);
-    issuedLifeCred += baselineLifePremium;
+    const teamBaseline = sumYtdBaselines(team, currentYear);
+    const baselineLifePremium = teamBaseline.lifePremium;
+    const baselineHealthPremium = teamBaseline.healthPremium;
+    const issuedLifeCred = (aec2Year ? life.total : life.collectedInYear) + baselineLifePremium;
     issuedHealthCred += baselineHealthPremium;
+
+    const aec2Scorecards = aec2Year
+      ? buildOfficeAec2Scorecards({
+          year: currentYear,
+          today,
+          offices,
+          team,
+          policies,
+          lifeCreditPolicies,
+          getParentLine,
+          ipsTotals,
+        })
+      : null;
 
     // No hardcoded sample-program fallbacks here (previously 70 apps/$41,300/etc., one specific
     // carrier's real numbers baked in as defaults) - an agency that hasn't configured its own
@@ -719,8 +732,9 @@ export default function CockpitPage() {
       pendingHealthCred,
       carryOverCred,
       pendingCarryOver,
+      aec2Scorecards,
     };
-  }, [status, agencySettings, offices, team, policies, activities, annualPlans]);
+  }, [status, agencySettings, offices, team, policies, activities, annualPlans, lifeCreditPolicies, ipsTotals]);
 
   // Default the target VC input to the next reasonable milestone above where the agency stands today.
   useEffect(() => {
@@ -1031,6 +1045,29 @@ export default function CockpitPage() {
           );
         })()}
 
+        {/* AEC 2.0 (viewed year >= 2027) replaces the 3-bucket Tier Sniper below - full width, one card per office. */}
+        {agencySettings?.target_vc_active && model.aec2Scorecards && (
+          <section className="bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-cyan-900/50 shadow-[0_0_40px_-15px_rgba(34,211,238,0.3)] p-7 mb-6">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl">
+                <Crosshair size={22} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-1.5">
+                  AEC 2.0 Pacing Scorecard
+                  <InfoTooltip text="Each row earns along a straight line from its Min to its Max, up to its Available Rate. The FS P&C Production gate must be met before the Life and IPS rows pay out. The total is capped at the Max Total Rate Cap." />
+                </h2>
+                <p className="text-xs text-slate-500">Earned year-to-date and Year-End Pace, per office</p>
+              </div>
+            </div>
+            <div className="space-y-5">
+              {model.aec2Scorecards.map((s) => (
+                <Aec2PacingScorecard key={s.officeId} data={s} tone="dark" />
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* LEFT COLUMN: VC Tier Sniper stacked above the Travel & Incentive Qualifier, so this
               column's total height balances against the taller Cash Flow Architect on the right. */}
@@ -1044,8 +1081,8 @@ export default function CockpitPage() {
             </div>
           )}
 
-          {/* ============================= CARD 1: VC TIER SNIPER ============================= */}
-          {agencySettings?.target_vc_active && (
+          {/* ============================= CARD 1: VC TIER SNIPER (legacy, through 2026) ============================= */}
+          {agencySettings?.target_vc_active && !model.aec2Scorecards && (
           <div className="bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-cyan-900/50 shadow-[0_0_40px_-15px_rgba(34,211,238,0.3)] p-7">
             <div className="flex items-center gap-3 mb-5">
               <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl">
@@ -1498,7 +1535,46 @@ export default function CockpitPage() {
           </div>
         </header>
 
-        {agencySettings?.target_vc_active && (
+        {agencySettings?.target_vc_active && model.aec2Scorecards && (
+          <section className="mb-8">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-black mb-3 border-b border-gray-300 pb-1">
+              AEC 2.0 Pacing Scorecard
+            </h2>
+            {model.aec2Scorecards.map((s) => (
+              <div key={s.officeId} className="mb-4">
+                <p className="text-sm text-gray-800 mb-1">
+                  <span className="font-semibold text-black">{s.officeName}:</span> Earned YTD +{s.scorecard.ytd.total.toFixed(2)}% · Year-End Pace +{s.scorecard.pace.total.toFixed(2)}% · Cap {s.scorecard.config.max_rate_cap.toFixed(2)}%
+                  {" "}· FS P&amp;C Gate {s.scorecard.ytd.gate.unlocked ? "unlocked" : "locked"}
+                </p>
+                <table className="w-full text-[10px] text-gray-700">
+                  <thead>
+                    <tr className="text-left text-gray-500 uppercase">
+                      <th>Metric</th><th>Min</th><th>Max</th><th>YTD</th><th>Available</th><th>Earned</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {AEC2_EARNING_ROWS.map((spec) => {
+                      const b = s.scorecard.config.benchmarks[spec.key];
+                      const row = s.scorecard.ytd.rows[spec.key];
+                      return (
+                        <tr key={spec.key}>
+                          <td className="font-semibold text-black">{spec.label}</td>
+                          <td>{b.min ?? "-"}</td>
+                          <td>{b.max ?? "-"}</td>
+                          <td>{spec.unit === "dollars" ? `$${money(row.actual)}` : row.actual}</td>
+                          <td>{(b.available_rate ?? 0).toFixed(2)}%</td>
+                          <td>{row.locked ? `Locked (+${(row.previewRate ?? 0).toFixed(2)}%)` : `+${row.earned.toFixed(2)}%`}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {agencySettings?.target_vc_active && !model.aec2Scorecards && (
           <section className="mb-8">
             <h2 className="text-sm font-bold uppercase tracking-wider text-black mb-3 border-b border-gray-300 pb-1">
               Additional Earned Comp (AEC) Tier Sniper

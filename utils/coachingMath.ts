@@ -127,8 +127,8 @@ export function activeSnooze(
 }
 
 const METRIC_LABEL: Record<CoachingMetric, string> = {
-  touchToContact: "Touch-to-Contact",
-  contactToQuote: "Contact-to-Quote",
+  touchToContact: "Touch-to-Convo",
+  contactToQuote: "Convo-to-Quote",
   touchToQuote: "Touch-to-Quote",
   quoteToApp: "Quote-to-App",
 };

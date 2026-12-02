@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../../utils/supabase";
-import { isOwnerLevelRole, isManagerLevelRole } from "../../utils/roles";
+import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
 import { DashboardShellContext, type DashboardTabId } from "../../components/dashboard/DashboardShellContext";
 import DashboardSidebar, { type DashboardSidebarPermissions } from "../../components/dashboard/DashboardSidebar";
 import DashboardTopHeader, { type DashboardShellUser } from "../../components/dashboard/DashboardTopHeader";
@@ -56,6 +56,7 @@ const emptyPermissions: DashboardSidebarPermissions = {
   canViewReports: false,
   isOwner: false,
   isBookkeeper: false,
+  canViewIps: false,
 };
 
 interface ShellData {
@@ -142,6 +143,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     if (!profileRow?.agency_id) return;
 
+    // Separate, tolerant read: a missing is_registered_rep column (migration 20261201000000 not applied yet)
+    // must only mean "no IPS access", never a hidden shell like the avatar_url case above.
+    let isRegisteredRep = false;
+    if (!isOwnerLevelRole(profileRow.role) && profileRow.role !== "bookkeeper") {
+      const { data: repRow, error: repError } = await supabase.from("profiles").select("is_registered_rep").eq("id", user.id).maybeSingle();
+      if (repError) console.error("[DashboardLayout] is_registered_rep read failed - treating as no IPS access", repError);
+      isRegisteredRep = !repError && (repRow as { is_registered_rep?: boolean } | null)?.is_registered_rep === true;
+    }
+
     const { data: agencyRow, error: agencyError } = await supabase
       .from("agencies")
       .select("name, custom_roles")
@@ -203,6 +213,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         // components/AgentDashboardTab.tsx's header comment for why.
         isOwner: profileRow.role === "owner",
         isBookkeeper,
+        canViewIps: canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
       },
     });
   }, []);

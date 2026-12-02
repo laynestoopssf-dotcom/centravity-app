@@ -8,6 +8,10 @@ import { resolveCommissionRates } from "../utils/commissionRates";
 import { calculateOfficeRenewalRevenue, calculateEnterpriseRenewalRevenue, calculateNewBusinessRevenue } from "../utils/revenueEngine";
 import { num } from "../utils/officeFields";
 import { enrichCustomTargets, type CustomTargetRow } from "../utils/customTargets";
+import { summarizeLifeCredits } from "../utils/lifeCreditsMath";
+import { buildOfficeAec2Scorecards, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../utils/aec2Math";
+import { fetchDashboardPolicies, fetchIpsOfficeTotals, fetchLifeCreditPolicies } from "../utils/aec2Api";
+import { sumYtdBaselines } from "../utils/ytdBaseline";
 import { useDashboardTab } from "./dashboard/DashboardShellContext";
 import YtdTab from "./YtdTab";
 import RevenueTab from "./RevenueTab";
@@ -65,6 +69,8 @@ export default function AgentDashboardTab() {
   const [offices, setOffices] = useState<any[]>([]);
   const [team, setTeam] = useState<any[]>([]);
   const [policies, setPolicies] = useState<any[]>([]);
+  const [lifeCreditPolicies, setLifeCreditPolicies] = useState<Aec2PolicyRow[]>([]);
+  const [ipsTotals, setIpsTotals] = useState<Record<string, IpsOfficeTotals>>({});
   const [customTargets, setCustomTargets] = useState<CustomTargetRow[]>([]);
   const [customTargetActivities, setCustomTargetActivities] = useState<any[]>([]);
   const [customTargetPolicies, setCustomTargetPolicies] = useState<any[]>([]);
@@ -112,18 +118,14 @@ export default function AgentDashboardTab() {
       setOwnerFirstName(prof.first_name || "");
 
       const agencyId = prof.agency_id as string;
-      const startOfYear = new Date(new Date().getFullYear(), 0, 1).toISOString();
+      const currentYear = new Date().getFullYear();
+      const startOfYear = new Date(currentYear, 0, 1).toISOString();
 
-      const [agencyRes, officesRes, teamRes, policiesRes, targetsRes, targetActsRes, targetPolsRes] = await Promise.all([
+      const [agencyRes, officesRes, teamRes, policiesRes, targetsRes, targetActsRes, targetPolsRes, lifeCreditRes, ipsRes] = await Promise.all([
         supabase.from("agencies").select("*").eq("id", agencyId).maybeSingle(),
         supabase.from("offices").select("*").eq("agency_id", agencyId),
         supabase.from("profiles").select("*").eq("agency_id", agencyId).eq("is_archived", false),
-        supabase
-          .from("policies")
-          .select("id, user_id, office_id, status, premium_amount, payment_cycle, product_line, logged_at, written_at, bound_at")
-          .eq("agency_id", agencyId)
-          .gte("logged_at", startOfYear)
-          .limit(20000),
+        fetchDashboardPolicies(agencyId, startOfYear),
         supabase
           .from("agency_custom_targets")
           .select("*")
@@ -137,6 +139,8 @@ export default function AgentDashboardTab() {
           .eq("agency_id", agencyId)
           .gte("logged_at", startOfYear)
           .limit(100000),
+        fetchLifeCreditPolicies(agencyId, currentYear),
+        isAec2Year(currentYear) ? fetchIpsOfficeTotals(currentYear) : Promise.resolve({} as Record<string, IpsOfficeTotals>),
       ]);
 
       if (!mounted) return;
@@ -159,7 +163,9 @@ export default function AgentDashboardTab() {
       setAgencySettings(agencyRes.data || null);
       setOffices(officesRes.data || []);
       setTeam(teamRes.data || []);
-      setPolicies(policiesRes.data || []);
+      setPolicies((policiesRes.data as any[]) || []);
+      setLifeCreditPolicies(lifeCreditRes);
+      setIpsTotals(ipsRes);
       setCustomTargets((targetsRes.data as CustomTargetRow[]) || []);
       setCustomTargetActivities(targetActsRes.data || []);
       setCustomTargetPolicies(targetPolsRes.data || []);
@@ -191,22 +197,17 @@ export default function AgentDashboardTab() {
     const startOfYear = new Date(today.getFullYear(), 0, 1);
     const daysPassed = Math.max(1, Math.floor((today.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)));
     const daysInYear = 365;
-    const currentMonthRemaining = 12 - today.getMonth();
+    const aec2Year = isAec2Year(today.getFullYear());
 
     const calculateStats = (pols: any[], name: string, specificOffice?: any) => {
       const totals = { ytdBound: 0, ytdPremium: 0, ytdLifeApps: 0, ytdLifePremium: 0, ytdAutoApps: 0, ytdFireApps: 0, ytdCommercialApps: 0, ytdHealthApps: 0, ytdHealthPremium: 0 };
-      let issuedLifeCred = 0, carryOverCred = 0, pendingLifeCred = 0, pendingCarryOver = 0, pendingLifeApps = 0, issuedHealthCred = 0, pendingHealthCred = 0;
-      // Bound-only slice of pendingCarryOver (which otherwise blends 'bound' + 'quoted' together) -
-      // powers the "Including Bound Policies" sub-line the owner asked for alongside the existing
-      // issued-only Secured Balance, without changing what Secured Balance itself means.
-      let boundOnlyCarryOver = 0;
+      let issuedHealthCred = 0, pendingHealthCred = 0;
 
       pols.forEach((pol) => {
         const logDate = new Date(pol.bound_at || pol.written_at || pol.logged_at);
         if (logDate.getFullYear() === today.getFullYear()) {
           const prem = Number(pol.premium_amount);
           const isBoundOrIssued = pol.status === "bound" || pol.status === "issued";
-          const isAnnual = pol.payment_cycle === "annual";
           const parentLine = getParentLine(pol.product_line);
 
           if (isBoundOrIssued) {
@@ -220,18 +221,7 @@ export default function AgentDashboardTab() {
             else if (parentLine === "Health") { totals.ytdHealthApps++; totals.ytdHealthPremium += prem; }
           }
 
-          if (parentLine === "Life") {
-            let earnedThisYear = 0, carryOver = 0;
-            if (pol.status === "issued") {
-              if (isAnnual) { earnedThisYear = prem; carryOver = 0; } else { earnedThisYear = (prem / 12) * (12 - logDate.getMonth()); carryOver = prem - earnedThisYear; }
-              issuedLifeCred += earnedThisYear; carryOverCred += carryOver;
-            } else if (pol.status === "bound" || pol.status === "quoted") {
-              if (pol.status !== "quoted") pendingLifeApps++;
-              if (isAnnual) { earnedThisYear = prem; carryOver = 0; } else { earnedThisYear = (prem / 12) * currentMonthRemaining; carryOver = prem - earnedThisYear; }
-              pendingLifeCred += earnedThisYear; pendingCarryOver += carryOver;
-              if (pol.status === "bound") boundOnlyCarryOver += carryOver;
-            }
-          } else if (parentLine === "Health") {
+          if (parentLine === "Health") {
             if (pol.status === "issued") issuedHealthCred += prem;
             else if (pol.status === "bound" || pol.status === "quoted") pendingHealthCred += prem;
           }
@@ -239,19 +229,7 @@ export default function AgentDashboardTab() {
       });
 
       const baselineMembers = specificOffice ? team.filter((t: any) => t.office_id === specificOffice.id) : team;
-      const baseline = baselineMembers.reduce(
-        (acc: any, m: any) => ({
-          autoApps: acc.autoApps + (Number(m.starting_ytd_auto_apps) || 0),
-          autoPremium: acc.autoPremium + (Number(m.starting_ytd_auto_premium) || 0),
-          fireApps: acc.fireApps + (Number(m.starting_ytd_fire_apps) || 0),
-          firePremium: acc.firePremium + (Number(m.starting_ytd_fire_premium) || 0),
-          lifeApps: acc.lifeApps + (Number(m.starting_ytd_life_apps) || 0),
-          lifePremium: acc.lifePremium + (Number(m.starting_ytd_life_premium) || 0),
-          healthApps: acc.healthApps + (Number(m.starting_ytd_health_apps) || 0),
-          healthPremium: acc.healthPremium + (Number(m.starting_ytd_health_premium) || 0),
-        }),
-        { autoApps: 0, autoPremium: 0, fireApps: 0, firePremium: 0, lifeApps: 0, lifePremium: 0, healthApps: 0, healthPremium: 0 }
-      );
+      const baseline = sumYtdBaselines(baselineMembers, today.getFullYear());
 
       totals.ytdAutoApps += baseline.autoApps;
       totals.ytdFireApps += baseline.fireApps;
@@ -262,7 +240,28 @@ export default function AgentDashboardTab() {
       totals.ytdPremium += baseline.autoPremium + baseline.firePremium + baseline.lifePremium + baseline.healthPremium;
       totals.ytdBound += baseline.autoApps + baseline.fireApps + baseline.lifeApps + baseline.healthApps;
 
-      issuedLifeCred += baseline.lifePremium;
+      // Life credits (utils/lifeCreditsMath.ts): issued Life earns by issued_at and billing frequency; the
+      // bound/quoted pipeline is priced as if it issued this month. From 2027 (AEC 2.0) the year's credits also
+      // include last year's tracked spillover plus each office's manual carryover adjustment.
+      const creditRows = specificOffice ? lifeCreditPolicies.filter((p) => p.office_id === specificOffice.id) : lifeCreditPolicies;
+      const carryoverAdjustment = !aec2Year
+        ? 0
+        : (specificOffice ? [specificOffice] : offices).reduce((s: number, o: any) => s + normalizeAec2Config(o?.aec_v2_config).prior_year_life_credit_carryover, 0);
+      const life = summarizeLifeCredits({
+        policies: [...pols, ...creditRows],
+        year: today.getFullYear(),
+        asOfMonth: today.getMonth() + 1,
+        isLife: (line) => getParentLine(line) === "Life",
+        priorYearCarryoverAdjustment: carryoverAdjustment,
+      });
+      const issuedLifeCred = (aec2Year ? life.total : life.collectedInYear) + baseline.lifePremium;
+      const carryOverCred = life.carryoverIntoNextYear;
+      const pendingLifeCred = life.pendingInYear;
+      const pendingCarryOver = life.pendingCarryover;
+      // Bound-only slice of pendingCarryOver (which otherwise blends 'bound' + 'quoted') - the
+      // "Incl. Bound Policies" sub-line next to the issued-only Secured Balance.
+      const boundOnlyCarryOver = life.boundCarryover;
+      const pendingLifeApps = life.boundCount;
       issuedHealthCred += baseline.healthPremium;
 
       const travelTiers = [
@@ -379,7 +378,26 @@ export default function AgentDashboardTab() {
     }
 
     return { global: globalStats, locations: locationsStats };
-  }, [status, policies, offices, team, agencySettings, officeFilter]);
+  }, [status, policies, lifeCreditPolicies, offices, team, agencySettings, officeFilter]);
+
+  // AEC 2.0 replaces the legacy 3-bucket scorecard from Jan 1, 2027 (calendar year, not plan year).
+  const aec2Scorecards = useMemo(() => {
+    if (status !== "ready") return null;
+    const today = new Date();
+    if (!isAec2Year(today.getFullYear())) return null;
+    const linesDict = agencySettings?.custom_product_lines || DEFAULT_PRODUCT_LINES;
+    const all = buildOfficeAec2Scorecards({
+      year: today.getFullYear(),
+      today,
+      offices,
+      team,
+      policies,
+      lifeCreditPolicies,
+      getParentLine: (line) => resolveParentLine(line, linesDict),
+      ipsTotals,
+    });
+    return officeFilter === "all" ? all : all.filter((s) => s.officeId === officeFilter);
+  }, [status, agencySettings, offices, team, policies, lifeCreditPolicies, ipsTotals, officeFilter]);
 
   // Faithful port of the old revenueOverviewData useMemo (calculateRev),
   // delegating to the same shared utils/revenueEngine.ts helpers so the $
@@ -433,15 +451,7 @@ export default function AgentDashboardTab() {
       });
 
       const nbBaselineMembers = specificOffice ? team.filter((t: any) => t.office_id === specificOffice.id) : team;
-      const nbBaseline = nbBaselineMembers.reduce(
-        (acc: any, m: any) => ({
-          autoPremium: acc.autoPremium + (Number(m.starting_ytd_auto_premium) || 0),
-          firePremium: acc.firePremium + (Number(m.starting_ytd_fire_premium) || 0),
-          lifePremium: acc.lifePremium + (Number(m.starting_ytd_life_premium) || 0),
-          healthPremium: acc.healthPremium + (Number(m.starting_ytd_health_premium) || 0),
-        }),
-        { autoPremium: 0, firePremium: 0, lifePremium: 0, healthPremium: 0 }
-      );
+      const nbBaseline = sumYtdBaselines(nbBaselineMembers, currentYear);
       nbAutoPrem += nbBaseline.autoPremium;
       nbFirePrem += nbBaseline.firePremium;
       nbLifePrem += nbBaseline.lifePremium;
@@ -576,6 +586,7 @@ export default function AgentDashboardTab() {
         agencySettings={agencySettings}
         primaryOffice={offices[0] || null}
         customTargets={revenueCustomTargets}
+        aec2Scorecards={aec2Scorecards}
       />
     </div>
   );

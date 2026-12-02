@@ -86,6 +86,7 @@ interface BaselineAndGoals {
   retentionRateFire: number | "";
   bookSizeLifePremium: number | "";
   bookSizeLifeCount: number | "";
+  retentionRateLife: number | "";
   bookSizeHealthPremium: number | "";
   bookSizeHealthCount: number | "";
   targetAuto: number | "";
@@ -109,6 +110,7 @@ const EMPTY_BASELINE: BaselineAndGoals = {
   retentionRateFire: "",
   bookSizeLifePremium: "",
   bookSizeLifeCount: "",
+  retentionRateLife: "",
   bookSizeHealthPremium: "",
   bookSizeHealthCount: "",
   targetAuto: "",
@@ -131,7 +133,7 @@ const BASELINE_LINES: {
 }[] = [
   { label: "Auto", premium: "bookSizeAutoPremium", count: "bookSizeAutoCount", retention: "retentionRateAuto" },
   { label: "Fire", premium: "bookSizeFirePremium", count: "bookSizeFireCount", retention: "retentionRateFire" },
-  { label: "Life", premium: "bookSizeLifePremium", count: "bookSizeLifeCount", retention: null },
+  { label: "Life", premium: "bookSizeLifePremium", count: "bookSizeLifeCount", retention: "retentionRateLife" },
   { label: "Health", premium: "bookSizeHealthPremium", count: "bookSizeHealthCount", retention: null },
 ];
 
@@ -274,6 +276,7 @@ export default function HistoricalYtdEditor({
           retentionRateFire: s.retentionRateFire,
           bookSizeLifePremium: s.bookSizeLifePremium,
           bookSizeLifeCount: s.bookSizeLifeCount,
+          retentionRateLife: s.retentionRateLife,
           bookSizeHealthPremium: s.bookSizeHealthPremium,
           bookSizeHealthCount: s.bookSizeHealthCount,
           targetAuto: s.targetAuto,
@@ -363,6 +366,7 @@ export default function HistoricalYtdEditor({
         retentionRateFire: baseline.retentionRateFire,
         bookSizeLifePremium: baseline.bookSizeLifePremium,
         bookSizeLifeCount: baseline.bookSizeLifeCount,
+        retentionRateLife: baseline.retentionRateLife,
         bookSizeHealthPremium: baseline.bookSizeHealthPremium,
         bookSizeHealthCount: baseline.bookSizeHealthCount,
       };
