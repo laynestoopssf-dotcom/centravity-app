@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Link2, Loader2, PiggyBank, Plus, Repeat, Trash2, TrendingUp, Users, Wallet, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, Loader2, PiggyBank, Plus, Repeat, Trash2, TrendingUp, Users, Wallet, X } from "lucide-react";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import InfoTooltip from "./ui/InfoTooltip";
 import LogIpsAccountModal, { type IpsRepOption } from "./ips/LogIpsAccountModal";
@@ -55,14 +55,12 @@ export default function IpsProductionTab({
   profile,
   team,
   offices,
-  agencySettings,
   initialOfficeId,
   showToast,
 }: {
   profile: any;
   team: any[];
   offices: { id: string; name: string }[];
-  agencySettings: any;
   initialOfficeId?: string;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
@@ -120,8 +118,6 @@ export default function IpsProductionTab({
   const filtered = useMemo(() => (data ? filterIpsData(data, { officeId: officeFilter, producerId: repFilter }) : null), [data, officeFilter, repFilter]);
   const kpis = useMemo(() => (filtered ? computeIpsKpis(filtered, year, now) : null), [filtered, year, now]);
   const rows = useMemo(() => (filtered ? summarizeAccounts(filtered, year, now).filter((r) => accountRelevantToYear(r.account, year)) : []), [filtered, year, now]);
-  const linkedPolicyIds = useMemo(() => new Set((data?.accounts || []).map((a) => a.linked_policy_id).filter(Boolean) as string[]), [data]);
-  const productLines = useMemo(() => agencySettings?.custom_product_lines || [], [agencySettings]);
   // Mirrors the ips_accounts_delete RLS policy (20261202000000).
   const canDelete = (accountProducerId: string) => isOwnerLevelRole(profile?.role) || accountProducerId === profile?.id;
 
@@ -248,11 +244,6 @@ export default function IpsProductionTab({
                         <tr key={a.id} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40">
                           <td className="px-4 py-3 font-bold text-gray-900 dark:text-slate-100">
                             {a.client_reference}
-                            {a.linked_policy_id && (
-                              <span title="Linked to a VUL Life policy (Life app counted on the policy)" className="ml-2 inline-flex items-center gap-0.5 text-[10px] font-bold text-teal-600">
-                                <Link2 size={11} /> VUL
-                              </span>
-                            )}
                           </td>
                           <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{IPS_ACCOUNT_TYPE_LABELS[a.account_type as IpsAccountType] || a.account_type}</td>
                           <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{teamNameById.get(a.producer_id) || "—"}</td>
@@ -295,9 +286,6 @@ export default function IpsProductionTab({
           defaultOfficeId={officeFilter !== "all" ? officeFilter : profile.office_id || null}
           reps={reps}
           offices={offices}
-          productLines={productLines}
-          linkedPolicyIds={linkedPolicyIds}
-          teamNameById={teamNameById}
           onClose={() => setShowLogModal(false)}
           onSaved={load}
           showToast={showToast}
@@ -421,15 +409,6 @@ function DeleteAccountModal({
               New Money stays intact.
             </span>
           </p>
-          {a.linked_policy_id && (
-            <p className="flex items-start gap-2 p-3 rounded-xl bg-teal-50 text-teal-800 dark:bg-teal-500/10 dark:text-teal-200 text-xs font-semibold">
-              <Link2 size={14} className="shrink-0 mt-0.5" />
-              <span>
-                This account is linked to a VUL Life policy. The linked Life policy in the Data Ledger will NOT be deleted - its Life app stays counted, and
-                it becomes available to link to another IPS account.
-              </span>
-            </p>
-          )}
           <p className="text-xs font-bold text-red-600 dark:text-red-400">This can&apos;t be undone.</p>
         </div>
 

@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import { Loader2, PiggyBank, ShieldAlert, X } from "lucide-react";
 import FormattedNumberInput from "../ui/FormattedNumberInput";
 import InfoTooltip from "../ui/InfoTooltip";
-import { createIpsAccount, fetchLinkableLifePolicies, type LinkableLifePolicy } from "../../utils/ipsApi";
+import { createIpsAccount } from "../../utils/ipsApi";
 import { IPS_ACCOUNT_TYPES, IPS_ACCOUNT_TYPE_LABELS, firstOfMonth, toIsoDate, type IpsAccountType } from "../../utils/ipsMath";
-import { formatDollars } from "../../utils/formatNumber";
 
 // "Log New IPS Account / Funding". One atomic ips_create_account RPC call creates the account, its initial
-// lump-sum deposit and its first monthly schedule. Choosing Account Type = VUL lets the rep link an existing,
-// not-yet-linked Life policy so the Life app (policies row) and the IPS New Money (this account) are each
-// counted once.
+// lump-sum deposit and its first monthly schedule. Variable Universal Life is not an IPS account type: a VUL is
+// logged once as a Life policy and never counts toward IPS New Money or IPS Accounts.
 
 const inputCls =
   "w-full p-2.5 bg-white dark:bg-slate-950 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold text-gray-900 dark:text-slate-100";
@@ -29,9 +27,6 @@ export default function LogIpsAccountModal({
   defaultOfficeId,
   reps,
   offices,
-  productLines,
-  linkedPolicyIds,
-  teamNameById,
   onClose,
   onSaved,
   showToast,
@@ -41,9 +36,6 @@ export default function LogIpsAccountModal({
   defaultOfficeId: string | null;
   reps: IpsRepOption[];
   offices: { id: string; name: string }[];
-  productLines: { name: string; parent: string }[];
-  linkedPolicyIds: Set<string>;
-  teamNameById: Map<string, string>;
   onClose: () => void;
   onSaved: () => void;
   showToast: (msg: string, type?: "success" | "error") => void;
@@ -59,26 +51,8 @@ export default function LogIpsAccountModal({
   // "" = follow the funded month until the user picks a First Draft Month explicitly.
   const [firstDraftChoice, setFirstDraftChoice] = useState("");
   const firstDraftMonth = firstDraftChoice || openedDate.slice(0, 7);
-  const [linkedPolicyId, setLinkedPolicyId] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
-  const [linkable, setLinkable] = useState<LinkableLifePolicy[] | null>(null);
-
-  useEffect(() => {
-    if (accountType !== "vul" || linkable) return;
-    let cancelled = false;
-    fetchLinkableLifePolicies(agencyId, productLines, linkedPolicyIds)
-      .then((rows) => !cancelled && setLinkable(rows))
-      .catch((err) => {
-        console.error("[IPS] linkable Life policies fetch failed", err);
-        if (!cancelled) setLinkable([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [accountType, linkable, agencyId, productLines, linkedPolicyIds]);
-
-  const linkableForRep = useMemo(() => (linkable || []).filter((p) => !producerId || p.user_id === producerId), [linkable, producerId]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,15 +74,13 @@ export default function LogIpsAccountModal({
         initialAmount: initial,
         monthlyAmount: monthly,
         firstDraftMonth: monthly > 0 ? firstOfMonth(firstDraftMonth) : null,
-        linkedPolicyId: accountType === "vul" && linkedPolicyId ? linkedPolicyId : null,
         notes,
       });
       showToast("IPS account logged.", "success");
       onSaved();
       onClose();
     } catch (err: any) {
-      const dupLink = err?.code === "23505";
-      showToast(dupLink ? "That Life policy is already linked to another IPS account." : err?.message || "Could not log the IPS account.", "error");
+      showToast(err?.message || "Could not log the IPS account.", "error");
     } finally {
       setSaving(false);
     }
@@ -148,7 +120,7 @@ export default function LogIpsAccountModal({
             </div>
             <div>
               <label className={labelCls}>Credited Rep</label>
-              <select value={producerId} onChange={(e) => { setProducerId(e.target.value); setLinkedPolicyId(""); }} className={inputCls}>
+              <select value={producerId} onChange={(e) => setProducerId(e.target.value)} className={inputCls}>
                 {reps.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
@@ -192,29 +164,6 @@ export default function LogIpsAccountModal({
             <div>
               <label className={labelCls}>First Draft Month</label>
               <input type="month" min={openedDate.slice(0, 7)} value={firstDraftMonth} onChange={(e) => setFirstDraftChoice(e.target.value)} className={inputCls} />
-            </div>
-          )}
-
-          {accountType === "vul" && (
-            <div className="p-3 rounded-xl border border-teal-200 bg-teal-50/60 dark:bg-teal-500/10 dark:border-teal-500/30">
-              <label className={labelCls}>
-                Link VUL Life Policy (Optional)
-                <InfoTooltip text="Link the Life policy this VUL was written on. The policy keeps its Life app credit; this account adds the IPS New Money. Each policy can only be linked once." />
-              </label>
-              {linkable === null ? (
-                <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400"><Loader2 size={12} className="animate-spin" /> Loading Life policies…</p>
-              ) : linkableForRep.length === 0 ? (
-                <p className="text-xs text-gray-500 dark:text-slate-400">No unlinked bound/issued Life policies for this rep.</p>
-              ) : (
-                <select value={linkedPolicyId} onChange={(e) => setLinkedPolicyId(e.target.value)} className={inputCls}>
-                  <option value="">Don&apos;t link a policy</option>
-                  {linkableForRep.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.product_line} · {formatDollars(p.premium_amount)} · {teamNameById.get(p.user_id) || "Unknown rep"} · {p.status} {(p.issued_at || p.bound_at || "").slice(0, 10)}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
           )}
 

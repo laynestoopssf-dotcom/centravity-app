@@ -55,5 +55,6 @@ export const DEFAULT_STATE_FARM_PRODUCT_LINES: DefaultProductLine[] = [
   // Life Roll-Up
   { name: "Term Life", parent: "Life" },
   { name: "Universal Life", parent: "Life" },
+  { name: "Variable Universal Life", parent: "Life" },
   { name: "Whole Life", parent: "Life" },
 ];

@@ -3897,7 +3897,7 @@ export default function Home() {
         />}
 
         {activeTab === 'ips' && canViewIps && !isBookkeeper && <IpsProductionTab
-          profile={profile} team={team} offices={offices} agencySettings={agencySettings}
+          profile={profile} team={team} offices={offices}
           initialOfficeId={globalOfficeFilter} showToast={showToast}
         />}
 

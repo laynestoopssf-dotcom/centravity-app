@@ -394,7 +394,7 @@ ok(!ownerRes.err, "owner can call it", ownerRes.err?.message);
 const fields = (await as(U.ownerA, () => db.query(`select * from public.ips_office_new_money_totals(2027, '2027-05-10')`))).fields.map((f: any) => f.name);
 eq(fields, ["office_id", "ytd_new_money", "full_year_projected"], "returns ONLY office_id / ytd_new_money / full_year_projected (no client refs, notes, account rows)");
 const ipsData = {
-  accounts: (await db.query<any>(`select id, agency_id, office_id, producer_id, client_reference, account_type, status, opened_date::text, closed_date::text, linked_policy_id, notes from public.ips_accounts where agency_id=$1`, [A])).rows,
+  accounts: (await db.query<any>(`select id, agency_id, office_id, producer_id, client_reference, account_type, status, opened_date::text, closed_date::text, notes from public.ips_accounts where agency_id=$1`, [A])).rows,
   deposits: (await db.query<any>(`select id, account_id, amount::float8 amount, funded_date::text, notes from public.ips_deposits where agency_id=$1`, [A])).rows,
   schedules: (await db.query<any>(`select id, account_id, monthly_amount::float8 monthly_amount, effective_start_month::text, effective_end_month::text from public.ips_contribution_schedules where agency_id=$1`, [A])).rows,
 };

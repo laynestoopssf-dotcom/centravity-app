@@ -8,8 +8,8 @@
 // A month's systematic draft counts from the first day of that month.
 //
 // This is New Money only. Nothing here reads or produces policies rows, so IPS can never touch insurance
-// Bound App counts (Team Scoreboard) or commissions (Team Commissions) - a VUL's Life app is its policies row,
-// its New Money is the linked ips_accounts row, and each is counted exactly once in its own engine.
+// Bound App counts (Team Scoreboard) or commissions (Team Commissions). A Variable Universal Life (VUL) sale is a
+// Life policy only - it never creates an IPS account and never counts toward IPS New Money or IPS Accounts.
 //
 // All dates are 'YYYY-MM-DD' strings and are compared as calendar values (no Date/timezone round-trip), so a
 // draft month can never shift because of the viewer's timezone.
@@ -22,7 +22,6 @@ export const IPS_ACCOUNT_TYPES = [
   "sep_simple_ira",
   "advisory_brokerage",
   "education_529",
-  "vul",
   "other",
 ] as const;
 export type IpsAccountType = (typeof IPS_ACCOUNT_TYPES)[number];
@@ -34,7 +33,6 @@ export const IPS_ACCOUNT_TYPE_LABELS: Record<IpsAccountType, string> = {
   sep_simple_ira: "SEP / SIMPLE IRA",
   advisory_brokerage: "Advisory / Brokerage",
   education_529: "529 Education",
-  vul: "VUL",
   other: "Other",
 };
 
@@ -51,7 +49,6 @@ export interface IpsAccount {
   status: IpsStatus | string;
   opened_date: string;
   closed_date: string | null;
-  linked_policy_id: string | null;
   notes?: string | null;
   created_at?: string;
   updated_at?: string;

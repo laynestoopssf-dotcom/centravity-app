@@ -88,7 +88,7 @@ function LoggerContent() {
 
     const { data: profileRow, error: profileErr } = await supabase
       .from("profiles")
-      .select("id, agency_id, office_id, is_floater, role")
+      .select("id, agency_id, office_id, is_floater")
       .eq("id", session.user.id)
       .maybeSingle();
     if (profileErr || !profileRow) {
@@ -96,11 +96,6 @@ function LoggerContent() {
       setDataStatus("error");
       return;
     }
-
-    // Separate, tolerant read (same as app/dashboard/layout.tsx): a pre-migration database without
-    // profiles.is_registered_rep must only hide the VUL / IPS section, never break the pop-out.
-    const repRes = await supabase.from("profiles").select("is_registered_rep").eq("id", profileRow.id).maybeSingle();
-    const isRegisteredRep = !repRes.error && (repRes.data as { is_registered_rep?: boolean } | null)?.is_registered_rep === true;
 
     const [agencyRes, officesRes, quotedRes] = await Promise.all([
       supabase.from("agencies").select("name, custom_product_lines").eq("id", profileRow.agency_id).maybeSingle(),
@@ -110,7 +105,7 @@ function LoggerContent() {
       // existing quote" here only ever needs to offer up your own open quotes.
       supabase
         .from("policies")
-        .select("id, client_identifier_hash, product_line, premium_amount, payment_cycle, logged_at")
+        .select("id, client_identifier_hash, product_line, premium_amount, payment_cycle, billing_frequency, logged_at")
         .eq("agency_id", profileRow.agency_id)
         .eq("user_id", profileRow.id)
         .eq("status", "quoted")
@@ -123,7 +118,7 @@ function LoggerContent() {
     if (quotedRes.error) console.error("[logger] quoted-pipeline fetch failed:", quotedRes.error);
 
     setPopoutData({
-      profile: { ...profileRow, is_registered_rep: isRegisteredRep },
+      profile: profileRow,
       agencySettings: agencyRes.data || null,
       offices: officesRes.data || [],
       quotedPipeline: quotedRes.data || [],

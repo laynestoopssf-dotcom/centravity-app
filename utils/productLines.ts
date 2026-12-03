@@ -45,7 +45,7 @@ export const resolveLifeSubType = (productLine: string): LifeSubType => {
 // "Medicare Supp/Medigap") pays the Medicare rate; every other Health parent line — including a
 // bare legacy "Health" product — is Health (Base). Logging UI injects "Medicare Supplemental"
 // into the Health product dropdown when the agency's custom catalog doesn't already have a
-// medicare-matching line (see ensureHealthProductOptions).
+// medicare-matching line (see ensureProductOptions).
 export type HealthSubType = 'base' | 'medicare';
 
 export const MEDICARE_SUPPLEMENTAL_PRODUCT_NAME = 'Medicare Supplemental';
@@ -55,19 +55,28 @@ export const resolveHealthSubType = (productLine: string): HealthSubType => {
   return (normalized.includes('medicare') || normalized.includes('medigap')) ? 'medicare' : 'base';
 };
 
-/** Health product-dropdown options: agency catalog first, plus Medicare Supplemental if missing. */
-export const ensureHealthProductOptions = (
+// Variable Universal Life is strictly a Life product: one Life app, Life PIF, Net Paid for Life and Life
+// premium credits by its billing frequency - never IPS New Money. The name contains "Life", so
+// resolveParentLine's fallback rolls it up to Life even for an agency whose catalog predates it, and
+// resolveLifeSubType pays it the Term rate like every non-Whole Life line.
+export const VARIABLE_UNIVERSAL_LIFE_PRODUCT_NAME = 'Variable Universal Life';
+
+export const isVariableUniversalLife = (productLine: string): boolean =>
+  /variable\s+universal|\bvul\b/i.test(productLine || '');
+
+/** Product-dropdown options for a Category: agency catalog first, plus Medicare Supplemental (Health) or
+ * Variable Universal Life (Life) when the catalog doesn't already have one. */
+export const ensureProductOptions = (
   lines: { name: string; parent: string }[] | null | undefined,
   parentCategory: string
 ): { name: string; parent: string }[] => {
   const available = (lines || []).filter((l) => l.parent === parentCategory);
-  if (parentCategory !== 'Health') {
-    return available.length > 0 ? available : [{ name: parentCategory, parent: parentCategory }];
-  }
-  const hasMedicare = available.some((l) => resolveHealthSubType(l.name) === 'medicare');
-  const result = available.length > 0 ? [...available] : [{ name: 'Health', parent: 'Health' }];
-  if (!hasMedicare) {
+  const result = available.length > 0 ? [...available] : [{ name: parentCategory, parent: parentCategory }];
+  if (parentCategory === 'Health' && !available.some((l) => resolveHealthSubType(l.name) === 'medicare')) {
     result.push({ name: MEDICARE_SUPPLEMENTAL_PRODUCT_NAME, parent: 'Health' });
+  }
+  if (parentCategory === 'Life' && !available.some((l) => isVariableUniversalLife(l.name))) {
+    result.push({ name: VARIABLE_UNIVERSAL_LIFE_PRODUCT_NAME, parent: 'Life' });
   }
   return result;
 };

@@ -8,8 +8,10 @@ import { computeIpsKpis, fullYearWindow, newMoneyInWindow, accountDraftForMonth,
 import { splitFirstYearPremium, computeLifePremiumCredits, BILLING_FREQUENCIES } from "../../utils/lifeCreditsMath.ts";
 import { canAccessIps } from "../../utils/roles.ts";
 
-const MIGRATION = fileURLToPath(new URL("../../supabase/migrations/20261201000000_add_ips_and_life_billing.sql", import.meta.url));
-const sql = fs.readFileSync(MIGRATION, "utf8").replace(/create extension if not exists pgcrypto;/gi, "");
+const readMig = (name: string) => fs.readFileSync(fileURLToPath(new URL(`../../supabase/migrations/${name}`, import.meta.url)), "utf8").replace(/create extension if not exists pgcrypto;/gi, "");
+const sql = readMig("20261201000000_add_ips_and_life_billing.sql");
+const M_DELETE = readMig("20261202000000_scope_ips_account_delete.sql");
+const M_REMOVE_VUL = readMig("20261203000000_remove_vul_from_ips.sql");
 
 let pass = 0, fail = 0;
 const ok = (cond: boolean, label: string, extra = "") => {
@@ -69,6 +71,27 @@ if (process.env.PHASE3 === "1") {
   console.log("  (PHASE3=1: 20261201020000 applied on top)");
 }
 
+// Delete-scope + VUL removal (forward migrations). Capture the delete policy before/after the delete migration.
+const deleteQual = async () => (await db.query<{ q: string }>(`select qual q from pg_policies where tablename='ips_accounts' and policyname='ips_accounts_delete'`)).rows[0]?.q;
+const qualV1 = await deleteQual();
+await db.exec("begin;\n" + M_DELETE + "\ncommit;");
+const snapD = await snapshot();
+const qualV2 = await deleteQual();
+await db.exec("begin;\n" + M_DELETE + "\ncommit;");
+ok(snapD === (await snapshot()) && qualV2 === (await deleteQual()), "20261202000000 applies twice; schema identical (idempotent)");
+ok(!qualV1.includes("user_is_agency_owner_admin") && qualV2.includes("user_is_agency_owner_admin") && qualV2.includes("producer_id = auth.uid()"),
+  "ips_accounts_delete now requires owner/admin or producer_id = auth.uid()", qualV2);
+
+await db.exec("begin;\n" + M_REMOVE_VUL + "\ncommit;");
+const snapV = await snapshot();
+await db.exec("begin;\n" + M_REMOVE_VUL + "\ncommit;");
+ok(snapV === (await snapshot()), "20261203000000 applies twice; schema identical (idempotent)");
+ok(!(await db.query<{ e: boolean }>(`select exists (select 1 from information_schema.columns where table_schema='public' and table_name='ips_accounts' and column_name='linked_policy_id') e`)).rows[0].e,
+  "ips_accounts.linked_policy_id is gone");
+ok(!(await db.query<{ e: boolean }>(`select pg_get_constraintdef(oid) like '%vul%' e from pg_constraint where conname='ips_accounts_account_type_check'`)).rows[0].e,
+  "ips_accounts_account_type_check no longer allows 'vul'");
+eq((await db.query<{ n: number }>(`select count(*)::int n from pg_policies where tablename like 'ips_%'`)).rows[0].n, 12, "still 12 ips_* policies after VUL removal");
+
 // Supabase's default table grants for `authenticated` - RLS is the only thing gating rows.
 await db.exec(`
   grant usage on schema public, auth to authenticated;
@@ -98,12 +121,12 @@ const tryQ = async (q: string, params: unknown[] = []) => {
   try { return { rows: (await db.query<Record<string, unknown>>(q, params)).rows, err: null as null | { code?: string; message: string } }; }
   catch (e: any) { return { rows: [] as Record<string, unknown>[], err: { code: e.code, message: e.message } }; }
 };
-const createAccount = (args: { office?: string; producer: string; ref: string; type: string; opened: string; lump: number; monthly: number; first?: string | null; link?: string | null }) =>
-  tryQ(`select public.ips_create_account($1,$2,$3,$4,$5::date,$6,$7,$8::date,$9,null) id`, [args.office ?? OFF_A, args.producer, args.ref, args.type, args.opened, args.lump, args.monthly, args.first ?? null, args.link ?? null]);
+const createAccount = (args: { office?: string; producer: string; ref: string; type: string; opened: string; lump: number; monthly: number; first?: string | null }) =>
+  tryQ(`select public.ips_create_account($1,$2,$3,$4,$5::date,$6,$7,$8::date,$9) id`, [args.office ?? OFF_A, args.producer, args.ref, args.type, args.opened, args.lump, args.monthly, args.first ?? null, null]);
 
 /** Same shape PostgREST returns to utils/ipsApi.ts fetchIpsData (dates as 'YYYY-MM-DD' strings). */
 async function loadIps(agency: string): Promise<IpsData> {
-  const accounts = (await db.query<any>(`select id, agency_id, office_id, producer_id, client_reference, account_type, status, opened_date::text, closed_date::text, linked_policy_id, notes from public.ips_accounts where agency_id=$1`, [agency])).rows;
+  const accounts = (await db.query<any>(`select id, agency_id, office_id, producer_id, client_reference, account_type, status, opened_date::text, closed_date::text, notes from public.ips_accounts where agency_id=$1`, [agency])).rows;
   const deposits = (await db.query<any>(`select id, account_id, amount::float8 amount, funded_date::text, notes from public.ips_deposits where agency_id=$1`, [agency])).rows;
   const schedules = (await db.query<any>(`select id, account_id, monthly_amount::float8 monthly_amount, effective_start_month::text, effective_end_month::text from public.ips_contribution_schedules where agency_id=$1`, [agency])).rows;
   return { accounts, deposits, schedules };
@@ -171,7 +194,7 @@ for (const f of BILLING_FREQUENCIES) {
   eq(got.map((s) => s.carryover), expectedInYear[f].map((v) => P - v), `${f.padEnd(11)} carryover by issue month`);
   ok(got.every((s) => s.inYear + s.carryover === P), `${f.padEnd(11)} in-year + carryover === P exactly for all 12 months`);
 }
-const isLife = (line: string) => line === "Life" || line === "Term Life" || line === "Whole Life";
+const isLife = (line: string) => line === "Life" || line === "Term Life" || line === "Whole Life" || line === "Variable Universal Life" || /\bvul\b/i.test(line);
 const lifePolicies = [
   { premium_amount: 1200, billing_frequency: "monthly", issued_at: "2026-04-15T12:00:00", product_line: "Term Life" }, // 900 / 300
   { premium_amount: 2400, billing_frequency: "quarterly", issued_at: "2026-08-10T12:00:00", product_line: "Whole Life" }, // q=2: 1200 / 1200
@@ -193,17 +216,35 @@ eq(bfDefault, "annual", "DB: legacy/unspecified policies default billing_frequen
 eq((await tryQ(`insert into public.policies(agency_id, product_line, billing_frequency) values ($1,'Life','weekly')`, [A])).err?.code, "23514", "DB: billing_frequency 'weekly' rejected by check constraint");
 eq((await tryQ(`insert into public.policies(agency_id, product_line, billing_frequency) values ($1,'Life',null)`, [A])).err?.code, "23502", "DB: billing_frequency NOT NULL");
 
+// VUL is Life only: billing modes feed Life Premium Credits / Net Paid for Life; IPS New Money stays $0.
+const vulLifePolicies = [
+  { premium_amount: 1200, billing_frequency: "monthly", issued_at: "2026-03-01T12:00:00", product_line: "Variable Universal Life", status: "issued" }, // m=3: 1000 / 200
+  { premium_amount: 2400, billing_frequency: "annual", issued_at: "2026-06-15T12:00:00", product_line: "VUL", status: "issued" }, // 2400 / 0
+];
+const vulCredits = computeLifePremiumCredits({ policies: vulLifePolicies, year: 2026, isLife });
+eq([vulCredits.collectedInYear, vulCredits.carryoverIntoNextYear, vulCredits.issuedPolicyCount, vulCredits.total], [3400, 200, 2, 3400],
+  "VUL Life policies: Monthly $1,200 (Mar → $1,000 in-year) + Annual $2,400 = $3,400 Life Premium Credits, $200 carryover");
+const vulInto27 = computeLifePremiumCredits({ policies: vulLifePolicies, year: 2027, isLife });
+eq([vulInto27.carryoverIntoYear, vulInto27.collectedInYear, vulInto27.total], [200, 0, 200], "VUL Monthly carryover lands in 2027; Annual contributes $0 more");
+const ipsBeforeVulPolicy = newMoneyInWindow(await loadIps(A), fullYearWindow(2026)).total;
+await db.query(`insert into public.policies(agency_id, user_id, product_line, status, premium_amount, payment_cycle, billing_frequency)
+  values ($1,$2,'Variable Universal Life','issued',1200,'monthly','monthly')`, [A, U.repA]);
+eq(newMoneyInWindow(await loadIps(A), fullYearWindow(2026)).total, ipsBeforeVulPolicy,
+  "logging a VUL Life policy leaves IPS New Money unchanged (no ips_accounts row)");
+eq((await tryQ(`insert into public.ips_accounts(agency_id, producer_id, client_reference, account_type, opened_date) values ($1,$2,'x','vul','2026-01-01')`, [A, U.repA])).err?.code, "23514",
+  "DB CHECK rejects account_type = 'vul'");
+eq((await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "Should Fail", type: "vul", opened: "2026-05-01", lump: 10, monthly: 0 }))).err?.code, "23514",
+  "ips_create_account with account_type 'vul' is rejected by the CHECK constraint");
+
 // ===================================================================================================
 console.log("\n(c) IPS access gating (RLS + RPCs + Registered Rep flag)");
 // Seed agency B data as its owner, and a second agency A account.
 const bAcct = await as(U.ownerB, () => createAccount({ office: OFF_B, producer: U.ownerB, ref: "B Household", type: "traditional_ira", opened: "2026-03-01", lump: 1000, monthly: 100 }));
 ok(!bAcct.err, "agency B owner creates an account in B", bAcct.err?.message);
 const bId = bAcct.rows[0]?.id as string;
-const aAcct = await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "VUL Household", type: "vul", opened: "2026-05-01", lump: 2000, monthly: 0, link: LIFE_POLICY_A }));
-ok(!aAcct.err, "agency A owner creates a VUL account linked to a Life policy", aAcct.err?.message);
+const aAcct = await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "RepA Extra", type: "other", opened: "2026-05-01", lump: 2000, monthly: 0 }));
+ok(!aAcct.err, "agency A owner creates a lump-sum IPS account credited to repA", aAcct.err?.message);
 const aId = aAcct.rows[0]?.id as string;
-const dupLink = await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "Dup", type: "vul", opened: "2026-05-01", lump: 10, monthly: 0, link: LIFE_POLICY_A }));
-eq(dupLink.err?.code, "23505", "same Life policy can't be linked to a second IPS account");
 
 const counts = (uid: string) => as(uid, async () => {
   const r = await db.query<any>(`select (select count(*) from public.ips_accounts)::int a, (select count(*) from public.ips_deposits)::int d, (select count(*) from public.ips_contribution_schedules)::int s`);
@@ -255,19 +296,7 @@ eq([gate("producer"), gate("manager"), gate("service"), gate("bookkeeper"), gate
   [false, false, false, false, false, false, false], "canAccessIps: producer, manager, service, bookkeeper (even flagged), archived rep, null -> false");
 
 // ===================================================================================================
-console.log("\n(d) Delete IPS account (20261202000000_scope_ips_account_delete.sql)");
-const M_DELETE = fs.readFileSync(fileURLToPath(new URL("../../supabase/migrations/20261202000000_scope_ips_account_delete.sql", import.meta.url)), "utf8");
-const deleteQual = async () => (await db.query<{ q: string }>(`select qual q from pg_policies where tablename='ips_accounts' and policyname='ips_accounts_delete'`)).rows[0]?.q;
-const qualV1 = await deleteQual();
-await db.exec("begin;\n" + M_DELETE + "\ncommit;");
-const snapD = await snapshot();
-const qualV2 = await deleteQual();
-await db.exec("begin;\n" + M_DELETE + "\ncommit;");
-ok(snapD === (await snapshot()) && qualV2 === (await deleteQual()), "20261202000000 applies twice; schema identical (idempotent)");
-ok(!qualV1.includes("user_is_agency_owner_admin") && qualV2.includes("user_is_agency_owner_admin") && qualV2.includes("producer_id = auth.uid()"),
-  "ips_accounts_delete now requires owner/admin or producer_id = auth.uid()", qualV2);
-eq((await db.query<{ n: number }>(`select count(*)::int n from pg_policies where tablename like 'ips_%'`)).rows[0].n, 12, "still 12 ips_* policies (replaced in place, nothing added)");
-
+console.log("\n(d) Delete IPS account (scoped DELETE from 20261202000000; VUL linking removed by 20261203000000)");
 const r2Test = await as(U.rep2A, () => createAccount({ producer: U.rep2A, ref: "Rep2 Test", type: "roth_ira", opened: "2026-02-03", lump: 700, monthly: 50, first: "2026-02-01" }));
 const r2Mistake = await as(U.rep2A, () => createAccount({ producer: U.rep2A, ref: "Rep2 Mistake", type: "other", opened: "2026-04-01", lump: 300, monthly: 0 }));
 ok(!r2Test.err && !r2Mistake.err, "second Registered Rep logs two accounts of their own", r2Test.err?.message || r2Mistake.err?.message);
@@ -278,44 +307,44 @@ const del = (uid: string, id: string, agency = A) => as(uid, () => tryQ(`delete 
 const childCounts = async (id: string) => (await db.query<{ d: number; s: number }>(
   `select (select count(*) from public.ips_deposits where account_id=$1)::int d, (select count(*) from public.ips_contribution_schedules where account_id=$1)::int s`, [id])).rows[0];
 const policyRow = async () => (await db.query<{ j: unknown }>(`select to_jsonb(p) j from public.policies p where id = $1`, [LIFE_POLICY_A])).rows[0]?.j;
+const lifeBefore = await policyRow();
 
 const dataBefore = await loadIps(A);
 const nmBefore = newMoneyInWindow(dataBefore, fullYearWindow(2026));
 const kBefore = computeIpsKpis(dataBefore, 2026, new Date(2026, 11, 15));
 eq([nmBefore.lumpSum, nmBefore.systematic, nmBefore.total], [5000 + 2000 + 700 + 300, 3000 + 11 * 50, 11550],
-  "2026 New Money before: Roth 8000 + VUL 2000 + Rep2 Test 700 + 11x50 + Rep2 Mistake 300 = 11,550");
-const vulChildren = await childCounts(aId);
-ok(vulChildren.d > 0, `VUL account has children to cascade (${vulChildren.d} deposit, ${vulChildren.s} schedules)`);
-const lifeBefore = await policyRow();
+  "2026 New Money before: Roth 8000 + RepA Extra 2000 + Rep2 Test 700 + 11x50 + Rep2 Mistake 300 = 11,550");
+const extraChildren = await childCounts(aId);
+ok(extraChildren.d > 0, `RepA Extra has children to cascade (${extraChildren.d} deposit, ${extraChildren.s} schedules)`);
 
 for (const who of ["rep2A", "managerA", "producerA", "bookkeeperA", "archivedRepA"] as const) {
   eq((await del(U[who], aId)).rows.length, 0, `${who.padEnd(12)} can't delete repA's account (0 rows -> deleteIpsAccount throws)`);
 }
 eq((await del(U.ownerB, aId)).rows.length, 0, "agency B owner can't delete agency A's account");
 eq((await del(U.repA, bId, B)).rows.length, 0, "agency A rep can't delete agency B's account");
-ok(!!(await tryQ(`select 1 from public.ips_accounts where id=$1`, [aId])).rows.length, "repA's VUL account still exists after every denied attempt");
+ok(!!(await tryQ(`select 1 from public.ips_accounts where id=$1`, [aId])).rows.length, "repA's Extra account still exists after every denied attempt");
 
-eq((await del(U.repA, aId)).rows.length, 1, "repA deletes their own (VUL-linked) account");
+eq((await del(U.repA, aId)).rows.length, 1, "repA deletes their own account");
 eq(await childCounts(aId), { d: 0, s: 0 }, "its deposits and contribution schedules cascaded away");
-eq(await policyRow(), lifeBefore, "linked VUL Life policy row is intact and unchanged in policies");
+eq(await policyRow(), lifeBefore, "unrelated Life policy row is intact and unchanged in policies");
 eq((await del(U.repA, aId)).rows.length, 0, "deleting it again matches 0 rows (deleteIpsAccount reports it instead of a silent success)");
 
 const dataAfter = await loadIps(A);
 const nmAfter = newMoneyInWindow(dataAfter, fullYearWindow(2026));
 const kAfter = computeIpsKpis(dataAfter, 2026, new Date(2026, 11, 15));
 ok(!dataAfter.accounts.some((x) => x.id === aId), "account gone from the IPS list fetch");
-eq([nmAfter.lumpSum, nmAfter.total], [nmBefore.lumpSum - 2000, nmBefore.total - 2000], "2026 New Money recalculates without the VUL's $2,000 lump sum");
+eq([nmAfter.lumpSum, nmAfter.total], [nmBefore.lumpSum - 2000, nmBefore.total - 2000], "2026 New Money recalculates without RepA Extra's $2,000 lump sum");
 eq([kAfter.ytd.total, kAfter.fullYear.total, kAfter.accountsOpenedYtd], [kBefore.ytd.total - 2000, kBefore.fullYear.total - 2000, kBefore.accountsOpenedYtd - 1],
   "KPI cards: YTD and full-year pacing drop by $2,000, accounts funded by 1");
 
-const relink = await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "VUL Relinked", type: "vul", opened: "2026-05-01", lump: 2000, monthly: 0, link: LIFE_POLICY_A }));
-ok(!relink.err, "the Life policy can be linked to a new IPS account again", relink.err?.message);
+const replacement = await as(U.ownerA, () => createAccount({ producer: U.repA, ref: "RepA Replacement", type: "other", opened: "2026-05-01", lump: 2000, monthly: 0 }));
+ok(!replacement.err, "owner can log a replacement IPS account for the same rep", replacement.err?.message);
 
 eq((await del(U.rep2A, r2MistakeId)).rows.length, 1, "rep2A deletes their own mistaken account");
 eq((await del(U.adminA, r2TestId)).rows.length, 1, "admin deletes a rep's account");
 eq(await childCounts(r2TestId), { d: 0, s: 0 }, "...its deposit and schedule cascaded too");
-eq((await del(U.ownerA, relink.rows[0]?.id as string)).rows.length, 1, "owner deletes a rep's account");
-eq(await policyRow(), lifeBefore, "Life policy still intact after its second linked account is deleted");
+eq((await del(U.ownerA, replacement.rows[0]?.id as string)).rows.length, 1, "owner deletes a rep's account");
+eq(await policyRow(), lifeBefore, "Life policy still intact after IPS deletes (VUL never linked)");
 
 const dataFinal = await loadIps(A);
 eq(dataFinal.accounts.map((x) => x.client_reference), ["Roth Household"], "agency A is left with only the Roth account");

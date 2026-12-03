@@ -1,5 +1,4 @@
 import { supabase } from "./supabase";
-import { resolveParentLine } from "./productLines";
 import type { IpsAccount, IpsAccountType, IpsData, IpsDeposit, IpsSchedule, IpsStatus } from "./ipsMath";
 
 // =============================================================================
@@ -48,7 +47,6 @@ export interface CreateIpsAccountInput {
   monthlyAmount: number;
   /** 'YYYY-MM-01'; defaults to the opened month server-side. */
   firstDraftMonth?: string | null;
-  linkedPolicyId?: string | null;
   notes?: string | null;
 }
 
@@ -62,7 +60,6 @@ export async function createIpsAccount(input: CreateIpsAccountInput): Promise<st
     p_initial_amount: input.initialAmount || 0,
     p_monthly_amount: input.monthlyAmount || 0,
     p_first_draft_month: input.firstDraftMonth || null,
-    p_linked_policy_id: input.linkedPolicyId || null,
     p_notes: input.notes || null,
   });
   if (error) rethrow(error);
@@ -100,8 +97,7 @@ export async function setIpsAccountStatus(accountId: string, status: IpsStatus, 
 }
 
 /**
- * Permanently deletes an IPS account; its deposits and contribution schedules cascade with it. A linked VUL Life
- * policy is not touched. RLS (20261202000000) lets owner/admin delete any account in the agency and a Registered
+ * Permanently deletes an IPS account; its deposits and contribution schedules cascade with it. RLS (20261202000000) lets owner/admin delete any account in the agency and a Registered
  * Rep only accounts credited to them - a rejected delete matches 0 rows with no error, hence the check.
  */
 export async function deleteIpsAccount(accountId: string, agencyId: string) {
@@ -115,35 +111,6 @@ export async function deleteIpsAccount(accountId: string, agencyId: string) {
   if (!data?.length) {
     throw new Error("This IPS account wasn't deleted. It may already be gone, or it's credited to another rep (only an owner or admin can delete those).");
   }
-}
-
-export interface LinkableLifePolicy {
-  id: string;
-  user_id: string;
-  product_line: string;
-  premium_amount: number;
-  status: string;
-  bound_at: string | null;
-  issued_at: string | null;
-}
-
-/** Bound/issued Life policies in the agency that no IPS account links to yet (VUL dual-credit picker). */
-export async function fetchLinkableLifePolicies(
-  agencyId: string,
-  productLines: { name: string; parent: string }[],
-  linkedPolicyIds: Set<string>
-): Promise<LinkableLifePolicy[]> {
-  const { data, error } = await supabase
-    .from("policies")
-    .select("id, user_id, product_line, premium_amount, status, bound_at, issued_at")
-    .eq("agency_id", agencyId)
-    .in("status", ["bound", "issued"])
-    .order("bound_at", { ascending: false })
-    .limit(2000);
-  if (error) throw error;
-  return ((data || []) as LinkableLifePolicy[]).filter(
-    (p) => resolveParentLine(p.product_line, productLines) === "Life" && !linkedPolicyIds.has(p.id)
-  );
 }
 
 export async function setProfileRegisteredRep(profileId: string, value: boolean) {
