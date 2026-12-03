@@ -7,7 +7,9 @@ import type { Aec2OfficeScorecard } from "../utils/aec2Math";
 
 // aec2Scorecards is non-null from calendar year 2027 (AEC 2.0); through Dec 31, 2026 the legacy 3-bucket
 // scorecard below stays exactly as it was.
-export default function RevenueTab({ revenueOverviewData, agencySettings, primaryOffice, customTargets, aec2Scorecards }: any) {
+export default function RevenueTab({ revenueOverviewData, agencySettings, primaryOffice, customTargets, aec2Scorecards, ipsLicensing }: any) {
+  const ipsOn = !!ipsLicensing?.productionUnlocked;
+  const vulOn = !!ipsLicensing?.vulSplit;
   const isAec2 = Array.isArray(aec2Scorecards);
   const money = (n: any) => {
     const v = Number(n);
@@ -36,6 +38,12 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
     pncRenRev = 0,
     lifeHealthRenRev = 0,
     totalAgencyRev = 0,
+    pncRev = 0,
+    lifeRev = 0,
+    vulRev = 0,
+    ipsUpfrontRev = 0,
+    ipsOngoingRev = 0,
+    ipsExistingBookRev = 0,
   } = revenueOverviewData?.global || {};
 
   return (
@@ -73,6 +81,39 @@ export default function RevenueTab({ revenueOverviewData, agencySettings, primar
                <p className="text-xl font-bold">${money(lifeHealthRenRev)}</p>
              </div>
           </div>
+          {(ipsOn || vulOn) && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4 border-t border-emerald-800/50 pt-4">
+              <div>
+                <p className="text-xs text-emerald-300 font-semibold mb-1 uppercase">P&amp;C</p>
+                <p className="text-lg font-bold">${money(pncRev)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-emerald-300 font-semibold mb-1 uppercase flex items-center gap-1">
+                  Life &amp; Health{vulOn ? " (incl. VUL)" : ""}
+                  {vulOn && <InfoTooltip text={`VUL is paid on the target / excess split as premium is collected: $${money(vulRev)} so far this year. It's excluded from the base Life rate so it's never counted twice.`} />}
+                </p>
+                <p className="text-lg font-bold">${money(lifeRev)}</p>
+              </div>
+              {ipsOn && (
+                <>
+                  <div>
+                    <p className="text-xs text-emerald-300 font-semibold mb-1 uppercase flex items-center gap-1">
+                      IPS Upfront
+                      <InfoTooltip text="Year-to-date upfront commission on IPS purchases (lump sums and monthly drafts), from Settings → IPS & Securities." />
+                    </p>
+                    <p className="text-lg font-bold">${money(ipsUpfrontRev)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-emerald-300 font-semibold mb-1 uppercase flex items-center gap-1">
+                      IPS Ongoing &amp; Advisory
+                      <InfoTooltip text={`Year-to-date trails and advisory fees on IPS accounts logged here, plus $${money(ipsExistingBookRev)}/yr from the existing books in Settings → IPS & Securities. Each dollar is counted once.`} />
+                    </p>
+                    <p className="text-lg font-bold">${money(ipsOngoingRev)}</p>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {agencySettings?.target_vc_active && (

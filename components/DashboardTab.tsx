@@ -766,7 +766,7 @@ export default function DashboardTab({
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
-      {/* PROGRESSIVE SETUP — dismissible checklist for the 3 things onboarding
+      {/* GUIDED SETUP — dismissible checklist for the 3 things onboarding
           intentionally leaves for later (agency timezone, per-producer daily
           targets, comp plans). Sits at the very top, above everything else on
           the Scoreboard including the revenue/activity chart further down.

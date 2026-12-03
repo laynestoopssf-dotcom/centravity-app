@@ -1,5 +1,5 @@
 // =============================================================================
-// Default product-line catalog for brand-new State Farm agencies.
+// Default product-line catalog for brand-new agencies.
 // -----------------------------------------------------------------------------
 // Single source of truth, written into agencies.custom_product_lines in the
 // EXACT { name, parent } shape Settings -> Custom Product Lines writes when
@@ -23,7 +23,7 @@
 //
 // This REPLACES the generic 5-line fallback (DEFAULT_LINES in
 // SettingsTab.tsx / DEFAULT_PRODUCT_LINES elsewhere) entirely rather than
-// supplementing it - a State Farm agency writes "Added Auto"/"Raw New Auto",
+// supplementing it - an agency on this catalog writes "Added Auto"/"Raw New Auto",
 // never a bare generic "Auto" line, so there's no reason to also seed the
 // generic placeholder names alongside the real catalog.
 // =============================================================================
@@ -32,7 +32,7 @@ export interface DefaultProductLine {
   parent: "Auto" | "Fire" | "Commercial" | "Health" | "Life";
 }
 
-export const DEFAULT_STATE_FARM_PRODUCT_LINES: DefaultProductLine[] = [
+export const DEFAULT_AGENCY_PRODUCT_LINES: DefaultProductLine[] = [
   // Auto Roll-Up
   { name: "Added Auto", parent: "Auto" },
   { name: "Raw New Auto", parent: "Auto" },

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../../utils/supabase";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
+import { resolveIpsLicensing } from "../../utils/ipsCommissionMath";
 import { DashboardShellContext, type DashboardTabId } from "../../components/dashboard/DashboardShellContext";
 import DashboardSidebar, { type DashboardSidebarPermissions } from "../../components/dashboard/DashboardSidebar";
 import DashboardTopHeader, { type DashboardShellUser } from "../../components/dashboard/DashboardTopHeader";
@@ -163,6 +164,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return;
     }
 
+    // Separate, tolerant read like is_registered_rep above: missing IPS licensing columns only hide the IPS tab.
+    const { data: ipsRow, error: ipsError } = await supabase
+      .from("agencies")
+      .select("ips_enabled, ips_license_series_6_63, ips_license_variable_products, ips_license_advisory_65")
+      .eq("id", profileRow.agency_id)
+      .maybeSingle();
+    if (ipsError) console.error("[DashboardLayout] IPS licensing read failed - hiding IPS Production", ipsError);
+    const ipsUnlocked = !ipsError && resolveIpsLicensing(ipsRow).productionUnlocked;
+
     // Mirrors app/dashboard/page.tsx's own permission derivation exactly
     // (userRoleConfig lookup + fallbacks) — see that file if this ever
     // needs to change, and change both together.
@@ -213,7 +223,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         // components/AgentDashboardTab.tsx's header comment for why.
         isOwner: profileRow.role === "owner",
         isBookkeeper,
-        canViewIps: canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
+        canViewIps: ipsUnlocked && canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
       },
     });
   }, []);

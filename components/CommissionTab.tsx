@@ -7,6 +7,7 @@ import { encryptIdentifierForAgency, decryptIdentifier } from '../utils/e2ee';
 import IdentifierChip from './ui/IdentifierChip';
 import ProfileAvatar from './ui/ProfileAvatar';
 import { formatDollars } from '../utils/formatNumber';
+import IpsCommissionsPanel from './commission/IpsCommissionsPanel';
 
 // manual_bonuses.client_description is a single `text` column (see
 // 20260901040000_manual_bonuses_freeform_description.sql), but AES-GCM needs both the
@@ -395,6 +396,8 @@ export default function CommissionTab({
             </div>
           )}
 
+          <IpsCommissionsPanel mode="team" profile={profile} team={team} agencySettings={agencySettings} commissionMonth={commissionMonth} />
+
           {/* INDIVIDUAL PRODUCER TILES — owner/admin excluded (see Owner Production callout above) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {producerTeam.map((member: any) => {
@@ -525,6 +528,8 @@ export default function CommissionTab({
               <p className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mt-1">Pre-Tax Total</p>
             </div>
           </div>
+
+          <IpsCommissionsPanel mode="member" profile={profile} team={team} member={activeProfile} agencySettings={agencySettings} commissionMonth={commissionMonth} />
 
           {/* MIDDLE SECTION: BREAKDOWNS & SPIFFS */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

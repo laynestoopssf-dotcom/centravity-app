@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import type { IpsAccount, IpsAccountType, IpsData, IpsDeposit, IpsSchedule, IpsStatus } from "./ipsMath";
+import type { IpsCompSchedule } from "./ipsCommissionMath";
 
 // =============================================================================
 // The ONLY module that reads or writes the ips_* tables. Callers must already have passed canAccessIps()
@@ -21,7 +22,7 @@ function rethrow(error: { code?: string; message?: string } | null): never {
 export async function fetchIpsData(agencyId: string): Promise<IpsData> {
   const [a, d, s] = await Promise.all([
     supabase.from("ips_accounts").select("*").eq("agency_id", agencyId).order("opened_date", { ascending: false }).limit(20000),
-    supabase.from("ips_deposits").select("id, account_id, amount, funded_date, notes").eq("agency_id", agencyId).limit(100000),
+    supabase.from("ips_deposits").select("id, account_id, amount, funded_date, notes, custom_upfront_rate").eq("agency_id", agencyId).limit(100000),
     supabase
       .from("ips_contribution_schedules")
       .select("id, account_id, monthly_amount, effective_start_month, effective_end_month")
@@ -48,6 +49,12 @@ export interface CreateIpsAccountInput {
   /** 'YYYY-MM-01'; defaults to the opened month server-side. */
   firstDraftMonth?: string | null;
   notes?: string | null;
+  /** Defaults from the account type server-side. */
+  compSchedule?: IpsCompSchedule | null;
+  /** Percent overrides; null = schedule. */
+  customUpfrontRate?: number | null;
+  customAnnualTrailRate?: number | null;
+  nonCommissionableAmount?: number;
 }
 
 export async function createIpsAccount(input: CreateIpsAccountInput): Promise<string> {
@@ -61,20 +68,54 @@ export async function createIpsAccount(input: CreateIpsAccountInput): Promise<st
     p_monthly_amount: input.monthlyAmount || 0,
     p_first_draft_month: input.firstDraftMonth || null,
     p_notes: input.notes || null,
+    p_comp_schedule: input.compSchedule || null,
+    p_custom_upfront_rate: input.customUpfrontRate ?? null,
+    p_custom_annual_trail_rate: input.customAnnualTrailRate ?? null,
+    p_non_commissionable_amount: input.nonCommissionableAmount || 0,
   });
   if (error) rethrow(error);
   return data as string;
 }
 
-export async function addIpsDeposit(input: { agencyId: string; accountId: string; amount: number; fundedDate: string; notes?: string | null }) {
+export async function addIpsDeposit(input: {
+  agencyId: string;
+  accountId: string;
+  amount: number;
+  fundedDate: string;
+  notes?: string | null;
+  /** Percent override for this purchase only (e.g. 0 for a NAV purchase). */
+  customUpfrontRate?: number | null;
+}) {
   const { error } = await supabase.from("ips_deposits").insert({
     agency_id: input.agencyId,
     account_id: input.accountId,
     amount: input.amount,
     funded_date: input.fundedDate,
     notes: input.notes || null,
+    ...(input.customUpfrontRate !== null && input.customUpfrontRate !== undefined ? { custom_upfront_rate: input.customUpfrontRate } : {}),
   });
   if (error) rethrow(error);
+}
+
+/** Commission settings on an existing account. The database re-checks licenses and the credited rep. */
+export async function updateIpsAccountComp(
+  accountId: string,
+  agencyId: string,
+  patch: { compSchedule: IpsCompSchedule; customUpfrontRate: number | null; customAnnualTrailRate: number | null; nonCommissionableAmount: number }
+) {
+  const { data, error } = await supabase
+    .from("ips_accounts")
+    .update({
+      comp_schedule: patch.compSchedule,
+      custom_upfront_rate: patch.customUpfrontRate,
+      custom_annual_trail_rate: patch.customAnnualTrailRate,
+      non_commissionable_amount: patch.nonCommissionableAmount,
+    })
+    .eq("id", accountId)
+    .eq("agency_id", agencyId)
+    .select("id");
+  if (error) rethrow(error);
+  if (!data?.length) throw new Error("This IPS account wasn't updated. It may have been deleted.");
 }
 
 /** effectiveMonth: 'YYYY-MM-01'. amount 0 stops drafts from that month. */
@@ -115,5 +156,11 @@ export async function deleteIpsAccount(accountId: string, agencyId: string) {
 
 export async function setProfileRegisteredRep(profileId: string, value: boolean) {
   const { error } = await supabase.rpc("set_profile_registered_rep", { p_profile_id: profileId, p_value: value });
+  if (error) rethrow(error);
+}
+
+/** Owner/admin only; needs Registered Rep and the agency's Fee-Based Advisory license. */
+export async function setProfileIarAuthorized(profileId: string, value: boolean) {
+  const { error } = await supabase.rpc("set_profile_iar_authorized", { p_profile_id: profileId, p_value: value });
   if (error) rethrow(error);
 }

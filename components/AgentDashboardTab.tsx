@@ -3,7 +3,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2, AlertCircle, ShieldAlert, Crown } from "lucide-react";
 import { supabase } from "../utils/supabase";
-import { resolveParentLine } from "../utils/productLines";
+import { isVariableUniversalLife, resolveParentLine } from "../utils/productLines";
+import { filterIpsData, monthIndex, type IpsData } from "../utils/ipsMath";
+import {
+  computeIpsRevenue,
+  computeIpsRoamCredits,
+  normalizeIpsCommissionConfig,
+  resolveIpsLicensing,
+  vulTotalsInMonths,
+  type VulPolicyRow,
+} from "../utils/ipsCommissionMath";
+import { fetchIpsCommissionFeed, fetchVulPolicies } from "../utils/ipsPayrollApi";
 import { resolveCommissionRates } from "../utils/commissionRates";
 import { calculateOfficeRenewalRevenue, calculateEnterpriseRenewalRevenue, calculateNewBusinessRevenue } from "../utils/revenueEngine";
 import { num } from "../utils/officeFields";
@@ -75,6 +85,8 @@ export default function AgentDashboardTab() {
   const [customTargetActivities, setCustomTargetActivities] = useState<any[]>([]);
   const [customTargetPolicies, setCustomTargetPolicies] = useState<any[]>([]);
   const [officeFilter, setOfficeFilter] = useState("all");
+  const [ipsData, setIpsData] = useState<IpsData>({ accounts: [], deposits: [], schedules: [] });
+  const [vulPolicies, setVulPolicies] = useState<VulPolicyRow[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -169,6 +181,16 @@ export default function AgentDashboardTab() {
       setCustomTargets((targetsRes.data as CustomTargetRow[]) || []);
       setCustomTargetActivities(targetActsRes.data || []);
       setCustomTargetPolicies(targetPolsRes.data || []);
+
+      // IPS & Securities: only fetched when licensed; both reads degrade to empty.
+      const licensing = resolveIpsLicensing(agencyRes.data);
+      const [feed, vul] = await Promise.all([
+        licensing.productionUnlocked ? fetchIpsCommissionFeed() : Promise.resolve<IpsData>({ accounts: [], deposits: [], schedules: [] }),
+        licensing.vulSplit ? fetchVulPolicies(agencyId, currentYear) : Promise.resolve<VulPolicyRow[]>([]),
+      ]);
+      if (!mounted) return;
+      setIpsData(feed);
+      setVulPolicies(vul);
       setStatus("ready");
     };
 
@@ -184,6 +206,9 @@ export default function AgentDashboardTab() {
       mounted = false;
     };
   }, []);
+
+  const ipsLicensing = useMemo(() => resolveIpsLicensing(agencySettings), [agencySettings]);
+  const ipsConfig = useMemo(() => normalizeIpsCommissionConfig(agencySettings?.ips_commission_config), [agencySettings]);
 
   // Faithful port of the old ytdOverviewData useMemo (calculateStats),
   // scoped to whichever office `officeFilter` selects.
@@ -264,24 +289,32 @@ export default function AgentDashboardTab() {
       const pendingLifeApps = life.boundCount;
       issuedHealthCred += baseline.healthPremium;
 
-      const travelTiers = [
-        { name: "Level 1", apps: agencySettings?.travel_lvl1_apps || 0, lifeCred: agencySettings?.travel_lvl1_life_cred || 0, totalCred: agencySettings?.travel_lvl1_total_cred || 0 },
-        { name: "Level 2", apps: agencySettings?.travel_lvl2_apps || 0, lifeCred: agencySettings?.travel_lvl2_life_cred || 0, totalCred: agencySettings?.travel_lvl2_total_cred || 0 },
-        { name: "Level 3", apps: agencySettings?.travel_lvl3_apps || 0, lifeCred: agencySettings?.travel_lvl3_life_cred || 0, totalCred: agencySettings?.travel_lvl3_total_cred || 0 },
-        { name: "Exotic", apps: agencySettings?.travel_exotic_apps || 0, lifeCred: agencySettings?.travel_exotic_life_cred || 0, totalCred: agencySettings?.travel_exotic_total_cred || 0 },
-        { name: "Exotic Plus", apps: agencySettings?.travel_exotic_plus_apps || 0, lifeCred: agencySettings?.travel_exotic_plus_life_cred || 0, totalCred: agencySettings?.travel_exotic_plus_total_cred || 0 },
+      // IPS Roam Credits: eligible IPS New Money x the agency multiplier, no gates or caps (0 when IPS is off).
+      const ipsRoam = computeIpsRoamCredits(
+        specificOffice ? filterIpsData(ipsData, { officeId: specificOffice.id, producerId: "all" }) : ipsData,
+        ipsLicensing,
+        today.getFullYear(),
+        today
+      );
+
+      const roamTiers = [
+        { name: "Level 1", apps: agencySettings?.roam_lvl1_apps || 0, lifeCred: agencySettings?.roam_lvl1_life_cred || 0, totalCred: agencySettings?.roam_lvl1_total_cred || 0 },
+        { name: "Level 2", apps: agencySettings?.roam_lvl2_apps || 0, lifeCred: agencySettings?.roam_lvl2_life_cred || 0, totalCred: agencySettings?.roam_lvl2_total_cred || 0 },
+        { name: "Level 3", apps: agencySettings?.roam_lvl3_apps || 0, lifeCred: agencySettings?.roam_lvl3_life_cred || 0, totalCred: agencySettings?.roam_lvl3_total_cred || 0 },
+        { name: "Exotic", apps: agencySettings?.roam_exotic_apps || 0, lifeCred: agencySettings?.roam_exotic_life_cred || 0, totalCred: agencySettings?.roam_exotic_total_cred || 0 },
+        { name: "Exotic Plus", apps: agencySettings?.roam_exotic_plus_apps || 0, lifeCred: agencySettings?.roam_exotic_plus_life_cred || 0, totalCred: agencySettings?.roam_exotic_plus_total_cred || 0 },
       ];
 
       let currentTierIndex = -1;
-      for (let i = 0; i < travelTiers.length; i++) {
-        if (totals.ytdLifeApps >= travelTiers[i].apps && issuedLifeCred >= travelTiers[i].lifeCred && (issuedLifeCred + issuedHealthCred) >= travelTiers[i].totalCred) {
+      for (let i = 0; i < roamTiers.length; i++) {
+        if (totals.ytdLifeApps >= roamTiers[i].apps && issuedLifeCred >= roamTiers[i].lifeCred && (issuedLifeCred + issuedHealthCred + ipsRoam.earned) >= roamTiers[i].totalCred) {
           currentTierIndex = i;
         }
       }
 
-      const targetTier = currentTierIndex < travelTiers.length - 1 ? travelTiers[currentTierIndex + 1] : travelTiers[travelTiers.length - 1];
-      const currentTierName = currentTierIndex >= 0 ? travelTiers[currentTierIndex].name : "Not Qualified";
-      const travelStatus = { currentTierName, targetTierName: targetTier.name, issuedLifeApps: totals.ytdLifeApps, pendingLifeApps, targetLifeApps: targetTier.apps, issuedLifeCred, pendingLifeCred, targetLifeCred: targetTier.lifeCred, issuedTotalCred: issuedLifeCred + issuedHealthCred, pendingTotalCred: pendingLifeCred + pendingHealthCred, targetTotalCred: targetTier.totalCred, carryOverCred, pendingCarryOver, carryOverCredWithBound: carryOverCred + boundOnlyCarryOver };
+      const targetTier = currentTierIndex < roamTiers.length - 1 ? roamTiers[currentTierIndex + 1] : roamTiers[roamTiers.length - 1];
+      const currentTierName = currentTierIndex >= 0 ? roamTiers[currentTierIndex].name : "Not Qualified";
+      const roamStatus = { currentTierName, targetTierName: targetTier.name, issuedLifeApps: totals.ytdLifeApps, pendingLifeApps, targetLifeApps: targetTier.apps, issuedLifeCred, pendingLifeCred, targetLifeCred: targetTier.lifeCred, issuedTotalCred: issuedLifeCred + issuedHealthCred + ipsRoam.earned, pendingTotalCred: pendingLifeCred + pendingHealthCred, targetTotalCred: targetTier.totalCred, carryOverCred, pendingCarryOver, carryOverCredWithBound: carryOverCred + boundOnlyCarryOver, ipsRoam };
 
       const targetLifeApps = specificOffice ? (specificOffice.annual_target_life_apps || 0) : offices.reduce((sum, o) => sum + (o.annual_target_life_apps || 0), 0);
       const targetPremium = specificOffice ? (specificOffice.annual_target_premium || 0) : offices.reduce((sum, o) => sum + (o.annual_target_premium || 0), 0);
@@ -359,7 +392,7 @@ export default function AgentDashboardTab() {
       const runRateGrossCommercialApps = Math.round((totals.ytdCommercialApps / daysPassed) * daysInYear);
       const runRateGrossHealthApps = Math.round((totals.ytdHealthApps / daysPassed) * daysInYear);
 
-      return { name, totals, targets: agencyTargets, globalMultiplier, netYtdPremium, netYtdLifeApps, netYtdAutoApps, netYtdFireApps, netYtdCommercialApps, netYtdHealthApps, runRateTotalPremium, runRateLifeApps, runRateAutoApps, runRateFireApps, runRateCommercialApps, runRateHealthApps, runRateGrossAutoApps, runRateGrossFireApps, runRateGrossCommercialApps, runRateGrossHealthApps, daysPassed, daysInYear, travelStatus };
+      return { name, totals, targets: agencyTargets, globalMultiplier, netYtdPremium, netYtdLifeApps, netYtdAutoApps, netYtdFireApps, netYtdCommercialApps, netYtdHealthApps, runRateTotalPremium, runRateLifeApps, runRateAutoApps, runRateFireApps, runRateCommercialApps, runRateHealthApps, runRateGrossAutoApps, runRateGrossFireApps, runRateGrossCommercialApps, runRateGrossHealthApps, daysPassed, daysInYear, roamStatus };
     };
 
     const filteredPolicies = officeFilter === "all" ? policies : policies.filter((p) => p.office_id === officeFilter);
@@ -378,7 +411,7 @@ export default function AgentDashboardTab() {
     }
 
     return { global: globalStats, locations: locationsStats };
-  }, [status, policies, lifeCreditPolicies, offices, team, agencySettings, officeFilter]);
+  }, [status, policies, lifeCreditPolicies, offices, team, agencySettings, officeFilter, ipsData, ipsLicensing]);
 
   // AEC 2.0 replaces the legacy 3-bucket scorecard from Jan 1, 2027 (calendar year, not plan year).
   const aec2Scorecards = useMemo(() => {
@@ -445,7 +478,8 @@ export default function AgentDashboardTab() {
           if (parentLine === "Auto") nbAutoPrem += prem;
           else if (parentLine === "Fire") nbFirePrem += prem;
           else if (parentLine === "Commercial") nbCommPrem += prem;
-          else if (parentLine === "Life") nbLifePrem += prem;
+          // VUL earns the target/excess split below instead of the base Life rate when the variable license is on.
+          else if (parentLine === "Life" && !(ipsLicensing.vulSplit && isVariableUniversalLife(pol.product_line || ""))) nbLifePrem += prem;
           else if (parentLine === "Health") nbHealthPrem += prem;
         }
       });
@@ -470,13 +504,34 @@ export default function AgentDashboardTab() {
         ? calculateOfficeRenewalRevenue(specificOffice, agencySettings, commissionRates, ytdTimeFraction)
         : calculateEnterpriseRenewalRevenue(offices, agencySettings, commissionRates, ytdTimeFraction);
 
+      // IPS & Securities (all zero when unlicensed): YTD upfront + YTD trails/advisory on new accounts, plus the
+      // annual existing-book revenue for the licenses that are on. VUL: gross target/excess commission collected YTD.
+      const today = new Date();
+      const scopeOffices = specificOffice ? [specificOffice] : offices;
+      const ips = computeIpsRevenue({
+        data: specificOffice ? filterIpsData(ipsData, { officeId: specificOffice.id, producerId: "all" }) : ipsData,
+        config: ipsConfig,
+        licensing: ipsLicensing,
+        offices: scopeOffices,
+        year: currentYear,
+        asOf: today,
+      });
+      const vulRev = ipsLicensing.vulSplit
+        ? vulTotalsInMonths(vulPolicies, ipsConfig.vul, monthIndex(currentYear, 1), monthIndex(currentYear, today.getMonth() + 1), (p) => !specificOffice || p.office_id === specificOffice.id).commission
+        : 0;
+      const ipsUpfrontRev = ips.upfront;
+      const ipsOngoingRev = ips.ongoing + ips.existingBook.total;
+      const pncRev = pncNbRev + pncRenRev;
+      const lifeRev = lifeHealthNbRev + lifeHealthRenRev + vulRev;
+
       return {
+        pncRev, lifeRev, vulRev, ipsUpfrontRev, ipsOngoingRev, ipsExistingBookRev: ips.existingBook.total,
         name, projectedVc, autoVc, fireVc, fsVc, ytdFsComm,
         runRateAutoVc, runRateFireVc, runRateFsVc, runRateProjectedVc, runRateFsComm,
         runRateAutoApps: ytdNode.runRateAutoApps, runRateFireApps: ytdNode.runRateFireApps,
         lifeVc: fsVc, ytdLifePremium: ytdFsComm, totalNbRev, pncNbRev, lifeHealthNbRev,
         totalRenRev, pncRenRev, lifeHealthRenRev, totalBookPremium,
-        totalAgencyRev: totalNbRev + totalRenRev, netYtdAutoApps: ytdNode.netYtdAutoApps, netYtdFireApps: ytdNode.netYtdFireApps,
+        totalAgencyRev: totalNbRev + totalRenRev + vulRev + ipsUpfrontRev + ipsOngoingRev, netYtdAutoApps: ytdNode.netYtdAutoApps, netYtdFireApps: ytdNode.netYtdFireApps,
       };
     };
 
@@ -497,7 +552,7 @@ export default function AgentDashboardTab() {
     }
 
     return { global: globalRev, locations: locationsRev };
-  }, [status, policies, offices, team, agencySettings, ytdOverviewData, officeFilter]);
+  }, [status, policies, offices, team, agencySettings, ytdOverviewData, officeFilter, ipsData, vulPolicies, ipsConfig, ipsLicensing]);
 
   const revenueCustomTargets = useMemo(() => {
     if (status !== "ready") return [];
@@ -577,7 +632,7 @@ export default function AgentDashboardTab() {
       </header>
 
       {/* YEAR-TO-DATE MACRO PACING (top of the funnel) */}
-      <YtdTab ytdOverviewData={ytdOverviewData} agencySettings={agencySettings} />
+      <YtdTab ytdOverviewData={ytdOverviewData} agencySettings={agencySettings} ipsRoamEnabled={ipsLicensing.roamMultiplier > 0} />
 
       {/* REVENUE & VARIABLE COMPENSATION PROJECTIONS (flows from the YTD data above) */}
       <RevenueTab
@@ -587,6 +642,7 @@ export default function AgentDashboardTab() {
         primaryOffice={offices[0] || null}
         customTargets={revenueCustomTargets}
         aec2Scorecards={aec2Scorecards}
+        ipsLicensing={ipsLicensing}
       />
     </div>
   );

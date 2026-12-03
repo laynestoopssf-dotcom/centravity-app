@@ -7,9 +7,13 @@
 //                            opened by M and not closed/transferred BEFORE M.
 // A month's systematic draft counts from the first day of that month.
 //
-// This is New Money only. Nothing here reads or produces policies rows, so IPS can never touch insurance
-// Bound App counts (Team Scoreboard) or commissions (Team Commissions). A Variable Universal Life (VUL) sale is a
-// Life policy only - it never creates an IPS account and never counts toward IPS New Money or IPS Accounts.
+// A lump sum counts only its eligible part: the account's non_commissionable_amount (internal replacement /
+// transfer dollars) is consumed first-in, first-out by its lump sums, ordered by funded_date then id - the same
+// rule as ips_office_new_money_totals. A variable annuity counts dollar-for-dollar like any other account.
+//
+// New Money never reads or produces policies rows, so IPS can never touch insurance Bound App counts (Team
+// Scoreboard). Commissions on IPS accounts live in utils/ipsCommissionMath.ts. A Variable Universal Life (VUL)
+// sale is a Life policy only - it never creates an IPS account and never counts toward IPS New Money.
 //
 // All dates are 'YYYY-MM-DD' strings and are compared as calendar values (no Date/timezone round-trip), so a
 // draft month can never shift because of the viewer's timezone.
@@ -20,8 +24,11 @@ export const IPS_ACCOUNT_TYPES = [
   "traditional_ira",
   "rollover_ira",
   "sep_simple_ira",
-  "advisory_brokerage",
+  "taxable_brokerage",
+  "plan_401k",
   "education_529",
+  "variable_annuity",
+  "advisory_brokerage",
   "other",
 ] as const;
 export type IpsAccountType = (typeof IPS_ACCOUNT_TYPES)[number];
@@ -31,8 +38,11 @@ export const IPS_ACCOUNT_TYPE_LABELS: Record<IpsAccountType, string> = {
   traditional_ira: "Traditional IRA",
   rollover_ira: "Rollover IRA",
   sep_simple_ira: "SEP / SIMPLE IRA",
-  advisory_brokerage: "Advisory / Brokerage",
+  taxable_brokerage: "Taxable Brokerage",
+  plan_401k: "401(k) Plan",
   education_529: "529 Education",
+  variable_annuity: "Variable Annuity",
+  advisory_brokerage: "Advisory / Brokerage",
   other: "Other",
 };
 
@@ -52,6 +62,13 @@ export interface IpsAccount {
   notes?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** utils/ipsCommissionMath.ts IpsCompSchedule; defaults from account_type when missing. */
+  comp_schedule?: string | null;
+  /** Percent. */
+  custom_upfront_rate?: number | string | null;
+  /** Percent. */
+  custom_annual_trail_rate?: number | string | null;
+  non_commissionable_amount?: number | string | null;
 }
 
 export interface IpsDeposit {
@@ -60,6 +77,8 @@ export interface IpsDeposit {
   amount: number | string;
   funded_date: string;
   notes?: string | null;
+  /** Percent. */
+  custom_upfront_rate?: number | string | null;
 }
 
 export interface IpsSchedule {
@@ -157,9 +176,30 @@ export interface NewMoneyBreakdown {
   total: number;
 }
 
+/** deposit id -> eligible dollars after the account's non_commissionable_amount (first-in, first-out). */
+export function eligibleDepositAmounts(data: Pick<IpsData, "accounts" | "deposits">): Map<string, number> {
+  const nc = new Map<string, number>();
+  for (const a of data.accounts) nc.set(a.id, Math.max(0, amt(a.non_commissionable_amount)));
+  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  const sorted = [...data.deposits].sort(
+    (x, y) => cmp(x.account_id, y.account_id) || cmp(x.funded_date, y.funded_date) || cmp(x.id, y.id)
+  );
+  const running = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const d of sorted) {
+    const before = running.get(d.account_id) ?? 0;
+    const after = before + Math.max(0, amt(d.amount));
+    running.set(d.account_id, after);
+    const limit = nc.get(d.account_id) ?? 0;
+    out.set(d.id, Math.max(0, after - limit) - Math.max(0, before - limit));
+  }
+  return out;
+}
+
 export function newMoneyInWindow(data: IpsData, w: IpsWindow): NewMoneyBreakdown {
+  const eligible = eligibleDepositAmounts(data);
   let lumpSum = 0;
-  for (const d of data.deposits) if (d.funded_date >= w.fromDate && d.funded_date <= w.toDate) lumpSum += amt(d.amount);
+  for (const d of data.deposits) if (d.funded_date >= w.fromDate && d.funded_date <= w.toDate) lumpSum += eligible.get(d.id) ?? amt(d.amount);
 
   const schedulesByAccount = groupByAccount(data.schedules);
   let systematic = 0;
@@ -266,6 +306,7 @@ export function summarizeAccounts(data: IpsData, year: number, asOf: Date = new 
   const ref = referenceMonth(year, asOf);
   const depByAcct = groupByAccount(data.deposits);
   const schByAcct = groupByAccount(data.schedules);
+  const eligible = eligibleDepositAmounts(data);
   return data.accounts.map((account) => {
     const deps = depByAcct.get(account.id) || [];
     const sched = schByAcct.get(account.id) || [];
@@ -273,7 +314,7 @@ export function summarizeAccounts(data: IpsData, year: number, asOf: Date = new 
     let lifetimeDeposits = 0;
     for (const d of deps) {
       lifetimeDeposits += amt(d.amount);
-      if (d.funded_date >= fullW.fromDate && d.funded_date <= ytdW.toDate) yearLumpSumYtd += amt(d.amount);
+      if (d.funded_date >= fullW.fromDate && d.funded_date <= ytdW.toDate) yearLumpSumYtd += eligible.get(d.id) ?? amt(d.amount);
     }
     let yearSystematicYtd = 0;
     for (let m = ytdW.firstMonth; m <= ytdW.lastMonth; m++) yearSystematicYtd += accountDraftForMonth(account, sched, m);

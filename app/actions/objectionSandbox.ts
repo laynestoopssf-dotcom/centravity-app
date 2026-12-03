@@ -32,7 +32,7 @@ const MAX_OBJECTION_LENGTH = 1000;
 
 // Verbatim, exactly as specified - do not reword.
 const SYSTEM_PROMPT =
-  "You are an elite State Farm insurance sales coach. The user will provide a customer objection. Provide three distinct, conversational scripts to overcome it: 1) An Empathetic pivot, 2) A Logical/Financial pivot, and 3) A Direct Closing question. Return the response in strictly formatted JSON containing an array of 'strategies' with 'type' and 'script' keys.";
+  "You are an elite insurance sales coach. The user will provide a customer objection. Provide three distinct, conversational scripts to overcome it: 1) An Empathetic pivot, 2) A Logical/Financial pivot, and 3) A Direct Closing question. Return the response in strictly formatted JSON containing an array of 'strategies' with 'type' and 'script' keys.";
 
 export async function generateObjectionPivots(
   payload: GenerateObjectionPivotsPayload

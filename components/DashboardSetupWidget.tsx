@@ -1,7 +1,7 @@
 "use client";
 
 // =============================================================================
-// "Progressive Setup" checklist - a dismissible nudge that sits at the very
+// "Guided Setup" checklist - a dismissible nudge that sits at the very
 // top of the Scoreboard for owner/manager-level roles only, closing three
 // specific gaps onboarding intentionally leaves open (see the onboarding data
 // inventory this was built from): agencies.timezone defaults to Pacific

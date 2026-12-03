@@ -196,7 +196,7 @@ const custA = JSON.stringify([{ id: "team_lead", name: "Team Lead", permissions:
 const custB = JSON.stringify([{ id: "manager", name: "Manager", permissions: { view_agency_dash: false, manage_coaching: true, manage_settings: false } }]);
 await db.exec(`
   insert into auth.users(id, email) values
-    ${Object.entries(U).map(([k, id]) => `('${id}', '${k === "godmode" ? "jenae.blue@gmail.com" : `${k.toLowerCase()}@example.com`}')`).join(",\n    ")};
+    ${Object.entries(U).map(([k, id]) => `('${id}', '${k === "godmode" ? "platform-admin@centravity.invalid" : `${k.toLowerCase()}@example.com`}')`).join(",\n    ")};
   insert into public.agencies(id, name, timezone, custom_roles, subscription_status, stripe_customer_id) values
     ('${A}', 'Agency A', 'America/Los_Angeles', '${custA}', 'trialing', 'cus_A'),
     ('${B}', 'Agency B', 'America/Denver', '${custB}', 'active', 'cus_B_SECRET');

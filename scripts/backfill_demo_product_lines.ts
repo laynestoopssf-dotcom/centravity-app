@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // The Demo Agency (DEMO_AGENCY_ID) was created by scripts/seed_demo_agency.ts
 // before that script (and app/actions/onboarding.ts's saveStep1Foundation,
-// for real signups) started seeding the default State Farm sub-line catalog
+// for real signups) started seeding the default carrier sub-line catalog
 // on agency creation — see utils/defaultProductLines.ts. Rather than wiping
 // and re-running the full historical demo seed just to pick up this one
 // field, this does a single, targeted, idempotent UPDATE against the
@@ -22,7 +22,7 @@
 // =============================================================================
 
 import { createClient } from "@supabase/supabase-js";
-import { DEFAULT_STATE_FARM_PRODUCT_LINES } from "../utils/defaultProductLines";
+import { DEFAULT_AGENCY_PRODUCT_LINES } from "../utils/defaultProductLines";
 
 function normalizeSupabaseUrl(raw: string): string {
   let url = (raw || "").trim().replace(/['"]/g, "");
@@ -53,7 +53,7 @@ async function main() {
 
   const { data, error } = await supabaseAdmin
     .from("agencies")
-    .update({ custom_product_lines: DEFAULT_STATE_FARM_PRODUCT_LINES })
+    .update({ custom_product_lines: DEFAULT_AGENCY_PRODUCT_LINES })
     .eq("id", DEMO_AGENCY_ID)
     .select("id, name, custom_product_lines")
     .maybeSingle();

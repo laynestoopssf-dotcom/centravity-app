@@ -7,9 +7,9 @@
 --   - 'scoreboard' -> visible to the whole team on the Team Scoreboard tab
 --   - 'revenue'    -> owner-only, visible on the Revenue & VC tab
 --
--- This is separate from the target_vc_active / target_travel_active toggles
+-- This is separate from the target_vc_active / target_roam_active toggles
 -- added in add_corporate_targets_toggles.sql, which only gate the existing
--- hardcoded VC/Travel widgets. Custom targets are a fully independent,
+-- hardcoded VC/Roam widgets. Custom targets are a fully independent,
 -- owner-defined list.
 --
 -- Safe to run multiple times.

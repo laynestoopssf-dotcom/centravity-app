@@ -8,7 +8,8 @@ import FormattedNumberInput from "../ui/FormattedNumberInput";
 import { hashIdentifierFull } from "../../utils/crypto";
 import { encryptIdentifierForAgency } from "../../utils/e2ee";
 import { cacheIdentifier, getCachedIdentifierForAny, forgetCachedIdentifier } from "../../utils/identifierCache";
-import { ensureProductOptions, resolveParentLine } from "../../utils/productLines";
+import { ensureProductOptions, isVariableUniversalLife, resolveParentLine } from "../../utils/productLines";
+import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { BILLING_FREQUENCY_OPTIONS, DEFAULT_NEW_LIFE_BILLING_FREQUENCY, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../../utils/lifeCreditsMath";
 import { QUOTE_ORIGIN_OPTIONS, type QuoteOrigin } from "../../utils/quoteOrigin";
 
@@ -43,6 +44,10 @@ export type LineItemData = {
   // utils/lifeCreditsMath.ts. Ignored and never written for any other line.
   billingFrequency: BillingFrequency;
   existingQuoteIds: string[];
+  // VUL only, when the agency's variable-products license is on (policies.vul_target_premium /
+  // vul_non_commissionable_transfer). Blank target = the whole premium is within target.
+  vulTargetPremium?: number | "";
+  vulNonCommissionable?: number | "";
 };
 
 export const DEFAULT_PRODUCT_LINES = [
@@ -63,7 +68,7 @@ const makeRowId = (): string =>
 
 // NOTE: deliberately NOT `new Date().toISOString().slice(0, 10)` - see the original comment this
 // was copied from in app/dashboard/page.tsx: toISOString() converts to UTC first, which silently
-// returns TOMORROW's date during US evening/night hours and can trip the "No Time Travel" DB
+// returns TOMORROW's date during US evening/night hours and can trip the "No Future Dates" DB
 // trigger. Reading the local Date fields directly avoids the UTC detour entirely.
 const todayDateStr = () => {
   const d = new Date();
@@ -78,7 +83,7 @@ export interface LogActivityModalProfile {
   is_floater?: boolean;
 }
 
-export interface LogActivityModalAgencySettings {
+export interface LogActivityModalAgencySettings extends IpsAgencySettings {
   custom_product_lines?: { name: string; parent: string }[];
 }
 
@@ -174,8 +179,21 @@ export default function LogActivityModal({
   // Spread into every policies payload - non-Life rows never carry the column, so non-Life logging
   // keeps working even against a database that hasn't run migration 20261201000000 yet.
   // Life has no 6/12-month term: payment_cycle just mirrors billing (spread after payment_cycle in every payload).
-  const billingFieldsFor = (item: LineItemData): { billing_frequency?: BillingFrequency; payment_cycle?: string } =>
-    isLifeItem(item) ? { billing_frequency: item.billingFrequency, payment_cycle: paymentCycleForBilling(item.billingFrequency) } : {};
+  const vulSplit = resolveIpsLicensing(agencySettings).vulSplit;
+  const isVulItem = (item: LineItemData) => vulSplit && isLifeItem(item) && isVariableUniversalLife(item.productLine);
+  // The VUL columns only ride along when the license is on, so agencies without it never need migration 20261203010000.
+  const billingFieldsFor = (
+    item: LineItemData
+  ): { billing_frequency?: BillingFrequency; payment_cycle?: string; vul_target_premium?: number | null; vul_non_commissionable_transfer?: number } => {
+    if (!isLifeItem(item)) return {};
+    const base = { billing_frequency: item.billingFrequency, payment_cycle: paymentCycleForBilling(item.billingFrequency) };
+    if (!isVulItem(item)) return base;
+    return {
+      ...base,
+      vul_target_premium: item.vulTargetPremium === "" || item.vulTargetPremium === undefined ? null : Number(item.vulTargetPremium),
+      vul_non_commissionable_transfer: Number(item.vulNonCommissionable) || 0,
+    };
+  };
 
   const addLineItem = () => {
     const defaultLine = agencySettings?.custom_product_lines?.[0]?.name || "Auto";
@@ -193,6 +211,11 @@ export default function LogActivityModal({
     // covers any path that bypasses native form validation).
     if ((loggingType === "quote" || loggingType === "bound") && !originChoice) {
       onError(`Select an Origin for this ${loggingType === "quote" ? "quote" : "bound policy"} (Call, Text, or Inbound/Other).`);
+      return;
+    }
+    const badVul = lineItems.find((item) => isVulItem(item) && (Number(item.vulNonCommissionable) || 0) > (Number(item.premiumAmount) || 0));
+    if (badVul) {
+      onError("The VUL non-commissionable transfer can't be more than the premium.");
       return;
     }
     setIsSubmitting(true);
@@ -622,6 +645,24 @@ export default function LogActivityModal({
                         </div>
                       )}
                     </div>
+                    {isVulItem(item) && (
+                      <div className="grid grid-cols-2 gap-4 mt-4 p-3 rounded-xl ui-tint-purple border">
+                        <div>
+                          <label className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider mb-1">
+                            VUL Target Premium
+                            <InfoTooltip text="Annual target premium. Premium up to target earns the target rate and premium above it the excess rate (Settings → IPS & Securities), as it's collected under the billing frequency. Leave blank if the whole premium is within target." />
+                          </label>
+                          <FormattedNumberInput allowDecimal placeholder="Whole premium" value={item.vulTargetPremium ?? ""} onChange={(v) => updateLineItem(item.id, "vulTargetPremium", v)} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-400" />
+                        </div>
+                        <div>
+                          <label className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider mb-1">
+                            Non-Commissionable Transfer
+                            <InfoTooltip text="Premium funded by a transfer (e.g. an exchange) that earns no commission. It still counts as Life premium credit." />
+                          </label>
+                          <FormattedNumberInput allowDecimal placeholder="$0" value={item.vulNonCommissionable ?? ""} onChange={(v) => updateLineItem(item.id, "vulNonCommissionable", v)} className="w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-400" />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

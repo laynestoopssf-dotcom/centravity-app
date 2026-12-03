@@ -18,12 +18,22 @@ import {
   Zap,
   Gauge,
   Users,
-  Plane,
+  Compass,
   Printer,
 } from "lucide-react";
 import { supabase } from "../../../utils/supabase";
 import { isOwnerLevelRole } from "../../../utils/roles";
-import { resolveParentLine } from "../../../utils/productLines";
+import { isVariableUniversalLife, resolveParentLine } from "../../../utils/productLines";
+import { monthIndex, type IpsData } from "../../../utils/ipsMath";
+import {
+  computeIpsRevenue,
+  computeIpsRoamCredits,
+  normalizeIpsCommissionConfig,
+  resolveIpsLicensing,
+  vulTotalsInMonths,
+  type VulPolicyRow,
+} from "../../../utils/ipsCommissionMath";
+import { fetchIpsCommissionFeed, fetchVulPolicies } from "../../../utils/ipsPayrollApi";
 import { resolveCommissionRates, getLifeRate, getHealthRate } from "../../../utils/commissionRates";
 import { getWorkingDaysRemainingInYear } from "../../../utils/pacing";
 import { sumOfficeBookSizes, totalBookPremiumOf } from "../../../utils/officeFields";
@@ -186,8 +196,11 @@ interface CockpitCacheEntry {
   annualPlans: AnnualBusinessPlan[];
   lifeCreditPolicies: Aec2PolicyRow[];
   ipsTotals: Record<string, IpsOfficeTotals>;
+  ipsData: IpsData;
+  vulPolicies: VulPolicyRow[];
 }
 let cockpitCache: CockpitCacheEntry | null = null;
+const EMPTY_IPS: IpsData = { accounts: [], deposits: [], schedules: [] };
 
 export default function CockpitPage() {
   const router = useRouter();
@@ -204,6 +217,8 @@ export default function CockpitPage() {
   const [annualPlans, setAnnualPlans] = useState<AnnualBusinessPlan[]>([]);
   const [lifeCreditPolicies, setLifeCreditPolicies] = useState<Aec2PolicyRow[]>([]);
   const [ipsTotals, setIpsTotals] = useState<Record<string, IpsOfficeTotals>>({});
+  const [ipsData, setIpsData] = useState<IpsData>(EMPTY_IPS);
+  const [vulPolicies, setVulPolicies] = useState<VulPolicyRow[]>([]);
 
   // --- Card 1: VC Tier Sniper ---
   const [targetVcInput, setTargetVcInput] = useState<string>("");
@@ -258,7 +273,7 @@ export default function CockpitPage() {
       // SECURITY: the sidebar only ever links here for canManageSettings (owner-level)
       // users (see DashboardSidebar.tsx), but that's nav-visibility only - nothing
       // previously stopped a Producer/Service account from typing /dashboard/cockpit
-      // into the address bar directly and loading it anyway, Roam & Incentive
+      // into the address bar directly and loading it anyway, Roam & Milestone
       // Qualifier / AEC Tier Sniper / agency financials included. Bounced back to the
       // regular dashboard before any agency-wide data fetch below even starts, same
       // "not signed in" redirect pattern as the auth check above.
@@ -283,6 +298,8 @@ export default function CockpitPage() {
         setAnnualPlans(cached.annualPlans);
         setLifeCreditPolicies(cached.lifeCreditPolicies);
         setIpsTotals(cached.ipsTotals);
+        setIpsData(cached.ipsData);
+        setVulPolicies(cached.vulPolicies);
         setStatus("ready");
       } else {
         setStatus("loading");
@@ -361,6 +378,14 @@ export default function CockpitPage() {
         return;
       }
 
+      // IPS & Securities: only fetched when licensed; both reads degrade to empty.
+      const ipsLicense = resolveIpsLicensing(agencyRes.data);
+      const [ipsFeed, vulRows] = await Promise.all([
+        ipsLicense.productionUnlocked ? fetchIpsCommissionFeed() : Promise.resolve(EMPTY_IPS),
+        ipsLicense.vulSplit ? fetchVulPolicies(agencyId, currentYear) : Promise.resolve<VulPolicyRow[]>([]),
+      ]);
+      if (!mounted) return;
+
       const fresh: CockpitCacheEntry = {
         agencyId,
         agencySettings: agencyRes.data || null,
@@ -371,6 +396,8 @@ export default function CockpitPage() {
         annualPlans: annualPlansRes,
         lifeCreditPolicies: lifeCreditRes,
         ipsTotals: ipsRes,
+        ipsData: ipsFeed,
+        vulPolicies: vulRows,
       };
       setAgencySettings(fresh.agencySettings);
       setOffices(fresh.offices);
@@ -380,6 +407,8 @@ export default function CockpitPage() {
       setAnnualPlans(fresh.annualPlans);
       setLifeCreditPolicies(fresh.lifeCreditPolicies);
       setIpsTotals(fresh.ipsTotals);
+      setIpsData(fresh.ipsData);
+      setVulPolicies(fresh.vulPolicies);
       setStatus("ready");
       cockpitCache = fresh;
     };
@@ -414,6 +443,10 @@ export default function CockpitPage() {
     const currentYear = today.getFullYear();
     const globalCloseRate = num(agencySettings?.global_close_rate, 20);
     const productionDaysPerWeek = num(agencySettings?.production_days_per_week, 5);
+    const ipsLicensing = resolveIpsLicensing(agencySettings);
+    const ipsConfig = normalizeIpsCommissionConfig(agencySettings?.ips_commission_config);
+    // VUL earns the target/excess split (vulRev below) instead of the base Life rate when the variable license is on.
+    let vulPremYtd = 0;
 
     // --- 1. Per-member, per-line YTD totals (baseline + real production) ---
     // This is the foundation for: historical product mix (Tweak 2), avg
@@ -454,6 +487,7 @@ export default function CockpitPage() {
       const key: LineKey | null = parentLine === "Auto" ? "auto" : parentLine === "Fire" ? "fire" : parentLine === "Life" ? "life" : parentLine === "Health" ? "health" : null;
       if (!key) return;
       const prem = num(pol.premium_amount);
+      if (key === "life" && ipsLicensing.vulSplit && isVariableUniversalLife(pol.product_line || "")) vulPremYtd += prem;
       let t = memberTotals.get(pol.user_id);
       if (!t) {
         t = emptyLineTotals();
@@ -591,14 +625,23 @@ export default function CockpitPage() {
         autoPremium: agencyTotals.auto.premium,
         firePremium: agencyTotals.fire.premium,
         commercialPremium: nbCommPrem,
-        lifePremium: agencyTotals.life.premium,
+        lifePremium: Math.max(0, agencyTotals.life.premium - vulPremYtd),
         healthPremium: agencyTotals.health.premium,
       },
       primaryOffice,
       agencySettings,
       commissionRates
     );
-    const projectedAnnualRevenue = totalNbRev + totalRenRev;
+    // IPS & Securities (all zero when unlicensed): YTD upfront, YTD trails/advisory on new accounts and the annual
+    // existing-book revenue. VUL: gross target/excess commission collected YTD.
+    const ips = computeIpsRevenue({ data: ipsData, config: ipsConfig, licensing: ipsLicensing, offices, year: currentYear, asOf: today });
+    const vulRev = ipsLicensing.vulSplit
+      ? vulTotalsInMonths(vulPolicies, ipsConfig.vul, monthIndex(currentYear, 1), monthIndex(currentYear, today.getMonth() + 1)).commission
+      : 0;
+    const ipsUpfrontRev = ips.upfront;
+    const ipsOngoingRev = ips.ongoing + ips.existingBook.total;
+    const ipsRoam = computeIpsRoamCredits(ipsData, ipsLicensing, currentYear, today);
+    const projectedAnnualRevenue = totalNbRev + totalRenRev + vulRev + ipsUpfrontRev + ipsOngoingRev;
 
     // Slider reverse-math rates — Life/Health use the carrier table's
     // new-business rate (never VC); Auto/Fire use base + current VC rate.
@@ -609,8 +652,8 @@ export default function CockpitPage() {
       health: getHealthRate(commissionRates, "new_business"),
     };
 
-    // --- 5. Travel & Incentive Qualifier baseline — mirrors app/dashboard/page.tsx's
-    // calculateStats() travel-credit logic exactly (same proration rules for monthly-pay
+    // --- 5. Roam & Milestone Qualifier baseline — mirrors app/dashboard/page.tsx's
+    // calculateStats() roam-credit logic exactly (same proration rules for monthly-pay
     // policies, same issued-vs-bound/quoted split), so the Cockpit's qualification tier and
     // "real" pipeline numbers can never drift from what the YTD Projections tab shows. The
     // What-If layer (Cash Flow Architect sliders) is blended in below, outside this useMemo,
@@ -668,24 +711,24 @@ export default function CockpitPage() {
 
     // No hardcoded sample-program fallbacks here (previously 70 apps/$41,300/etc., one specific
     // carrier's real numbers baked in as defaults) - an agency that hasn't configured its own
-    // Travel benchmarks in Settings gets a hard 0 threshold per tier, not someone else's program.
-    const travelTiers = [
-      { name: "Level 1", apps: num(agencySettings?.travel_lvl1_apps), lifeCred: num(agencySettings?.travel_lvl1_life_cred), totalCred: num(agencySettings?.travel_lvl1_total_cred) },
-      { name: "Level 2", apps: num(agencySettings?.travel_lvl2_apps), lifeCred: num(agencySettings?.travel_lvl2_life_cred), totalCred: num(agencySettings?.travel_lvl2_total_cred) },
-      { name: "Level 3", apps: num(agencySettings?.travel_lvl3_apps), lifeCred: num(agencySettings?.travel_lvl3_life_cred), totalCred: num(agencySettings?.travel_lvl3_total_cred) },
-      { name: "Exotic", apps: num(agencySettings?.travel_exotic_apps), lifeCred: num(agencySettings?.travel_exotic_life_cred), totalCred: num(agencySettings?.travel_exotic_total_cred) },
-      { name: "Exotic Plus", apps: num(agencySettings?.travel_exotic_plus_apps), lifeCred: num(agencySettings?.travel_exotic_plus_life_cred), totalCred: num(agencySettings?.travel_exotic_plus_total_cred) },
+    // Roam benchmarks in Settings gets a hard 0 threshold per tier, not someone else's program.
+    const roamTiers = [
+      { name: "Level 1", apps: num(agencySettings?.roam_lvl1_apps), lifeCred: num(agencySettings?.roam_lvl1_life_cred), totalCred: num(agencySettings?.roam_lvl1_total_cred) },
+      { name: "Level 2", apps: num(agencySettings?.roam_lvl2_apps), lifeCred: num(agencySettings?.roam_lvl2_life_cred), totalCred: num(agencySettings?.roam_lvl2_total_cred) },
+      { name: "Level 3", apps: num(agencySettings?.roam_lvl3_apps), lifeCred: num(agencySettings?.roam_lvl3_life_cred), totalCred: num(agencySettings?.roam_lvl3_total_cred) },
+      { name: "Exotic", apps: num(agencySettings?.roam_exotic_apps), lifeCred: num(agencySettings?.roam_exotic_life_cred), totalCred: num(agencySettings?.roam_exotic_total_cred) },
+      { name: "Exotic Plus", apps: num(agencySettings?.roam_exotic_plus_apps), lifeCred: num(agencySettings?.roam_exotic_plus_life_cred), totalCred: num(agencySettings?.roam_exotic_plus_total_cred) },
     ];
 
     // Qualification is strictly REAL production (issued credit, bound+issued gross apps) —
     // exactly like the dashboard — never influenced by the hypothetical What-If sliders.
-    let travelTierIndex = -1;
-    for (let i = 0; i < travelTiers.length; i++) {
-      if (agencyTotals.life.apps >= travelTiers[i].apps && issuedLifeCred >= travelTiers[i].lifeCred && issuedLifeCred + issuedHealthCred >= travelTiers[i].totalCred) {
-        travelTierIndex = i;
+    let roamTierIndex = -1;
+    for (let i = 0; i < roamTiers.length; i++) {
+      if (agencyTotals.life.apps >= roamTiers[i].apps && issuedLifeCred >= roamTiers[i].lifeCred && issuedLifeCred + issuedHealthCred + ipsRoam.earned >= roamTiers[i].totalCred) {
+        roamTierIndex = i;
       }
     }
-    const travelTargetTierIndex = travelTierIndex < travelTiers.length - 1 ? travelTierIndex + 1 : travelTiers.length - 1;
+    const roamTargetTierIndex = roamTierIndex < roamTiers.length - 1 ? roamTierIndex + 1 : roamTiers.length - 1;
 
     return {
       memberTotals,
@@ -721,9 +764,9 @@ export default function CockpitPage() {
       sliderRates,
       globalCloseRate,
       productionDaysPerWeek,
-      travelTiers,
-      travelTierIndex,
-      travelTargetTierIndex,
+      roamTiers,
+      roamTierIndex,
+      roamTargetTierIndex,
       issuedLifeApps: agencyTotals.life.apps,
       pendingLifeApps,
       issuedLifeCred,
@@ -733,8 +776,14 @@ export default function CockpitPage() {
       carryOverCred,
       pendingCarryOver,
       aec2Scorecards,
+      vulRev,
+      ipsUpfrontRev,
+      ipsOngoingRev,
+      ipsRoam,
+      ipsRoamEnabled: ipsLicensing.roamMultiplier > 0,
+      ipsRevenueEnabled: ipsLicensing.productionUnlocked || ipsLicensing.vulSplit,
     };
-  }, [status, agencySettings, offices, team, policies, activities, annualPlans, lifeCreditPolicies, ipsTotals]);
+  }, [status, agencySettings, offices, team, policies, activities, annualPlans, lifeCreditPolicies, ipsTotals, ipsData, vulPolicies]);
 
   // Default the target VC input to the next reasonable milestone above where the agency stands today.
   useEffect(() => {
@@ -865,7 +914,7 @@ export default function CockpitPage() {
 
   // --- Translation Layer: premium → required apps (Tweak 3) ---
   // NOTE: intentionally a plain `const`, not `useMemo` - this whole block of the render body
-  // (here through producerBreakdown/travelMetrics below) runs AFTER the "checking"/"loading"/
+  // (here through producerBreakdown/roamMetrics below) runs AFTER the "checking"/"loading"/
   // "error" early `return`s above, so a hook here would be called conditionally across
   // different renders (a Rules-of-Hooks violation: React requires the exact same hooks in the
   // exact same order on every render of a given component instance). This math is O(team
@@ -924,24 +973,24 @@ export default function CockpitPage() {
     return { id: m.id, name: `${m.first_name} ${m.last_name}`, closeRatePct: resolved.pct, closeRateSource: resolved.source, perLine };
   });
 
-  // --- Travel & Incentive Qualifier: blend the real baseline (issued + real pipeline, from
-  // model's dashboard-mirrored travel math) with the Cash Flow Architect's hypothetical
+  // --- Roam & Milestone Qualifier: blend the real baseline (issued + real pipeline, from
+  // model's dashboard-mirrored roam math) with the Cash Flow Architect's hypothetical
   // sliders, so this recalculates live as the user models "what if I write $X more" scenarios.
-  // Qualification tier itself (travelTierIndex/travelTargetTierIndex) is always real-only —
+  // Qualification tier itself (roamTierIndex/roamTargetTierIndex) is always real-only —
   // only the progress bars/gap-to-close react to the sliders.
-  const travelTargetTier = model.travelTiers[model.travelTargetTierIndex];
-  const travelCurrentTierName = model.travelTierIndex >= 0 ? model.travelTiers[model.travelTierIndex].name : "Unqualified";
-  const travelMaxedOut = model.travelTierIndex === model.travelTiers.length - 1;
-  const travelWhatIfLifeApps = model.avgPremiumPerApp.life ? sliders.life / model.avgPremiumPerApp.life : 0;
+  const roamTargetTier = model.roamTiers[model.roamTargetTierIndex];
+  const roamCurrentTierName = model.roamTierIndex >= 0 ? model.roamTiers[model.roamTierIndex].name : "Unqualified";
+  const roamMaxedOut = model.roamTierIndex === model.roamTiers.length - 1;
+  const roamWhatIfLifeApps = model.avgPremiumPerApp.life ? sliders.life / model.avgPremiumPerApp.life : 0;
 
-  const travelMetrics = (
+  const roamMetrics = (
     [
       {
         key: "apps" as const,
         label: "Life Apps",
         current: model.issuedLifeApps + model.pendingLifeApps,
-        gain: travelWhatIfLifeApps,
-        target: travelTargetTier.apps,
+        gain: roamWhatIfLifeApps,
+        target: roamTargetTier.apps,
         format: "apps" as const,
       },
       {
@@ -949,15 +998,15 @@ export default function CockpitPage() {
         label: "Life Credit",
         current: model.issuedLifeCred + model.pendingLifeCred,
         gain: sliders.life,
-        target: travelTargetTier.lifeCred,
+        target: roamTargetTier.lifeCred,
         format: "money" as const,
       },
       {
         key: "totalCred" as const,
-        label: "Total Credit (Life + Health)",
-        current: model.issuedLifeCred + model.pendingLifeCred + model.issuedHealthCred + model.pendingHealthCred,
+        label: model.ipsRoamEnabled ? "Total Credit (Life + Health + IPS)" : "Total Credit (Life + Health)",
+        current: model.issuedLifeCred + model.pendingLifeCred + model.issuedHealthCred + model.pendingHealthCred + model.ipsRoam.earned,
         gain: sliders.life + sliders.health,
-        target: travelTargetTier.totalCred,
+        target: roamTargetTier.totalCred,
         format: "money" as const,
       },
     ]
@@ -971,8 +1020,8 @@ export default function CockpitPage() {
 
   // The bottleneck — whichever metric is furthest from its target even after the What-If
   // gain — is the true rate-limiter for reaching the next tier, and drives the pacing line.
-  const travelBottleneck = travelMetrics.reduce((worst, m) => (m.progressProjected < worst.progressProjected ? m : worst), travelMetrics[0]);
-  const travelFullyQualifiedWithWhatIf = travelMetrics.every((m) => m.gapProjected <= 0);
+  const roamBottleneck = roamMetrics.reduce((worst, m) => (m.progressProjected < worst.progressProjected ? m : worst), roamMetrics[0]);
+  const roamFullyQualifiedWithWhatIf = roamMetrics.every((m) => m.gapProjected <= 0);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-8 print:bg-white print:p-0 print:min-h-0">
@@ -1069,12 +1118,12 @@ export default function CockpitPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* LEFT COLUMN: VC Tier Sniper stacked above the Travel & Incentive Qualifier, so this
+          {/* LEFT COLUMN: VC Tier Sniper stacked above the Roam & Milestone Qualifier, so this
               column's total height balances against the taller Cash Flow Architect on the right. */}
           <div className="flex flex-col gap-6">
           {/* Corporate Targets toggles (Settings -> Corporate Targets, agencies.target_vc_active /
-              target_travel_active) - default off for carrier-agnostic compliance. */}
-          {!agencySettings?.target_vc_active && !agencySettings?.target_travel_active && (
+              target_roam_active) - default off for carrier-agnostic compliance. */}
+          {!agencySettings?.target_vc_active && !agencySettings?.target_roam_active && (
             <div className="bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-10 text-center">
               <p className="text-sm font-semibold text-slate-400">Additional Earned Comp (AEC) and Roam Target Tracking are currently disabled for this agency.</p>
               <p className="text-xs text-slate-400 mt-1">An owner can turn them on under Settings → Corporate Targets.</p>
@@ -1190,17 +1239,17 @@ export default function CockpitPage() {
           </div>
           )}
 
-          {/* ============================= CARD 1B: TRAVEL & INCENTIVE QUALIFIER ============================= */}
-          {agencySettings?.target_travel_active && (
+          {/* ============================= CARD 1B: ROAM & MILESTONE QUALIFIER ============================= */}
+          {agencySettings?.target_roam_active && (
           <div className="bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-amber-900/50 shadow-[0_0_40px_-15px_rgba(245,158,11,0.3)] p-7">
             <div className="flex items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl">
-                  <Plane size={22} />
+                  <Compass size={22} />
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-1.5">
-                    Roam &amp; Incentive Qualifier
+                    Roam &amp; Milestone Qualifier
                     <InfoTooltip text="Shows which roam/promotion tier you'd currently qualify for, blending real Year-to-Date (YTD) production with whatever hypothetical premium you've added on the sliders below." />
                   </h2>
                   <p className="text-xs text-slate-400">Real Year-to-Date (YTD) pipeline + Cash Flow Architect What-If</p>
@@ -1208,29 +1257,29 @@ export default function CockpitPage() {
               </div>
               <span
                 className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                  model.travelTierIndex >= 0
+                  model.roamTierIndex >= 0
                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                     : "bg-slate-800 text-slate-400 border border-slate-700"
                 }`}
               >
-                {model.travelTierIndex >= 0 ? `${travelCurrentTierName} Qualified` : "Unqualified"}
+                {model.roamTierIndex >= 0 ? `${roamCurrentTierName} Qualified` : "Unqualified"}
               </span>
             </div>
 
-            {travelMaxedOut ? (
+            {roamMaxedOut ? (
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-5 flex items-center gap-3">
                 <Trophy className="text-emerald-400 shrink-0" size={28} />
-                <p className="text-emerald-300 font-bold">Top tier unlocked — {travelCurrentTierName} secured!</p>
+                <p className="text-emerald-300 font-bold">Top tier unlocked — {roamCurrentTierName} secured!</p>
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Next Milestone</p>
-                  <p className="text-sm font-black text-amber-400">{travelTargetTier.name}</p>
+                  <p className="text-sm font-black text-amber-400">{roamTargetTier.name}</p>
                 </div>
 
                 <div className="space-y-4 mb-5">
-                  {travelMetrics.map((m) => (
+                  {roamMetrics.map((m) => (
                     <div key={m.key}>
                       <div className="flex justify-between items-baseline mb-1.5">
                         <span className="text-xs font-bold text-slate-400">{m.label}</span>
@@ -1250,31 +1299,48 @@ export default function CockpitPage() {
                   ))}
                 </div>
 
-                {travelFullyQualifiedWithWhatIf ? (
+                {roamFullyQualifiedWithWhatIf ? (
                   <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 flex items-center gap-3">
                     <Sparkles className="text-emerald-400 shrink-0" size={20} />
-                    <p className="text-emerald-300 text-sm font-bold">Your What-If plan clears {travelTargetTier.name} — lock it in!</p>
+                    <p className="text-emerald-300 text-sm font-bold">Your What-If plan clears {roamTargetTier.name} — lock it in!</p>
                   </div>
                 ) : (
                   <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-4">
                     <p className="text-xs font-bold text-slate-400 mb-1.5">
-                      Bottleneck: <span className="text-amber-400">{travelBottleneck.label}</span>
+                      Bottleneck: <span className="text-amber-400">{roamBottleneck.label}</span>
                     </p>
                     <p className="text-sm text-slate-300">
                       <span className="text-white font-black">
-                        {travelBottleneck.format === "money" ? `$${money(travelBottleneck.gapProjected)}` : Math.ceil(travelBottleneck.gapProjected)}
+                        {roamBottleneck.format === "money" ? `$${money(roamBottleneck.gapProjected)}` : Math.ceil(roamBottleneck.gapProjected)}
                       </span>{" "}
-                      more needed to reach {travelTargetTier.name}
+                      more needed to reach {roamTargetTier.name}
                     </p>
                     <p className="text-[10px] text-amber-400 mt-1.5">
-                      {travelBottleneck.format === "money"
-                        ? `$${money(travelBottleneck.gapProjected / Math.max(1, weeksRemaining))}/week`
-                        : `${(travelBottleneck.gapProjected / Math.max(1, weeksRemaining)).toFixed(1)} apps/week`}{" "}
+                      {roamBottleneck.format === "money"
+                        ? `$${money(roamBottleneck.gapProjected / Math.max(1, weeksRemaining))}/week`
+                        : `${(roamBottleneck.gapProjected / Math.max(1, weeksRemaining)).toFixed(1)} apps/week`}{" "}
                       needed the rest of the year
                     </p>
                   </div>
                 )}
               </>
+            )}
+            {model.ipsRoamEnabled && (
+              <div className="mt-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-emerald-300 flex items-center gap-1">
+                    IPS New Money
+                    <InfoTooltip text="IPS Roam Credits: eligible IPS New Money (non-commissionable dollars excluded) × the multiplier in Settings → IPS & Securities. Earned credits count toward Total Credit; no gates or caps." />
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    ${money(model.ipsRoam.ytdNewMoney)} × {model.ipsRoam.multiplier}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-black text-white">${money(model.ipsRoam.earned)} earned</p>
+                  <p className="text-[10px] text-slate-400">Projected full year ${money(model.ipsRoam.projected)}</p>
+                </div>
+              </div>
             )}
           </div>
           )}
@@ -1321,6 +1387,21 @@ export default function CockpitPage() {
                 <p className="text-xl font-black text-orange-400">${money(revenueGap)}</p>
               </div>
             </div>
+            {model.ipsRevenueEnabled && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-center">
+                {[
+                  { label: "P&C", value: model.pncNbRev + model.pncRenRev },
+                  { label: "Life & Health (incl. VUL)", value: model.lifeHealthNbRev + model.lifeHealthRenRev + model.vulRev },
+                  { label: "IPS Upfront", value: model.ipsUpfrontRev },
+                  { label: "IPS Ongoing & Advisory", value: model.ipsOngoingRev },
+                ].map((b) => (
+                  <div key={b.label} className="bg-slate-900/60 rounded-lg p-2 border border-slate-800">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{b.label}</p>
+                    <p className="text-sm font-black text-white">${money(b.value)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
@@ -1623,22 +1704,22 @@ export default function CockpitPage() {
           </section>
         )}
 
-        {agencySettings?.target_travel_active && (
+        {agencySettings?.target_roam_active && (
           <section className="mb-8">
             <h2 className="text-sm font-bold uppercase tracking-wider text-black mb-3 border-b border-gray-300 pb-1">
-              Roam &amp; Incentive Qualifier
+              Roam &amp; Milestone Qualifier
             </h2>
             <p className="text-sm text-gray-800 mb-3">
-              <span className="font-semibold text-black">Status:</span> {travelCurrentTierName}
-              {model.travelTierIndex >= 0 ? " Qualified" : ""}
-              {!travelMaxedOut && (
+              <span className="font-semibold text-black">Status:</span> {roamCurrentTierName}
+              {model.roamTierIndex >= 0 ? " Qualified" : ""}
+              {!roamMaxedOut && (
                 <>
-                  &nbsp;&nbsp;<span className="font-semibold text-black">Next Milestone:</span> {travelTargetTier.name}
+                  &nbsp;&nbsp;<span className="font-semibold text-black">Next Milestone:</span> {roamTargetTier.name}
                 </>
               )}
             </p>
-            {travelMaxedOut ? (
-              <p className="text-sm font-bold text-emerald-700">Top tier unlocked — {travelCurrentTierName} secured!</p>
+            {roamMaxedOut ? (
+              <p className="text-sm font-bold text-emerald-700">Top tier unlocked — {roamCurrentTierName} secured!</p>
             ) : (
               <>
                 <table className="w-full text-left text-xs border-collapse mb-3">
@@ -1651,7 +1732,7 @@ export default function CockpitPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {travelMetrics.map((m) => (
+                    {roamMetrics.map((m) => (
                       <tr key={m.key}>
                         <td className="border border-gray-300 px-3 py-2 font-semibold text-black">{m.label}</td>
                         <td className="border border-gray-300 px-3 py-2 text-right text-black">{m.format === "money" ? `$${money(m.current)}` : Math.round(m.current)}</td>
@@ -1661,15 +1742,15 @@ export default function CockpitPage() {
                     ))}
                   </tbody>
                 </table>
-                {travelFullyQualifiedWithWhatIf ? (
-                  <p className="text-sm font-bold text-emerald-700">What-If plan clears {travelTargetTier.name} — lock it in!</p>
+                {roamFullyQualifiedWithWhatIf ? (
+                  <p className="text-sm font-bold text-emerald-700">What-If plan clears {roamTargetTier.name} — lock it in!</p>
                 ) : (
                   <p className="text-sm text-gray-800">
-                    <span className="font-semibold text-black">Bottleneck:</span> {travelBottleneck.label} — needs{" "}
+                    <span className="font-semibold text-black">Bottleneck:</span> {roamBottleneck.label} — needs{" "}
                     <span className="font-bold text-black">
-                      {travelBottleneck.format === "money" ? `$${money(travelBottleneck.gapProjected)}` : Math.ceil(travelBottleneck.gapProjected)}
+                      {roamBottleneck.format === "money" ? `$${money(roamBottleneck.gapProjected)}` : Math.ceil(roamBottleneck.gapProjected)}
                     </span>{" "}
-                    more to reach {travelTargetTier.name}.
+                    more to reach {roamTargetTier.name}.
                   </p>
                 )}
               </>

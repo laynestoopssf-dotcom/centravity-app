@@ -2,7 +2,7 @@
 
 import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin";
 import { sendBetaWelcomeEmail } from "./email";
-import { DEFAULT_STATE_FARM_PRODUCT_LINES } from "../../utils/defaultProductLines";
+import { DEFAULT_AGENCY_PRODUCT_LINES } from "../../utils/defaultProductLines";
 import { isOwnerLevelRole } from "../../utils/roles";
 import type {
   Step1Payload,
@@ -324,7 +324,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
     } else {
       const { data: agency, error: agencyError } = await supabaseAdmin
         .from("agencies")
-        .insert([{ name: payload.agencyName.trim(), custom_product_lines: DEFAULT_STATE_FARM_PRODUCT_LINES }])
+        .insert([{ name: payload.agencyName.trim(), custom_product_lines: DEFAULT_AGENCY_PRODUCT_LINES }])
         .select()
         .single();
 

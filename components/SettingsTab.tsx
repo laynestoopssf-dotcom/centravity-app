@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Save, Plus, Trash2, MapPin, Users, Briefcase, TrendingUp, DollarSign, DownloadCloud, X, Copy, Trophy, Plane, AlertCircle, RefreshCw, Target, Tag, Shield, CheckCircle2, XCircle, Globe, Bell, Sparkles, UploadCloud, FileSpreadsheet, Archive, ArchiveRestore, Percent, HeartPulse, CreditCard, ToggleLeft, CalendarRange, UserPlus, Mail, Send, Ban, Loader2 } from 'lucide-react';
+import { Save, Plus, Trash2, MapPin, Users, Briefcase, TrendingUp, DollarSign, DownloadCloud, X, Copy, Trophy, Plane, Compass, AlertCircle, RefreshCw, Target, Tag, Shield, CheckCircle2, XCircle, Globe, Bell, Sparkles, UploadCloud, FileSpreadsheet, Archive, ArchiveRestore, Percent, HeartPulse, CreditCard, ToggleLeft, CalendarRange, UserPlus, Mail, Send, Ban, Loader2 } from 'lucide-react';
 import { supabase } from '../utils/supabase';
 import { isOwnerLevelRole } from '../utils/roles';
 import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, type HealthSubType } from '../utils/commissionRates';
@@ -18,7 +18,9 @@ import HistoricalYtdEditor from './dashboard/HistoricalYtdEditor';
 import { sanitizeProductionDays, deriveProducerGoals, goalFieldsFromReverseGoals, DAILY_WEEKLY_GOAL_FIELDS, type DerivedProducerGoals } from '../utils/goalMath';
 import { GoalModeHeader, ProducerGoalColumns } from './goals/ProducerGoalControls';
 import { formatConversionPct } from '../utils/ratioMath';
-import { setProfileRegisteredRep } from '../utils/ipsApi';
+import { setProfileIarAuthorized, setProfileRegisteredRep } from '../utils/ipsApi';
+import { resolveIpsLicensing } from '../utils/ipsCommissionMath';
+import IpsSecuritiesSettings from './settings/IpsSecuritiesSettings';
 
 // Mirrors Stripe's own Subscription.status enum (see
 // app/actions/stripeAdmin.ts / app/api/stripe/webhook/route.ts, which write
@@ -164,13 +166,15 @@ export default function SettingsTab({
   // actually take effect on a component that's already mounted must change
   // `key` alongside it (see app/dashboard/page.tsx).
   initialSection,
+  setOffices,
+  onIpsSettingsSaved,
 }: any) {
   
   const [newLocationName, setNewLocationName] = useState("");
   const [newProductLine, setNewProductLine] = useState(""); 
   const [newProductParent, setNewProductParent] = useState("Auto"); 
   const [editingPlan, setEditingPlan] = useState<any>(null);
-  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets' | 'annual_plan'>(
+  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets' | 'annual_plan' | 'ips'>(
     // A one-shot request from outside (the Annual Plan banner) wins over `initialSection`.
     () => (peekSettingsSection() as any) || initialSection || 'agency'
   );
@@ -449,12 +453,28 @@ export default function SettingsTab({
     setRegisteredRepSavingId(member.id);
     try {
       await setProfileRegisteredRep(member.id, value);
-      setTeam((prev: { id: string }[]) => prev.map(m => m.id === member.id ? { ...m, is_registered_rep: value } : m));
+      setTeam((prev: { id: string }[]) => prev.map(m => m.id === member.id ? { ...m, is_registered_rep: value, ...(value ? {} : { is_iar_authorized: false }) } : m));
       showToast(`${member.first_name} ${value ? 'now has' : 'no longer has'} IPS Production access.`, 'success');
     } catch (err) {
       showToast((err instanceof Error && err.message) || 'Could not update Registered Rep status.', 'error');
     } finally {
       setRegisteredRepSavingId(null);
+    }
+  };
+
+  // IAR authorization (advisory accounts + the advisory / trail payout buckets): same owner/admin RPC pattern.
+  const ipsLicensing = resolveIpsLicensing(agencySettings);
+  const [iarSavingId, setIarSavingId] = useState<string | null>(null);
+  const toggleIarAuthorized = async (member: { id: string; first_name?: string | null }, value: boolean) => {
+    setIarSavingId(member.id);
+    try {
+      await setProfileIarAuthorized(member.id, value);
+      setTeam((prev: { id: string }[]) => prev.map(m => m.id === member.id ? { ...m, is_iar_authorized: value } : m));
+      showToast(`${member.first_name} ${value ? 'is now' : 'is no longer'} IAR-authorized.`, 'success');
+    } catch (err) {
+      showToast((err instanceof Error && err.message) || 'Could not update IAR authorization.', 'error');
+    } finally {
+      setIarSavingId(null);
     }
   };
 
@@ -711,6 +731,7 @@ export default function SettingsTab({
         <button onClick={() => setActiveSettingsSection('conversion_metrics')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'conversion_metrics' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Target size={16}/> Conversion Metrics</button>
         <button onClick={() => setActiveSettingsSection('promotions')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'promotions' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Trophy size={16}/> Corporate Promotions</button>
         <button onClick={() => setActiveSettingsSection('corporate_targets')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'corporate_targets' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><ToggleLeft size={16}/> Corporate Targets</button>
+        <button onClick={() => setActiveSettingsSection('ips')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'ips' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Briefcase size={16}/> IPS &amp; Securities</button>
         <button onClick={() => setActiveSettingsSection('locations')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'locations' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><MapPin size={16}/> Office Locations</button>
         <button onClick={() => setActiveSettingsSection('historical')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'historical' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DownloadCloud size={16}/> Manage Historical Data</button>
         {canManageBilling && (
@@ -1022,7 +1043,7 @@ export default function SettingsTab({
         <div className="space-y-6">
           <div className="bg-[#1e293b] rounded-2xl border border-slate-700 shadow-xl overflow-hidden">
              <div className="p-6 border-b border-slate-700 flex items-center gap-3">
-               <div className="text-blue-400"><Plane size={24}/></div>
+               <div className="text-blue-400"><Compass size={24}/></div>
                <div>
                   <h3 className="font-bold text-white text-lg flex items-center gap-1.5">
                     Roam & Promotion Qualification Benchmarks
@@ -1031,7 +1052,7 @@ export default function SettingsTab({
                         placement got clipped by that overflow boundary before it could even
                         render, making the "?" look broken/invisible. "bottom" drops it down
                         into the header's own open space instead, where it can't get clipped. */}
-                    <InfoTooltip text="Each tier is a roam/trip incentive level (e.g. a carrier-sponsored trip). A producer qualifies for a tier once their Year-to-Date Life Credits AND Total Credits both clear that tier's minimums." position="bottom" />
+                    <InfoTooltip text="Each tier is a Roam milestone level. A producer qualifies for a tier once their Year-to-Date Life Credits AND Total Credits both clear that tier's minimums." position="bottom" />
                   </h3>
                   <p className="text-xs text-slate-400">Set the specific targets for each tier. &quot;Min Life Credits&quot; and &quot;Total Credits&quot; power the Year-to-Date (YTD) Roam tracking engine. Every field starts blank - there are no pre-filled sample goals, so nothing counts toward qualification until you enter your own numbers here.</p>
                </div>
@@ -1046,38 +1067,50 @@ export default function SettingsTab({
                 <div className="space-y-4">
                    <div className="grid grid-cols-4 gap-4 items-center">
                       <div className="font-bold text-white text-sm">Level 1</div>
-                      <div><input type="number" placeholder="0" value={agencySettings.travel_lvl1_apps || ''} onChange={e => setAgencySettings({...agencySettings, travel_lvl1_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl1_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl1_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl1_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl1_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><input type="number" placeholder="0" value={agencySettings.roam_lvl1_apps || ''} onChange={e => setAgencySettings({...agencySettings, roam_lvl1_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl1_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl1_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl1_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl1_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
                    </div>
                    <div className="grid grid-cols-4 gap-4 items-center">
                       <div className="font-bold text-white text-sm">Level 2</div>
-                      <div><input type="number" placeholder="0" value={agencySettings.travel_lvl2_apps || ''} onChange={e => setAgencySettings({...agencySettings, travel_lvl2_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl2_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl2_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl2_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl2_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><input type="number" placeholder="0" value={agencySettings.roam_lvl2_apps || ''} onChange={e => setAgencySettings({...agencySettings, roam_lvl2_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl2_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl2_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl2_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl2_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
                    </div>
                    <div className="grid grid-cols-4 gap-4 items-center">
                       <div className="font-bold text-white text-sm">Level 3</div>
-                      <div><input type="number" placeholder="0" value={agencySettings.travel_lvl3_apps || ''} onChange={e => setAgencySettings({...agencySettings, travel_lvl3_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl3_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl3_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_lvl3_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_lvl3_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><input type="number" placeholder="0" value={agencySettings.roam_lvl3_apps || ''} onChange={e => setAgencySettings({...agencySettings, roam_lvl3_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl3_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl3_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_lvl3_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_lvl3_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
                    </div>
                    <div className="grid grid-cols-4 gap-4 items-center">
                       <div className="font-bold text-amber-400 text-sm">Exotic</div>
-                      <div><input type="number" placeholder="0" value={agencySettings.travel_exotic_apps || ''} onChange={e => setAgencySettings({...agencySettings, travel_exotic_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_exotic_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_exotic_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_exotic_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_exotic_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><input type="number" placeholder="0" value={agencySettings.roam_exotic_apps || ''} onChange={e => setAgencySettings({...agencySettings, roam_exotic_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_exotic_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_exotic_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_exotic_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_exotic_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
                    </div>
                    <div className="grid grid-cols-4 gap-4 items-center">
                       <div className="font-bold text-amber-400 text-sm">Exotic Plus</div>
-                      <div><input type="number" placeholder="0" value={agencySettings.travel_exotic_plus_apps || ''} onChange={e => setAgencySettings({...agencySettings, travel_exotic_plus_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_exotic_plus_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_exotic_plus_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
-                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.travel_exotic_plus_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, travel_exotic_plus_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><input type="number" placeholder="0" value={agencySettings.roam_exotic_plus_apps || ''} onChange={e => setAgencySettings({...agencySettings, roam_exotic_plus_apps: Number(e.target.value)})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_exotic_plus_life_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_exotic_plus_life_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
+                      <div><FormattedNumberInput placeholder="$0" value={agencySettings.roam_exotic_plus_total_cred || ''} onChange={v => setAgencySettings({...agencySettings, roam_exotic_plus_total_cred: v === '' ? 0 : v})} className="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-2.5 text-white text-sm font-bold outline-none focus:border-blue-500" /></div>
                    </div>
                 </div>
              </div>
           </div>
         </div>
+      )}
+
+      {activeSettingsSection === 'ips' && agencySettings && (
+        <IpsSecuritiesSettings
+          agencySettings={agencySettings}
+          setAgencySettings={setAgencySettings}
+          offices={offices}
+          setOffices={setOffices}
+          canEdit={isOwnerLevelRole(profile?.role)}
+          showToast={showToast}
+          onSaved={onIpsSettingsSaved}
+        />
       )}
 
       {/* --- SECTION: CORPORATE TARGETS (OBA carrier-agnostic compliance toggles) --- */}
@@ -1114,14 +1147,14 @@ export default function SettingsTab({
               <div className="flex items-center justify-between p-4 bg-amber-50/50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/30 rounded-xl">
                 <div>
                   <h4 className="text-sm font-bold text-amber-900 dark:text-amber-300">Enable Roam Target Tracking</h4>
-                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5 max-w-xl">Shows the Roam/Incentive widgets: the YTD Projections tab&apos;s Roam Qualifier and Annual Life Goal cards, and the Cockpit&apos;s Roam &amp; Incentive Qualifier.</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5 max-w-xl">Shows the Roam/Milestone widgets: the YTD Projections tab&apos;s Roam Qualifier and Annual Life Goal cards, and the Cockpit&apos;s Roam &amp; Milestone Qualifier.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-4">
                   <input
                     type="checkbox"
                     className="sr-only peer"
-                    checked={agencySettings.target_travel_active || false}
-                    onChange={e => setAgencySettings({ ...agencySettings, target_travel_active: e.target.checked })}
+                    checked={agencySettings.target_roam_active || false}
+                    onChange={e => setAgencySettings({ ...agencySettings, target_roam_active: e.target.checked })}
                   />
                   <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 dark:peer-checked:bg-amber-500"></div>
                 </label>
@@ -2003,6 +2036,21 @@ export default function SettingsTab({
                           <label htmlFor={`registered-rep-${member.id}`} className={`text-teal-800 dark:text-teal-200 font-bold text-xs uppercase ${canEditRegisteredRep ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>Registered Rep (IPS Access)</label>
                           {registeredRepSavingId === member.id && <Loader2 size={12} className="animate-spin text-teal-600" />}
                           <InfoTooltip text={canEditRegisteredRep ? "Securities-licensed rep: can see and log IPS Production (investment New Money). Saves immediately. Owners and admins always have access." : "Only an owner or admin can change Registered Rep status."} />
+                       </div>
+                     )}
+                     {member.role !== 'bookkeeper' && member.is_registered_rep && ipsLicensing.advisory65 && (
+                       <div className="flex items-center bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 rounded-lg px-3 py-1.5 gap-2">
+                          <input
+                            type="checkbox"
+                            id={`iar-${member.id}`}
+                            checked={!!member.is_iar_authorized}
+                            disabled={!canEditRegisteredRep || iarSavingId === member.id}
+                            onChange={e => toggleIarAuthorized(member, e.target.checked)}
+                            className="rounded text-indigo-600 dark:text-indigo-400 disabled:opacity-50"
+                          />
+                          <label htmlFor={`iar-${member.id}`} className={`text-indigo-800 dark:text-indigo-200 font-bold text-xs uppercase ${canEditRegisteredRep ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>IAR Authorized</label>
+                          {iarSavingId === member.id && <Loader2 size={12} className="animate-spin text-indigo-600 dark:text-indigo-300" />}
+                          <InfoTooltip text={canEditRegisteredRep ? "Investment Adviser Representative: can be credited advisory accounts and earn the Advisory AUM and Ongoing 12b-1 Trails payout buckets. Saves immediately." : "Only an owner or admin can change IAR authorization."} />
                        </div>
                      )}
                      <div className="flex items-center bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-1.5 gap-2">

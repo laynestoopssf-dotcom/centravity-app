@@ -3,12 +3,12 @@
 // on top of a real tracked metric, then routes it to either the team-visible
 // Scoreboard or the owner-only Revenue tab (agency_custom_targets.display_location).
 //
-// Kept separate from the hardcoded target_vc_active/target_travel_active toggles -
+// Kept separate from the hardcoded target_vc_active/target_roam_active toggles -
 // those gate two fixed widgets, this is an open-ended, owner-defined list.
 //
 // Supports tiered milestones + cascading "feeds_into" links so a mini-promo (e.g.
 // "Fast Start" on life apps) can dump bonus credits into a master promo's progress
-// (e.g. "Travel Target" on total premium) once a tier threshold is hit. See
+// (e.g. "Roam Target" on total premium) once a tier threshold is hit. See
 // scripts/add_custom_targets_tiers_and_linking.sql for the underlying columns.
 import { resolveParentLine } from "./productLines";
 

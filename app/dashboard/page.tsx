@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../utils/supabase";
-import { resolveParentLine } from "../../utils/productLines";
+import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
+import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
 import { enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
@@ -61,7 +62,7 @@ const GlobalStyles = () => (
 );
 
 type Profile = { id: string; agency_id: string; office_id: string; comp_plan_id: string | null; is_floater: boolean; first_name: string; last_name: string; avatar_url?: string | null; role: string; daily_target_touchpoints: number; daily_target_quotes: number; daily_target_bound: number; weekly_target_touchpoints: number; weekly_target_quotes: number; weekly_target_bound: number; monthly_target_bound: number; monthly_target_premium: number; annual_target_life_apps: number; annual_target_life_premium: number; monthly_base_salary: number; on_vacation?: boolean; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; is_archived?: boolean; close_rate?: number | null; hide_setup_widget?: boolean; is_manual_goals?: boolean; };
-type Agency = { id: string; name: string; timezone?: string; production_days_per_week: number; annual_target_premium: number; annual_target_life_apps: number; ytd_lapse_cancel_rate: number; annual_target_auto_apps: number; annual_target_fire_apps: number; annual_target_commercial_apps: number; annual_target_health_apps: number; ytd_lapse_cancel_auto: number; ytd_lapse_cancel_fire: number; ytd_lapse_cancel_commercial: number; ytd_lapse_cancel_health: number; travel_lvl1_apps: number; travel_lvl1_life_cred: number; travel_lvl1_total_cred: number; travel_lvl2_apps: number; travel_lvl2_life_cred: number; travel_lvl2_total_cred: number; travel_lvl3_apps: number; travel_lvl3_life_cred: number; travel_lvl3_total_cred: number; travel_exotic_apps: number; travel_exotic_life_cred: number; travel_exotic_total_cred: number; travel_exotic_plus_apps: number; travel_exotic_plus_life_cred: number; travel_exotic_plus_total_cred: number; base_comm_auto: number; base_comm_fire: number; base_comm_life: number; base_comm_health: number; current_vc_rate: number; vc_min_auto_gain: number; vc_max_auto_gain: number; vc_min_fire_gain: number; vc_max_fire_gain: number; vc_min_fs_comm: number; vc_max_fs_comm: number; book_size_auto: number; book_size_fire: number; book_size_commercial: number; book_size_life: number; book_size_health: number; prior_pif_auto: number; prior_pif_fire: number; team_bonus_active: boolean; team_bonus_target: number; team_bonus_metric: string; team_bonus_reward: string; prev_month_lapse_auto: number; prev_month_lapse_fire: number; scoreboard_name: string; custom_product_lines?: { name: string, parent: string }[]; custom_roles?: { id: string, name: string, isSystem: boolean, permissions: Record<string, boolean> }[]; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; stealth_mode_active?: boolean; pipeline_auto_archive_days?: number; daily_report_time?: string; celebration_threshold?: number; default_leaderboard_metric?: string; commission_rates?: import("../../utils/commissionRates").CommissionRates; global_close_rate?: number; stripe_customer_id?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null; plan_id?: string | null; is_beta_user?: boolean; beta_expires_at?: string | null; target_vc_active?: boolean; target_travel_active?: boolean; owner_visible_on_leaderboards?: boolean;};
+type Agency = IpsAgencySettings & { id: string; name: string; timezone?: string; production_days_per_week: number; annual_target_premium: number; annual_target_life_apps: number; ytd_lapse_cancel_rate: number; annual_target_auto_apps: number; annual_target_fire_apps: number; annual_target_commercial_apps: number; annual_target_health_apps: number; ytd_lapse_cancel_auto: number; ytd_lapse_cancel_fire: number; ytd_lapse_cancel_commercial: number; ytd_lapse_cancel_health: number; roam_lvl1_apps: number; roam_lvl1_life_cred: number; roam_lvl1_total_cred: number; roam_lvl2_apps: number; roam_lvl2_life_cred: number; roam_lvl2_total_cred: number; roam_lvl3_apps: number; roam_lvl3_life_cred: number; roam_lvl3_total_cred: number; roam_exotic_apps: number; roam_exotic_life_cred: number; roam_exotic_total_cred: number; roam_exotic_plus_apps: number; roam_exotic_plus_life_cred: number; roam_exotic_plus_total_cred: number; base_comm_auto: number; base_comm_fire: number; base_comm_life: number; base_comm_health: number; current_vc_rate: number; vc_min_auto_gain: number; vc_max_auto_gain: number; vc_min_fire_gain: number; vc_max_fire_gain: number; vc_min_fs_comm: number; vc_max_fs_comm: number; book_size_auto: number; book_size_fire: number; book_size_commercial: number; book_size_life: number; book_size_health: number; prior_pif_auto: number; prior_pif_fire: number; team_bonus_active: boolean; team_bonus_target: number; team_bonus_metric: string; team_bonus_reward: string; prev_month_lapse_auto: number; prev_month_lapse_fire: number; scoreboard_name: string; custom_product_lines?: { name: string, parent: string }[]; custom_roles?: { id: string, name: string, isSystem: boolean, permissions: Record<string, boolean> }[]; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; stealth_mode_active?: boolean; pipeline_auto_archive_days?: number; daily_report_time?: string; celebration_threshold?: number; default_leaderboard_metric?: string; commission_rates?: import("../../utils/commissionRates").CommissionRates; global_close_rate?: number; stripe_customer_id?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null; plan_id?: string | null; is_beta_user?: boolean; beta_expires_at?: string | null; target_vc_active?: boolean; target_roam_active?: boolean; owner_visible_on_leaderboards?: boolean;};
 // `client_identifier_hash` is a one-way SHA-256 blind index (see utils/crypto.ts)
 // - there is no plaintext name on this object, by design. Any "readable label"
 // shown for a policy row comes only from utils/identifierCache.ts's local,
@@ -119,7 +120,7 @@ export default function Home() {
   // instead of today's. Combined with LogActivityModal's effectiveNow (which
   // re-applies the LOCAL time-of-day on top of whichever Y/M/D this returns),
   // that silently produced a genuinely future timestamp - enough to trip
-  // protect_ledger_integrity()'s "No Time Travel" trigger and have the entire
+  // protect_ledger_integrity()'s "No Future Dates" trigger and have the entire
   // insert rejected, with zero rows ever reaching activities/policies. Reading
   // the date fields straight off the local Date object avoids the UTC detour
   // entirely and always reflects the browser's actual local calendar day.
@@ -1670,7 +1671,7 @@ export default function Home() {
         const safeStatus = (statusRaw || '').toLowerCase();
 
         // 🚨 CRITICAL FIX: OTHER ACTIVITIES FILTER 🚨
-        // Some carrier exports (e.g. State Farm) label a bound sale as "Written" in the
+        // Some carrier exports label a bound sale as "Written" in the
         // Activity and/or Status column instead of "Application"/"Policy". Without explicitly
         // allowing that vocabulary here, those rows were being silently dropped before ever
         // reaching the status-mapping logic below - never becoming a policy at all. Some rows also
@@ -1759,7 +1760,7 @@ export default function Home() {
         
         if (isQuote) finalStatus = 'quoted';
         else if (safeStatus.includes('issued') || safeActivity.includes('issued')) finalStatus = 'issued';
-        // Vocabulary lock-in: State Farm (and similar carrier exports) use "Written" as their
+        // Vocabulary lock-in: some carrier exports use "Written" as their
         // label for a bound sale, in either the Activity or Status column. That text - along with
         // "Bound"/"Application" - explicitly maps to Tallybound's internal 'bound' status so it
         // flows correctly through every downstream pipeline and YTD calculation that checks for it.
@@ -1802,7 +1803,7 @@ export default function Home() {
         //      distinct premium, even when the Product text itself is too generic (e.g. every car
         //      just says "Auto") to tell them apart on its own. This was the missing piece: after
         //      folding in itemDescriptor alone, Gross Auto Apps was still compressed (~312 vs a
-        //      true 471), meaning State Farm's Product/LOB text is identical across a customer's
+        //      true 471), meaning the export's Product/LOB text is identical across a customer's
         //      vehicles and premium is the only remaining differentiator available in the export.
         // A single policy's own status-progression rows (quoted -> bound -> issued) describe the
         // same item, so their descriptor AND premium stay identical across rows and they still
@@ -2075,7 +2076,7 @@ export default function Home() {
   };
 
   const handleSaveTeamTargets = async () => {
-    // The agency-level save (production days, travel tiers, Corporate Targets toggles, etc.)
+    // The agency-level save (production days, roam tiers, Corporate Targets toggles, etc.)
     // and the per-member profile saves (each team member's individual daily/weekly/monthly/
     // annual targets) are independent operations against independent tables. They used to run
     // sequentially inside one try block where a single `throw` on the agency update — e.g. a
@@ -2092,21 +2093,21 @@ export default function Home() {
       try {
         const { error: agencyErr } = await supabase.from('agencies').update({
           production_days_per_week: agencySettings.production_days_per_week,
-          travel_lvl1_apps: agencySettings.travel_lvl1_apps,
-          travel_lvl1_life_cred: agencySettings.travel_lvl1_life_cred,
-          travel_lvl1_total_cred: agencySettings.travel_lvl1_total_cred,
-          travel_lvl2_apps: agencySettings.travel_lvl2_apps,
-          travel_lvl2_life_cred: agencySettings.travel_lvl2_life_cred,
-          travel_lvl2_total_cred: agencySettings.travel_lvl2_total_cred,
-          travel_lvl3_apps: agencySettings.travel_lvl3_apps,
-          travel_lvl3_life_cred: agencySettings.travel_lvl3_life_cred,
-          travel_lvl3_total_cred: agencySettings.travel_lvl3_total_cred,
-          travel_exotic_apps: agencySettings.travel_exotic_apps,
-          travel_exotic_life_cred: agencySettings.travel_exotic_life_cred,
-          travel_exotic_total_cred: agencySettings.travel_exotic_total_cred,
-          travel_exotic_plus_apps: agencySettings.travel_exotic_plus_apps,
-          travel_exotic_plus_life_cred: agencySettings.travel_exotic_plus_life_cred,
-          travel_exotic_plus_total_cred: agencySettings.travel_exotic_plus_total_cred,
+          roam_lvl1_apps: agencySettings.roam_lvl1_apps,
+          roam_lvl1_life_cred: agencySettings.roam_lvl1_life_cred,
+          roam_lvl1_total_cred: agencySettings.roam_lvl1_total_cred,
+          roam_lvl2_apps: agencySettings.roam_lvl2_apps,
+          roam_lvl2_life_cred: agencySettings.roam_lvl2_life_cred,
+          roam_lvl2_total_cred: agencySettings.roam_lvl2_total_cred,
+          roam_lvl3_apps: agencySettings.roam_lvl3_apps,
+          roam_lvl3_life_cred: agencySettings.roam_lvl3_life_cred,
+          roam_lvl3_total_cred: agencySettings.roam_lvl3_total_cred,
+          roam_exotic_apps: agencySettings.roam_exotic_apps,
+          roam_exotic_life_cred: agencySettings.roam_exotic_life_cred,
+          roam_exotic_total_cred: agencySettings.roam_exotic_total_cred,
+          roam_exotic_plus_apps: agencySettings.roam_exotic_plus_apps,
+          roam_exotic_plus_life_cred: agencySettings.roam_exotic_plus_life_cred,
+          roam_exotic_plus_total_cred: agencySettings.roam_exotic_plus_total_cred,
           team_bonus_active: agencySettings.team_bonus_active,
           team_bonus_target: agencySettings.team_bonus_target,
           team_bonus_metric: agencySettings.team_bonus_metric,
@@ -2123,13 +2124,13 @@ export default function Home() {
           celebration_threshold: agencySettings.celebration_threshold,
           default_leaderboard_metric: agencySettings.default_leaderboard_metric,
           // Corporate Targets (OBA carrier-agnostic compliance) - gates whether the VC and
-          // Travel widgets render anywhere in the app. Requires
+          // Roam widgets render anywhere in the app. Requires
           // scripts/add_corporate_targets_toggles.sql to have been run against this database —
           // if that migration hasn't been applied yet, Supabase will reject this whole update
           // with a "column not found in schema cache" error (see the try/catch isolation note
           // above for why that no longer takes team member saves down with it).
           target_vc_active: agencySettings.target_vc_active,
-          target_travel_active: agencySettings.target_travel_active,
+          target_roam_active: agencySettings.target_roam_active,
           // Owner leaderboard visibility toggle (see supabase/migrations/*_add_owner_visible_on_leaderboards.sql).
           // When true, the whole team sees the Owner's isolated "Agency Owner" section on Agency
           // MTD (AgencyOverviewTab.tsx) and Weekly Rank (WeeklyRankTab.tsx). When false, only the
@@ -2680,7 +2681,8 @@ export default function Home() {
   const isStrictOwner = profile?.role === 'owner';
   // IPS Production: owner/admin or a flagged Registered Rep only. No custom_roles override - this is a
   // securities-licensing gate mirrored 1:1 by the ips_* RLS (user_has_ips_access), not a UI preference.
-  const canViewIps = canAccessIps(profile);
+  const ipsLicensing = useMemo(() => resolveIpsLicensing(agencySettings), [agencySettings]);
+  const canViewIps = canAccessIps(profile) && ipsLicensing.productionUnlocked;
 
   const canViewWeeklyRank = userRoleConfig?.permissions?.view_weekly_rank ?? canViewAgencyDash;
   const canViewAgencyMtd = userRoleConfig?.permissions?.view_agency_mtd ?? canViewAgencyDash;
@@ -2900,6 +2902,13 @@ export default function Home() {
     };
   }, [team, compPlans, agencyPolicies, agencySettings]);
 
+  // With the variable-products license on, VUL is paid by the IPS target/excess split (CommissionTab's
+  // IPS & Securities card), so it must not also earn the P&C/Life comp-plan Life rate.
+  const plCommissionPolicies = useMemo(
+    () => (ipsLicensing.vulSplit ? commissionPolicies.filter((p) => !isVariableUniversalLife(p?.product_line || '')) : commissionPolicies),
+    [commissionPolicies, ipsLicensing.vulSplit]
+  );
+
   const commissionData = useMemo(() => {
     // RBAC GUARD (fixes the Commissions-tab data leak): `selectedProducer` is GLOBAL, shared page
     // state - it's also driven by the Scoreboard's producer dropdown, which a restricted viewer
@@ -2927,7 +2936,7 @@ export default function Home() {
     // the two can never drift out of sync again.
     const lines = agencySettings?.custom_product_lines || DEFAULT_PRODUCT_LINES;
     const result = calculateCommission({
-      policies: commissionPolicies,
+      policies: plCommissionPolicies,
       commissionMonth: commissionMonth ? new Date(`${commissionMonth}-02T00:00:00`) : new Date(),
       userId: activeUserId || '',
       rules: plan.rules,
@@ -2936,7 +2945,7 @@ export default function Home() {
     });
 
     return { ...result, planName: plan.name };
-  }, [profile, team, selectedProducer, compPlans, commissionPolicies, commissionMonth, agencySettings, manualBonuses, canViewTeamComm]);
+  }, [profile, team, selectedProducer, compPlans, plCommissionPolicies, commissionMonth, agencySettings, manualBonuses, canViewTeamComm]);
 
   const blendedCommRate = useMemo(() => {
     const totalPrem = stats.monthAutoPrem + stats.monthFirePrem + stats.monthCommPrem + stats.monthLifePrem + stats.monthHealthPrem;
@@ -2998,7 +3007,7 @@ export default function Home() {
       // additive stacking, renewal exclusion, and Financial Services = Life+Health all applied
       // identically for every team member.
       result[member.id] = calculateCommission({
-        policies: commissionPolicies,
+        policies: plCommissionPolicies,
         commissionMonth: commissionMonth ? new Date(`${commissionMonth}-02T00:00:00`) : new Date(),
         userId: member.id,
         rules: plan.rules,
@@ -3008,7 +3017,7 @@ export default function Home() {
     });
 
     return result;
-  }, [team, compPlans, selectedProducer, profile, commissionPolicies, commissionMonth, manualBonuses, agencySettings, canViewTeamComm]);
+  }, [team, compPlans, selectedProducer, profile, plCommissionPolicies, commissionMonth, manualBonuses, agencySettings, canViewTeamComm]);
 
   const weeklyOverviewData = useMemo(() => {
     if (!profile || !canViewWeeklyRank) return null;
@@ -3898,10 +3907,10 @@ export default function Home() {
 
         {activeTab === 'ips' && canViewIps && !isBookkeeper && <IpsProductionTab
           profile={profile} team={team} offices={offices}
-          initialOfficeId={globalOfficeFilter} showToast={showToast}
+          initialOfficeId={globalOfficeFilter} showToast={showToast} agencySettings={agencySettings}
         />}
 
-        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={commissionPolicies} agencySettings={agencySettings} />}
+        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} />}
         
         {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} agencySettings={agencySettings} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
 
@@ -3947,6 +3956,8 @@ export default function Home() {
             handleCsvUpload={handleCsvUpload}
             onHistoricalDataSaved={refreshAfterHistoricalEdit}
             onPlanDeployed={refreshAfterPlanDeploy}
+            setOffices={setOffices}
+            onIpsSettingsSaved={() => refreshShellUser?.()}
           />
         )}
         {activeTab === 'training' && !isBookkeeper && <TrainingTab profile={profile} />}

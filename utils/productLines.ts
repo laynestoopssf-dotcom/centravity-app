@@ -41,7 +41,7 @@ export const resolveLifeSubType = (productLine: string): LifeSubType => {
 };
 
 // Granular Health Commissions: same "name-on-product_line, no extra DB column" pattern as
-// resolveLifeSubType above. "Medicare Supplemental" (and the State Farm catalog's existing
+// resolveLifeSubType above. "Medicare Supplemental" (and the default catalog's existing
 // "Medicare Supp/Medigap") pays the Medicare rate; every other Health parent line — including a
 // bare legacy "Health" product — is Health (Base). Logging UI injects "Medicare Supplemental"
 // into the Health product dropdown when the agency's custom catalog doesn't already have a

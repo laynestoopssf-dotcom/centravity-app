@@ -10,7 +10,7 @@
 -- always succeeded and every row after it in the same submission was always
 -- silently dropped, no matter how the client staggered timestamps or ids.
 --
--- This keeps Rule 1 ("No Time Travel" - rejects activities logged more than
+-- This keeps Rule 1 ("No Future Dates" - rejects activities logged more than
 -- 5 minutes in the future) intact, and keeps the existing trigger attached to
 -- `activities` exactly as-is (CREATE OR REPLACE FUNCTION only swaps the
 -- function body - the trigger_ledger_integrity trigger does not need to be
@@ -30,7 +30,7 @@ CREATE OR REPLACE FUNCTION public.protect_ledger_integrity()
  LANGUAGE plpgsql
 AS $function$
 BEGIN
-  -- RULE 1: No Time Travel (prevents logging activities dated in the future,
+  -- RULE 1: No Future Dates (prevents logging activities dated in the future,
   -- e.g. to game a future day's scoreboard).
   IF NEW.logged_at > NOW() + INTERVAL '5 minutes' THEN
     RAISE EXCEPTION 'Data Integrity Error: Cannot log activities in the future.';

@@ -97,8 +97,10 @@ function LoggerContent() {
       return;
     }
 
-    const [agencyRes, officesRes, quotedRes] = await Promise.all([
+    const [agencyRes, ipsRes, officesRes, quotedRes] = await Promise.all([
       supabase.from("agencies").select("name, custom_product_lines").eq("id", profileRow.agency_id).maybeSingle(),
+      // Separate so a database without the IPS licensing columns still loads the logger (VUL fields just stay hidden).
+      supabase.from("agencies").select("ips_enabled, ips_license_variable_products").eq("id", profileRow.agency_id).maybeSingle(),
       supabase.from("offices").select("id, name").eq("agency_id", profileRow.agency_id),
       // Scoped to this signed-in user's own quotes (not agency-wide) - the popup is a personal
       // quick-launch tool for whoever is signed in, not a management console, so "bind from
@@ -119,7 +121,7 @@ function LoggerContent() {
 
     setPopoutData({
       profile: profileRow,
-      agencySettings: agencyRes.data || null,
+      agencySettings: agencyRes.data ? { ...agencyRes.data, ...(ipsRes.error ? {} : ipsRes.data || {}) } : null,
       offices: officesRes.data || [],
       quotedPipeline: quotedRes.data || [],
     });

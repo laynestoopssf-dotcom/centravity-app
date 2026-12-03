@@ -31,10 +31,10 @@ export const PHASE3_DEPS_SQL = `
   end $$;
   create table if not exists public.waitlist(id uuid primary key default gen_random_uuid(), email text, status public.waitlist_status default 'pending', invite_token uuid);
   create table if not exists public.feedback(id uuid primary key default gen_random_uuid(), user_id uuid, type text, title text, description text, status text default 'open', created_at timestamptz default now());
-  -- Live definitions (read from the catalog Dec 1 2026).
+  -- Live definitions (read from the catalog Dec 1 2026; the platform-admin allow-list is a placeholder here).
   create or replace function public.is_godmode_admin() returns boolean language plpgsql security definer set search_path to 'public', 'auth' as $f$
   begin
-    return exists (select 1 from auth.users au where au.id = auth.uid() and lower(au.email) in ('layne.stoops.vaae5u@statefarm.com', 'jenae.blue@gmail.com'));
+    return exists (select 1 from auth.users au where au.id = auth.uid() and lower(au.email) in ('platform-admin@centravity.invalid'));
   end; $f$;
   create or replace function public.user_has_manage_coaching(p_agency_id uuid) returns boolean language sql stable security definer set search_path to 'public' as $f$
     select coalesce((

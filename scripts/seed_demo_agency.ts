@@ -36,7 +36,7 @@ import {
   generateDayOfProduction,
   generateOpenPipeline,
 } from "../utils/demoSimulator";
-import { DEFAULT_STATE_FARM_PRODUCT_LINES } from "../utils/defaultProductLines";
+import { DEFAULT_AGENCY_PRODUCT_LINES } from "../utils/defaultProductLines";
 
 // -----------------------------------------------------------------------------
 // Env / admin client
@@ -193,7 +193,7 @@ const OFFICE_FIELDS = {
   vc_max_fs_comm: 10_000,
 };
 
-// Agency-level fields — Roam Qualifier tiers (travel_lvl*) and the Corporate
+// Agency-level fields — Roam Qualifier tiers (roam_lvl*) and the Corporate
 // Targets toggles are agency-only (see components/YtdTab.tsx, app/dashboard/
 // cockpit/page.tsx). Lapse/book/vc are mirrored here too since
 // utils/revenueEngine.ts falls back office → agency for those.
@@ -202,14 +202,14 @@ const AGENCY_FIELDS = {
   timezone: "America/Los_Angeles",
   production_days_per_week: 5,
   target_vc_active: true,
-  target_travel_active: true,
+  target_roam_active: true,
 
   // Same catalog real new agencies get on first creation (see
   // app/actions/onboarding.ts's saveStep1Foundation + utils/defaultProductLines.ts) -
   // without this, the demo's Scoreboard logging dropdowns fell back to the generic
-  // 5-line placeholder set instead of showing the real State Farm sub-lines a
+  // 5-line placeholder set instead of showing the real carrier sub-lines a
   // prospect touring the demo would actually expect to see.
-  custom_product_lines: DEFAULT_STATE_FARM_PRODUCT_LINES,
+  custom_product_lines: DEFAULT_AGENCY_PRODUCT_LINES,
 
   current_vc_rate: 1.8,
   ytd_lapse_cancel_rate: 10,
@@ -229,21 +229,21 @@ const AGENCY_FIELDS = {
   // life/health premium. Levels 2+ aren't specified — filled in with a
   // sensible escalating ladder so the tier-progression UI shows real partial
   // credit instead of every level above 1 defaulting to a 0-app threshold.
-  travel_lvl1_apps: 70,
-  travel_lvl1_life_cred: 25_000,
-  travel_lvl1_total_cred: 41_300,
-  travel_lvl2_apps: 100,
-  travel_lvl2_life_cred: 35_000,
-  travel_lvl2_total_cred: 58_000,
-  travel_lvl3_apps: 140,
-  travel_lvl3_life_cred: 50_000,
-  travel_lvl3_total_cred: 82_000,
-  travel_exotic_apps: 180,
-  travel_exotic_life_cred: 65_000,
-  travel_exotic_total_cred: 105_000,
-  travel_exotic_plus_apps: 220,
-  travel_exotic_plus_life_cred: 80_000,
-  travel_exotic_plus_total_cred: 130_000,
+  roam_lvl1_apps: 70,
+  roam_lvl1_life_cred: 25_000,
+  roam_lvl1_total_cred: 41_300,
+  roam_lvl2_apps: 100,
+  roam_lvl2_life_cred: 35_000,
+  roam_lvl2_total_cred: 58_000,
+  roam_lvl3_apps: 140,
+  roam_lvl3_life_cred: 50_000,
+  roam_lvl3_total_cred: 82_000,
+  roam_exotic_apps: 180,
+  roam_exotic_life_cred: 65_000,
+  roam_exotic_total_cred: 105_000,
+  roam_exotic_plus_apps: 220,
+  roam_exotic_plus_life_cred: 80_000,
+  roam_exotic_plus_total_cred: 130_000,
 };
 
 // -----------------------------------------------------------------------------

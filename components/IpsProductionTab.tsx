@@ -1,11 +1,23 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Loader2, PiggyBank, Plus, Repeat, Trash2, TrendingUp, Users, Wallet, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, DollarSign, Loader2, PiggyBank, Plus, Repeat, Trash2, TrendingUp, Users, Wallet, X } from "lucide-react";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import InfoTooltip from "./ui/InfoTooltip";
 import LogIpsAccountModal, { type IpsRepOption } from "./ips/LogIpsAccountModal";
-import { addIpsDeposit, deleteIpsAccount, fetchIpsData, setIpsAccountStatus, setIpsMonthlyContribution } from "../utils/ipsApi";
+import IpsCompFields, { toNullableRate, type IpsCompDraft } from "./ips/IpsCompFields";
+import { addIpsDeposit, deleteIpsAccount, fetchIpsData, setIpsAccountStatus, setIpsMonthlyContribution, updateIpsAccountComp } from "../utils/ipsApi";
+import {
+  IPS_COMP_SCHEDULE_LABELS,
+  compScheduleOf,
+  computeIpsRevenue,
+  isIarAuthorized,
+  isIpsEligibleRep,
+  normalizeIpsCommissionConfig,
+  resolveIpsLicensing,
+  type IpsAgencySettings,
+  type IpsLicensing,
+} from "../utils/ipsCommissionMath";
 import {
   IPS_ACCOUNT_TYPE_LABELS,
   accountRelevantToYear,
@@ -19,7 +31,7 @@ import {
   type IpsData,
   type IpsStatus,
 } from "../utils/ipsMath";
-import { canAccessIps, isOwnerLevelRole } from "../utils/roles";
+import { isOwnerLevelRole } from "../utils/roles";
 import { formatDollars, formatNumber } from "../utils/formatNumber";
 
 // =============================================================================
@@ -27,13 +39,14 @@ import { formatDollars, formatNumber } from "../utils/formatNumber";
 // Mounted by app/dashboard/page.tsx ONLY when canAccessIps(profile) is true, so for everyone else this file's
 // queries never run; RLS (user_has_ips_access) independently returns nothing for them anyway.
 // Deliberately separate from every insurance surface: nothing here writes policies rows, so IPS never moves
-// Team Scoreboard Bound Apps or Team Commissions. All math lives in utils/ipsMath.ts.
+// Team Scoreboard Bound Apps. New Money math lives in utils/ipsMath.ts, commission math in utils/ipsCommissionMath.ts.
 // =============================================================================
 
 type RowAction =
   | { kind: "deposit"; row: IpsAccountRow }
   | { kind: "contribution"; row: IpsAccountRow }
-  | { kind: "status"; row: IpsAccountRow };
+  | { kind: "status"; row: IpsAccountRow }
+  | { kind: "comp"; row: IpsAccountRow };
 
 const STATUS_BADGES: Record<string, string> = {
   active: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
@@ -43,10 +56,10 @@ const STATUS_BADGES: Record<string, string> = {
 };
 
 const inputCls =
-  "w-full p-2.5 bg-white dark:bg-slate-950 border border-gray-300 dark:border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold text-gray-900 dark:text-slate-100";
+  "w-full p-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg outline-none focus:ring-2 focus:ring-teal-600 text-sm font-bold text-gray-900 dark:text-slate-100 dark:placeholder:text-slate-400";
 const labelCls = "block text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1";
 const selectCls =
-  "p-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-600";
+  "p-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl text-sm font-bold text-gray-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-600";
 
 const money = (n: number) => formatDollars(n, { decimals: Number.isInteger(n) ? 0 : 2 });
 const fmtMonth = (iso: string) => new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
@@ -56,17 +69,21 @@ export default function IpsProductionTab({
   team,
   offices,
   initialOfficeId,
+  agencySettings,
   showToast,
 }: {
   profile: any;
   team: any[];
   offices: { id: string; name: string }[];
   initialOfficeId?: string;
+  agencySettings: IpsAgencySettings | null;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
   const [now] = useState(() => new Date());
   const currentYear = now.getFullYear();
   const agencyId: string = profile?.agency_id;
+  const licensing = useMemo(() => resolveIpsLicensing(agencySettings), [agencySettings]);
+  const config = useMemo(() => normalizeIpsCommissionConfig(agencySettings?.ips_commission_config), [agencySettings]);
 
   const [data, setData] = useState<IpsData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -100,14 +117,28 @@ export default function IpsProductionTab({
   const teamNameById = useMemo(() => new Map<string, string>((team || []).map((m: any) => [m.id, `${m.first_name || ""} ${m.last_name || ""}`.trim()])), [team]);
   const officeNameById = useMemo(() => new Map(offices.map((o) => [o.id, o.name])), [offices]);
 
-  // Reps who can be credited: anyone with IPS access, plus anyone already credited on an existing account.
-  const reps: IpsRepOption[] = useMemo(() => {
-    const credited = new Set((data?.accounts || []).map((a) => a.producer_id));
-    return (team || [])
-      .filter((m: any) => canAccessIps(m) || credited.has(m.id))
-      .map((m: any) => ({ id: m.id, name: teamNameById.get(m.id) || "Unnamed", office_id: m.office_id }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [team, data, teamNameById]);
+  // Creditable reps (mirrors ips_accounts_enforce_comp_rules): the Owner and active, non-bookkeeper Registered Reps.
+  const members = useMemo(() => {
+    const list = [...(team || [])];
+    if (profile && !list.some((m: any) => m.id === profile.id)) list.push(profile);
+    return list;
+  }, [team, profile]);
+  const reps: IpsRepOption[] = useMemo(
+    () =>
+      members
+        .filter((m: any) => isIpsEligibleRep(m))
+        .map((m: any) => ({ id: m.id, name: teamNameById.get(m.id) || `${m.first_name || ""} ${m.last_name || ""}`.trim() || "Unnamed", office_id: m.office_id, iar: isIarAuthorized(m, licensing) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [members, teamNameById, licensing]
+  );
+  // The Rep filter also lists anyone already credited on an account (e.g. a rep whose flag was later removed).
+  const filterReps = useMemo(() => {
+    const ids = new Set(reps.map((r) => r.id));
+    const extra = Array.from(new Set((data?.accounts || []).map((a) => a.producer_id)))
+      .filter((id) => !ids.has(id))
+      .map((id) => ({ id, name: teamNameById.get(id) || "Former rep" }));
+    return [...reps, ...extra].sort((a, b) => a.name.localeCompare(b.name));
+  }, [reps, data, teamNameById]);
 
   const years = useMemo(() => {
     const set = new Set<number>([currentYear - 1, currentYear, currentYear + 1]);
@@ -118,6 +149,10 @@ export default function IpsProductionTab({
   const filtered = useMemo(() => (data ? filterIpsData(data, { officeId: officeFilter, producerId: repFilter }) : null), [data, officeFilter, repFilter]);
   const kpis = useMemo(() => (filtered ? computeIpsKpis(filtered, year, now) : null), [filtered, year, now]);
   const rows = useMemo(() => (filtered ? summarizeAccounts(filtered, year, now).filter((r) => accountRelevantToYear(r.account, year)) : []), [filtered, year, now]);
+  const revenue = useMemo(
+    () => (filtered ? computeIpsRevenue({ data: filtered, config, licensing, offices: [], year, asOf: now }) : null),
+    [filtered, config, licensing, year, now]
+  );
   // Mirrors the ips_accounts_delete RLS policy (20261202000000).
   const canDelete = (accountProducerId: string) => isOwnerLevelRole(profile?.role) || accountProducerId === profile?.id;
 
@@ -149,7 +184,7 @@ export default function IpsProductionTab({
             <span className="block mb-1">Rep</span>
             <select value={repFilter} onChange={(e) => setRepFilter(e.target.value)} className={selectCls}>
               <option value="all">All Reps</option>
-              {reps.map((r) => (
+              {filterReps.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
@@ -179,13 +214,26 @@ export default function IpsProductionTab({
         <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-gray-400" /></div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-4">
             <KpiCard
               icon={<Wallet size={18} />}
               title={`${ytdLabel} IPS New Money`}
               value={money(kpis.ytd.total)}
               lines={[`Lump sums ${money(kpis.ytd.lumpSum)}`, `Monthly drafts ${money(kpis.ytd.systematic)}`]}
+              tooltip="Eligible new money only: non-commissionable dollars are excluded."
             />
+            {revenue && (
+              <KpiCard
+                icon={<DollarSign size={18} />}
+                title={`${ytdLabel} Est. Agency Commission`}
+                value={money(Math.round((revenue.upfront + revenue.ongoing) * 100) / 100)}
+                lines={[
+                  `Upfront ${money(Math.round(revenue.upfront))}`,
+                  `Trails ${money(Math.round(revenue.trails))}${licensing.advisory65 ? ` · Advisory ${money(Math.round(revenue.advisory))}` : ""}`,
+                ]}
+                tooltip="Estimated gross agency commission on these accounts from the commission schedules in Settings → IPS & Securities. Trails accrue monthly (current month pro-rated); advisory fees accrue quarterly, pro-rated by days. Existing books are not included here."
+              />
+            )}
             <KpiCard
               icon={<TrendingUp size={18} />}
               title={`${year} Full-Year Pacing`}
@@ -233,6 +281,7 @@ export default function IpsProductionTab({
                       <th className="text-right px-4 py-3">Current $/mo</th>
                       <th className="text-right px-4 py-3">{ytdLabel} Lump Sums</th>
                       <th className="text-right px-4 py-3">{ytdLabel} Drafts</th>
+                      <th className="text-right px-4 py-3">{ytdLabel} Est. Comm</th>
                       <th className="text-right px-4 py-3">Actions</th>
                     </tr>
                   </thead>
@@ -245,7 +294,10 @@ export default function IpsProductionTab({
                           <td className="px-4 py-3 font-bold text-gray-900 dark:text-slate-100">
                             {a.client_reference}
                           </td>
-                          <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{IPS_ACCOUNT_TYPE_LABELS[a.account_type as IpsAccountType] || a.account_type}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-slate-300">
+                            {IPS_ACCOUNT_TYPE_LABELS[a.account_type as IpsAccountType] || a.account_type}
+                            <span className="block text-[10px] font-semibold text-gray-500 dark:text-slate-400">{IPS_COMP_SCHEDULE_LABELS[compScheduleOf(a)]}</span>
+                          </td>
                           <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{teamNameById.get(a.producer_id) || "—"}</td>
                           <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{(a.office_id && officeNameById.get(a.office_id)) || "—"}</td>
                           <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{a.opened_date}</td>
@@ -256,9 +308,13 @@ export default function IpsProductionTab({
                           <td className="px-4 py-3 text-right font-bold text-gray-900 dark:text-slate-100">{money(row.currentMonthly)}</td>
                           <td className="px-4 py-3 text-right text-gray-700 dark:text-slate-200">{money(row.yearLumpSumYtd)}</td>
                           <td className="px-4 py-3 text-right text-gray-700 dark:text-slate-200">{money(row.yearSystematicYtd)}</td>
+                          <td className="px-4 py-3 text-right font-bold text-teal-700 dark:text-teal-300">
+                            {money(Math.round((revenue?.byAccount.get(a.id)?.total ?? 0) * 100) / 100)}
+                          </td>
                           <td className="px-4 py-3">
                             <div className="flex justify-end gap-1.5 whitespace-nowrap">
                               <RowButton onClick={() => setAction({ kind: "deposit", row })}>+ Add Lump-Sum Deposit</RowButton>
+                              <RowButton onClick={() => setAction({ kind: "comp", row })}>Edit Commission</RowButton>
                               {!terminal && <RowButton onClick={() => setAction({ kind: "contribution", row })}>Update Monthly Contribution</RowButton>}
                               {!terminal && <RowButton onClick={() => setAction({ kind: "status", row })}>Pause / Close / Transfer</RowButton>}
                               {canDelete(a.producer_id) && (
@@ -281,18 +337,22 @@ export default function IpsProductionTab({
 
       {showLogModal && (
         <LogIpsAccountModal
-          agencyId={agencyId}
-          defaultProducerId={reps.some((r) => r.id === profile.id) ? profile.id : reps[0]?.id || profile.id}
+          defaultProducerId={reps.some((r) => r.id === profile.id) ? profile.id : reps[0]?.id || ""}
           defaultOfficeId={officeFilter !== "all" ? officeFilter : profile.office_id || null}
           reps={reps}
           offices={offices}
+          licensing={licensing}
+          config={config}
           onClose={() => setShowLogModal(false)}
           onSaved={load}
           showToast={showToast}
         />
       )}
 
-      {action && <RowActionModal action={action} agencyId={agencyId} onClose={() => setAction(null)} onSaved={load} showToast={showToast} />}
+      {action && action.kind !== "comp" && <RowActionModal action={action} agencyId={agencyId} onClose={() => setAction(null)} onSaved={load} showToast={showToast} />}
+      {action && action.kind === "comp" && (
+        <EditCommissionModal row={action.row} agencyId={agencyId} licensing={licensing} reps={reps} onClose={() => setAction(null)} onSaved={load} showToast={showToast} />
+      )}
       {deleting && data && (
         <DeleteAccountModal
           row={deleting}
@@ -430,6 +490,92 @@ function DeleteAccountModal({
   );
 }
 
+const rateDraft = (v: unknown): number | "" => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "" : Number(v));
+
+function EditCommissionModal({
+  row,
+  agencyId,
+  licensing,
+  reps,
+  onClose,
+  onSaved,
+  showToast,
+}: {
+  row: IpsAccountRow;
+  agencyId: string;
+  licensing: IpsLicensing;
+  reps: IpsRepOption[];
+  onClose: () => void;
+  onSaved: () => void;
+  showToast: (msg: string, type?: "success" | "error") => void;
+}) {
+  const a = row.account;
+  const [saving, setSaving] = useState(false);
+  const [comp, setComp] = useState<IpsCompDraft>(() => ({
+    schedule: compScheduleOf(a),
+    customUpfront: rateDraft(a.custom_upfront_rate),
+    customTrail: rateDraft(a.custom_annual_trail_rate),
+    nonCommissionable: rateDraft(a.non_commissionable_amount) || "",
+  }));
+  const advisoryNeedsIar = comp.schedule === "advisory_aum" && !reps.some((r) => r.id === a.producer_id && r.iar);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (advisoryNeedsIar) return showToast("Advisory accounts can only be credited to the Owner or an IAR-authorized rep.", "error");
+    const upfront = toNullableRate(comp.customUpfront);
+    const trail = toNullableRate(comp.customTrail);
+    if ((upfront !== null && upfront > 100) || (trail !== null && trail > 100)) return showToast("Custom rates are percentages between 0 and 100.", "error");
+    setSaving(true);
+    try {
+      await updateIpsAccountComp(a.id, agencyId, {
+        compSchedule: comp.schedule,
+        customUpfrontRate: comp.schedule === "zero_comp" || comp.schedule === "advisory_aum" ? null : upfront,
+        customAnnualTrailRate: comp.schedule === "zero_comp" ? null : trail,
+        nonCommissionableAmount: Number(comp.nonCommissionable) || 0,
+      });
+      showToast(`Commission settings saved for ${a.client_reference}.`, "success");
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      showToast(err?.message || "Could not save commission settings.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Edit commission" className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Edit Commission</h2>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800">
+            <X size={18} />
+          </button>
+        </div>
+        <p className="text-xs text-gray-500 dark:text-slate-400 mb-5">
+          {a.client_reference} · {IPS_ACCOUNT_TYPE_LABELS[a.account_type as IpsAccountType] || a.account_type}
+        </p>
+        <form onSubmit={submit} className="space-y-4">
+          <IpsCompFields accountType={a.account_type} licensing={licensing} value={comp} onChange={setComp} />
+          {advisoryNeedsIar && (
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">This account&apos;s credited rep isn&apos;t the Owner or IAR-authorized.</p>
+          )}
+          <p className="text-[11px] text-gray-500 dark:text-slate-400">Changes recalculate this account&apos;s commission for every period, including past months.</p>
+          <div className="flex gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+            <button type="button" onClick={onClose} disabled={saving} className="flex-1 py-2.5 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700">
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center justify-center gap-2">
+              {saving && <Loader2 size={14} className="animate-spin" />} Save
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function RowActionModal({
   action,
   agencyId,
@@ -450,7 +596,10 @@ function RowActionModal({
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [notes, setNotes] = useState("");
+  const [depositRate, setDepositRate] = useState<number | "">("");
   const [status, setStatus] = useState<IpsStatus>(a.status === "paused" ? "active" : "paused");
+  const schedule = compScheduleOf(a);
+  const hasUpfront = schedule !== "advisory_aum" && schedule !== "zero_comp";
 
   const title =
     action.kind === "deposit" ? "Add Lump-Sum Deposit" : action.kind === "contribution" ? "Update Monthly Contribution" : "Pause / Close / Transfer Account";
@@ -464,8 +613,10 @@ function RowActionModal({
         if (n <= 0) return showToast("Enter a deposit amount.", "error");
         if (date < a.opened_date) return showToast("Deposit date can't be before the account was opened.", "error");
         if (a.closed_date && date > a.closed_date) return showToast("Deposit date can't be after the account closed.", "error");
+        const override = hasUpfront ? toNullableRate(depositRate) : null;
+        if (override !== null && override > 100) return showToast("Upfront % must be between 0 and 100.", "error");
         setSaving(true);
-        await addIpsDeposit({ agencyId, accountId: a.id, amount: n, fundedDate: date, notes });
+        await addIpsDeposit({ agencyId, accountId: a.id, amount: n, fundedDate: date, notes, customUpfrontRate: override });
         showToast(`${money(n)} deposit logged for ${a.client_reference}.`, "success");
       } else if (action.kind === "contribution") {
         const n = Number(amount) || 0;
@@ -516,6 +667,15 @@ function RowActionModal({
                   <input type="date" required min={a.opened_date} max={a.closed_date || undefined} value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
                 </div>
               </div>
+              {hasUpfront && (
+                <div>
+                  <label className={labelCls}>
+                    Custom Upfront % for this purchase (Optional)
+                  </label>
+                  <FormattedNumberInput allowDecimal prefix="" value={depositRate} onChange={setDepositRate} placeholder="Account / schedule rate" className={inputCls} />
+                  <p className="mt-1 text-[11px] text-gray-500 dark:text-slate-400">E.g. 0 for a NAV purchase. Leave blank to use the account&apos;s rate.</p>
+                </div>
+              )}
               <div>
                 <label className={labelCls}>Notes (Optional)</label>
                 <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
