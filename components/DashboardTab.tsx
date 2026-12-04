@@ -6,6 +6,8 @@ import { resolveParentLine } from '../utils/productLines';
 import { isManagerLevelRole, isOwnerLevelRole } from '../utils/roles';
 import { resolveDateRange, DATE_RANGE_OPTIONS, type DateRangeKey } from '../utils/dateRanges';
 import DashboardMetrics from './dashboard/DashboardMetrics';
+import SummitPack from './dashboard/SummitPack';
+import { memberName } from '../utils/peerLogging';
 import { hashSearchIdentifier } from '../utils/crypto';
 import { getCachedIdentifier, cacheIdentifier } from '../utils/identifierCache';
 import IdentifierChip from './ui/IdentifierChip';
@@ -26,7 +28,8 @@ const ROSTER_LINE_KEYS = ['Auto', 'Fire', 'Life', 'Health', 'Commercial'] as con
 
 export default function DashboardTab({ 
   profile, team, archivedTeam, stats, chartData, pipeline, commissionData, teamCommissions, dailyQuoteRate, dailyCloseRate, monthQuoteRate, monthCloseRate, whatIfCommission, setWhatIfCommission, reqTouches, reqQuotes, reqApps, whatIfLoading, logTouchpoint, logInboundCall, logContact, openLogModal, openBackdateModal, openPivotModal, openReviewModal, updatePolicyStatus, selectedProducer, setSelectedProducer, agencySettings, agencyStats,
-  offices, selectedOffice, setSelectedOffice, customTargets, onSendToSparring
+  offices, selectedOffice, setSelectedOffice, customTargets, onSendToSparring,
+  peerCreditOptions, logForUserId, setLogForUserId
 }: any) {
   const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
   const [editPremium, setEditPremium] = useState<string>("");
@@ -599,6 +602,7 @@ export default function DashboardTab({
   }, [selectedProducer, activeOfficeVal, team, profile]);
 
   const isService = activeProfile.role === 'service';
+  const loggingForPeer = !!logForUserId && logForUserId !== profile.id && (peerCreditOptions || []).some((m: any) => m.id === logForUserId);
 
   // "Launch Logger" pop-out (see app/logger/page.tsx) - a standalone window with this Scoreboard's
   // Quick Actions dock, for docking to the side of a screen without needing to resize/narrow the
@@ -843,6 +847,16 @@ export default function DashboardTab({
         </div>
       </header>
 
+      <SummitPack
+        profile={profile}
+        team={team}
+        agencySettings={agencySettings}
+        timeframe={timeframe}
+        officeId={activeOfficeVal}
+        selectedProducer={selectedProducer}
+        refreshSignal={pipeline}
+      />
+
       {isManagerLevelRole(profile?.role) && (
         <DashboardMetrics
           monthlyPremium={agencyStats?.monthPotentialPremium || 0}
@@ -939,6 +953,23 @@ export default function DashboardTab({
           >
             <MessageSquareHeart size={16}/> Ask for Review
           </button>
+        )}
+
+        {/* PEER ACTIVITY LOGGING — who the buttons above (and the tiles below) credit. Only rendered
+            when canLogForOthers() put teammates in peerCreditOptions (see app/dashboard/page.tsx). */}
+        {peerCreditOptions?.length > 1 && (
+          <label className={`flex items-center gap-2 border-2 rounded-xl pl-3 pr-2 py-1.5 shadow-sm ${loggingForPeer ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40' : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700'}`}>
+            <span className={`text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${loggingForPeer ? 'text-emerald-800 dark:text-emerald-300' : 'text-gray-500 dark:text-slate-400'}`}>Logging for</span>
+            <select
+              value={loggingForPeer ? logForUserId : profile.id}
+              onChange={(e) => setLogForUserId(e.target.value === profile.id ? '' : e.target.value)}
+              className="bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm font-bold text-gray-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {peerCreditOptions.map((m: any) => (
+                <option key={m.id} value={m.id}>{m.id === profile.id ? `Me (${memberName(m)})` : memberName(m)}{m.role === 'owner' ? ' · Owner' : ''}</option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
 

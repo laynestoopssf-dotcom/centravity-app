@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Save, Plus, Trash2, MapPin, Users, Briefcase, TrendingUp, DollarSign, DownloadCloud, X, Copy, Trophy, Plane, Compass, AlertCircle, RefreshCw, Target, Tag, Shield, CheckCircle2, XCircle, Globe, Bell, Sparkles, UploadCloud, FileSpreadsheet, Archive, ArchiveRestore, Percent, HeartPulse, CreditCard, ToggleLeft, CalendarRange, UserPlus, Mail, Send, Ban, Loader2 } from 'lucide-react';
 import { supabase } from '../utils/supabase';
 import { isOwnerLevelRole } from '../utils/roles';
+import { peerLoggingAvailable } from '../utils/peerLogging';
 import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, type HealthSubType } from '../utils/commissionRates';
 import { createCheckoutSession } from '../app/actions/billing';
 import { createTeamInvite, resendTeamInviteEmail } from '../app/actions/teamInvites';
@@ -559,6 +560,25 @@ export default function SettingsTab({
     setBulkData((prev: any) => ({ ...prev, [line]: { ...(prev[line] || { quotes: "", bound: "", issued: "", prem: "" }), [field]: value } }));
   };
 
+  // Saved on its own (not through "Save All Global Settings") so the global save keeps working on a
+  // database that predates the allow_peer_activity_logging column. agencies_guard_peer_logging
+  // rejects the change for anyone but the Owner/Admin.
+  const [savingPeerLogging, setSavingPeerLogging] = useState(false);
+  const savePeerLogging = async (enabled: boolean) => {
+    if (!agencySettings?.id || savingPeerLogging) return;
+    setSavingPeerLogging(true);
+    try {
+      const { error } = await supabase.from('agencies').update({ allow_peer_activity_logging: enabled }).eq('id', agencySettings.id);
+      if (error) throw error;
+      setAgencySettings({ ...agencySettings, allow_peer_activity_logging: enabled });
+      showToast(enabled ? "Peer activity logging is on." : "Peer activity logging is off — only Owners and Managers can log for others.", "success");
+    } catch (err: any) {
+      showToast("Failed to update peer logging: " + err.message, "error");
+    } finally {
+      setSavingPeerLogging(false);
+    }
+  };
+
   const saveRolesToDatabase = async (updatedRoles: any[]) => {
     try {
       const { error } = await supabase.from('agencies').update({ custom_roles: updatedRoles }).eq('id', agencySettings.id);
@@ -792,6 +812,26 @@ export default function SettingsTab({
                   <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Hides producer names (e.g., "Agent A", "Agent B") on the Weekly Rank tab to foster anonymous competition.</p>
                 </div>
               </div>
+
+              {peerLoggingAvailable(agencySettings) && (
+                <div className="mt-6 pt-6 border-t border-gray-100 dark:border-slate-800 flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="allow-peer-logging"
+                    checked={agencySettings.allow_peer_activity_logging !== false}
+                    disabled={!isOwnerLevelRole(profile?.role) || savingPeerLogging}
+                    onChange={e => savePeerLogging(e.target.checked)}
+                    className="w-5 h-5 text-emerald-600 dark:text-emerald-400 rounded cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                  <div>
+                    <label htmlFor="allow-peer-logging" className="font-bold text-gray-900 dark:text-slate-100 cursor-pointer">Allow Peer Activity Logging</label>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                      Lets any active teammate credit Touches, Convos, Pivots, Quotes and Bound apps to another teammate (or the Owner) in this agency. Every entry records who logged it. When off, only Owners and Managers can log for someone else.
+                      {!isOwnerLevelRole(profile?.role) && " Only the Owner can change this."}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

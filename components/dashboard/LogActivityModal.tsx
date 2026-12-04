@@ -12,6 +12,8 @@ import { ensureProductOptions, isVariableUniversalLife, resolveParentLine } from
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { BILLING_FREQUENCY_OPTIONS, DEFAULT_NEW_LIFE_BILLING_FREQUENCY, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../../utils/lifeCreditsMath";
 import { QUOTE_ORIGIN_OPTIONS, type QuoteOrigin } from "../../utils/quoteOrigin";
+import { isVulProduct, memberName, vulRecipientAllowed, type PeerMember } from "../../utils/peerLogging";
+import CreditToSelect from "./CreditToSelect";
 
 // =============================================================================
 // The full "Log New Quote/Bound/Complex Resolution/Cross-Sell" form - extracted
@@ -119,6 +121,10 @@ interface LogActivityModalProps {
   // app/dashboard/page.tsx's startBackdatedEntry) pre-date the form without reaching into this
   // component's own internal state. Defaults to today when omitted.
   initialDate?: string;
+  // Peer activity logging: teammates this user may credit (utils/peerLogging.ts peerRecipients). With more
+  // than one entry, Quote / Bound show a "Credit To" picker preselected to defaultCreditToId.
+  creditOptions?: PeerMember[];
+  defaultCreditToId?: string;
 }
 
 export default function LogActivityModal({
@@ -132,8 +138,11 @@ export default function LogActivityModal({
   onSuccess,
   onError,
   initialDate,
+  creditOptions,
+  defaultCreditToId,
 }: LogActivityModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [creditToId, setCreditToId] = useState(profile?.id || "");
   const [resolutionStatus, setResolutionStatus] = useState<"positive" | "negative">("positive");
   const [isExistingQuote, setIsExistingQuote] = useState(false);
   // Free-text "Identifier (Optional)" - a blind-index search key, not a name field. It's hashed
@@ -162,7 +171,9 @@ export default function LogActivityModal({
     setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: defaultLine, count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
     setCustIdentifier("");
     setIsExistingQuote(false);
-    setLogOfficeId(profile?.office_id || "");
+    const initialCredit = (loggingType === "quote" || loggingType === "bound") && creditOptions?.find((m) => m.id === defaultCreditToId);
+    setCreditToId(initialCredit ? initialCredit.id : profile?.id || "");
+    setLogOfficeId((initialCredit && initialCredit.id !== profile?.id && initialCredit.office_id) || profile?.office_id || "");
     setLogDate(initialDate || todayDateStr());
     setOriginChoice("");
     setEffectiveDate("");
@@ -173,6 +184,22 @@ export default function LogActivityModal({
   }, [isOpen, loggingType, initialDate]);
 
   if (!isOpen) return null;
+
+  const showCreditTo = (loggingType === "quote" || loggingType === "bound") && (creditOptions?.length ?? 0) > 1;
+  const creditUserId = showCreditTo && creditToId ? creditToId : profile.id;
+  const creditMember = creditOptions?.find((m) => m.id === creditUserId);
+  const creditingPeer = creditUserId !== profile.id;
+  const changeCreditTo = (memberId: string) => {
+    setCreditToId(memberId);
+    const member = creditOptions?.find((m) => m.id === memberId);
+    setLogOfficeId((memberId !== profile.id && member?.office_id) || profile.office_id || "");
+    // The existing-quote picker lists this user's own pipeline, so it only applies when crediting yourself.
+    if (memberId !== profile.id && isExistingQuote) {
+      setIsExistingQuote(false);
+      setCustIdentifier("");
+      setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
+    }
+  };
 
   const productCatalog = agencySettings?.custom_product_lines || DEFAULT_PRODUCT_LINES;
   const isLifeItem = (item: LineItemData) => resolveParentLine(item.productLine, productCatalog) === "Life";
@@ -218,6 +245,10 @@ export default function LogActivityModal({
       onError("The VUL non-commissionable transfer can't be more than the premium.");
       return;
     }
+    if (creditMember && (loggingType === "quote" || loggingType === "bound") && lineItems.some((item) => isLifeItem(item) && isVulProduct(item.productLine)) && !vulRecipientAllowed(creditMember, agencySettings)) {
+      onError("Variable Universal Life can only be credited to the agency owner or an active Registered Rep.");
+      return;
+    }
     setIsSubmitting(true);
 
     const trimmedIdentifier = custIdentifier.trim();
@@ -256,11 +287,11 @@ export default function LogActivityModal({
       };
 
       if (loggingType === "complex_res") {
-        const { error: actErr } = await supabase.from("activities").insert([{ id: makeRowId(), activity_type: "complex_res", agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, logged_at: currentTime }]);
+        const { error: actErr } = await supabase.from("activities").insert([{ id: makeRowId(), activity_type: "complex_res", agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, logged_at: currentTime }]);
         if (actErr) { console.error("[LogActivityModal] complex_res activity insert failed:", actErr); throw new Error(`Activity Error: ${actErr.message}${actErr.details ? ` (${actErr.details})` : ""}`); }
 
         const resolutionPolicyId = makeRowId();
-        const { error: polErr } = await supabase.from("policies").insert([{ id: resolutionPolicyId, agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: "Complex Resolution", premium_amount: 0, payment_cycle: "monthly", status: resolutionStatus, logged_at: currentTime, written_at: currentTime }]);
+        const { error: polErr } = await supabase.from("policies").insert([{ id: resolutionPolicyId, agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: "Complex Resolution", premium_amount: 0, payment_cycle: "monthly", status: resolutionStatus, logged_at: currentTime, written_at: currentTime }]);
         if (polErr) { console.error("[LogActivityModal] complex_res policy insert failed:", polErr); throw new Error(`Policy Error: ${polErr.message}${polErr.details ? ` (${polErr.details})` : ""}`); }
         if (trimmedIdentifier) cacheIdentifier(resolutionPolicyId, trimmedIdentifier, identifierHash);
 
@@ -285,7 +316,7 @@ export default function LogActivityModal({
       // trigger/rule causing that inside a single atomic multi-row statement, send each row as its
       // own fully separate request/transaction - Postgres has no batch array to collapse if there
       // never is one.
-      const activitiesPayload = expandedUnits.map(() => ({ id: crypto.randomUUID(), activity_type: loggingType, agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, logged_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : loggingType === "bound" ? { bound_origin: originChoice } : {}) }));
+      const activitiesPayload = expandedUnits.map(() => ({ id: crypto.randomUUID(), activity_type: loggingType, agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, logged_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : loggingType === "bound" ? { bound_origin: originChoice } : {}) }));
       const insertedActivityIds: string[] = [];
       for (const activity of activitiesPayload) {
         const { error: actErr } = await supabase.from("activities").insert(activity);
@@ -306,7 +337,7 @@ export default function LogActivityModal({
       if (loggingType === "quote" || loggingType === "cross_sell") {
         // Premium is split per-unit (card total / card quantity) so a bundled "$300 for 3 autos"
         // entry books $100/unit instead of multiplying the household's premium by 3.
-        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}) }));
+        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}) }));
         if (trimmedIdentifier) policiesPayload.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
         const insertedPolicyIds: string[] = [];
         for (const policy of policiesPayload) {
@@ -327,7 +358,7 @@ export default function LogActivityModal({
           insertedPolicyIds.push(policy.id);
         }
 
-        onSuccess(`Successfully logged ${totalCount} Items to your Pipeline!`);
+        onSuccess(creditingPeer ? `Logged ${totalCount} Items to ${memberName(creditMember)}'s Pipeline!` : `Successfully logged ${totalCount} Items to your Pipeline!`);
       } else if (loggingType === "bound") {
         for (const item of lineItems) {
           if (isExistingQuote && item.existingQuoteIds.length > 0) {
@@ -344,19 +375,19 @@ export default function LogActivityModal({
             }
             if (item.count > idsToUpdate.length) {
               const extraCount = item.count - idsToUpdate.length;
-              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
               if (trimmedIdentifier) extraPolicies.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
               const { error: extraErr } = await supabase.from("policies").insert(extraPolicies);
               if (extraErr) { console.error("[LogActivityModal] bind extra-policies insert failed:", extraErr); throw new Error(`Bind Insert Error: ${extraErr.message}`); }
             }
           } else {
-            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: profile.id, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
             if (trimmedIdentifier) policiesToLog.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
             const { error: bndErr } = await supabase.from("policies").insert(policiesToLog);
             if (bndErr) { console.error("[LogActivityModal] bound policies insert failed:", bndErr); throw new Error(`Bind Insert Error: ${bndErr.message}`); }
           }
         }
-        onSuccess(`Successfully bound ${totalCount} items!`);
+        onSuccess(creditingPeer ? `Bound ${totalCount} items for ${memberName(creditMember)}!` : `Successfully bound ${totalCount} items!`);
       }
     } catch (error: any) {
       console.error(error);
@@ -378,6 +409,8 @@ export default function LogActivityModal({
         </h2>
 
         <form onSubmit={submit} className="space-y-4">
+          {showCreditTo && <CreditToSelect id="logCreditTo" members={creditOptions!} selfId={profile.id} value={creditUserId} onChange={changeCreditTo} disabled={isSubmitting} />}
+
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 rounded-xl mb-4">
             <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 mb-1 uppercase tracking-wider flex items-center gap-1.5"><CalendarDays size={13} /> Date Logged</label>
             <input
@@ -456,7 +489,7 @@ export default function LogActivityModal({
             </div>
           )}
 
-          {loggingType === "bound" && (
+          {loggingType === "bound" && !creditingPeer && (
             <div className="p-3 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/30 rounded-xl mb-4">
               <div className="flex items-center gap-2 mb-2">
                 <input

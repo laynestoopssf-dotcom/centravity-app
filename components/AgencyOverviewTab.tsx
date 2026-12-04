@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { TrendingUp, TrendingDown, ChevronDown, ChevronUp, Calculator, Sparkles, CalendarDays, ShieldCheck, LineChart, Gauge, FileSignature, FileCheck2 } from "lucide-react";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import ProfileAvatar from "./ui/ProfileAvatar";
+import { PrintButton, PrintReportHeader } from "./ui/PrintReport";
 import { isOwnerLevelRole } from "../utils/roles";
 
 const getPacingColor = (pacing: number) => {
@@ -70,7 +71,7 @@ const DateFilterModeBanner = ({ mode, setMode }: { mode: 'written' | 'issued'; s
         </div>
       </div>
 
-      <div className={`relative flex items-center w-64 h-11 rounded-full p-1 transition-colors duration-300 ${theme.accent}`}>
+      <div data-print-hide className={`relative flex items-center w-64 h-11 rounded-full p-1 transition-colors duration-300 ${theme.accent}`}>
         <div
           className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-slate-900 shadow-md transition-transform duration-300 ease-out"
           style={{ transform: isIssued ? 'translateX(calc(100% + 8px))' : 'translateX(0%)' }}
@@ -94,7 +95,7 @@ const DateFilterModeBanner = ({ mode, setMode }: { mode: 'written' | 'issued'; s
   );
 };
 
-export default function AgencyOverviewTab({ agencyOverviewData, expandedProducerId, setExpandedProducerId, whatIfCommission, setWhatIfCommission, generateCoachingInsight, isGeneratingAi, aiInsights, overviewMonth, setOverviewMonth, fetchAgencyOverview, profile, agencySettings, dateFilterMode, setDateFilterMode }: any) {
+export default function AgencyOverviewTab({ agencyOverviewData, expandedProducerId, setExpandedProducerId, whatIfCommission, setWhatIfCommission, generateCoachingInsight, isGeneratingAi, aiInsights, overviewMonth, setOverviewMonth, fetchAgencyOverview, profile, agencySettings, dateFilterMode, setDateFilterMode, officeLabel = "All Locations" }: any) {
 
   // Per-producer YTD Trajectory vs Current Month toggle for the What-If coaching card.
   const [whatIfModeByProducer, setWhatIfModeByProducer] = useState<Record<string, WhatIfMode>>({});
@@ -154,14 +155,20 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
   const projectedQuotes = Math.round(agencyOverviewData.totals.monthQuotes / currentMonthPacingRatio);
   const projectedTouches = Math.round(agencyOverviewData.totals.monthTouches / currentMonthPacingRatio);
 
+  const targetMonthLabel = targetDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const printPeriod = `Target Month: ${targetMonthLabel}${isCurrentMonth ? ` (MTD through ${now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''} · ${dateFilterMode === 'issued' ? 'Issued' : 'Written'} Date`;
+
   return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
+    <div data-print-root className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
+      <PrintReportHeader title="Agency MTD Overview" agencyName={agencySettings?.name} location={officeLabel} period={printPeriod} />
       <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
           <h2 className="text-3xl font-bold text-gray-900 dark:text-slate-100">Agency Overview</h2>
           <p className="text-gray-500 dark:text-slate-400 mt-1">Month-to-Date performance across the entire team.</p>
         </div>
         
+        <div className="flex items-center gap-3 flex-wrap" data-print-hide>
+        <PrintButton />
         <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-2 pl-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <span className="text-xs font-bold text-gray-400 dark:text-slate-400 uppercase flex items-center gap-2"><CalendarDays size={16}/> Target Month:</span>
           <input 
@@ -173,6 +180,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
             }} 
             className="p-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-blue-600 dark:text-slate-100"
           />
+        </div>
         </div>
       </header>
 

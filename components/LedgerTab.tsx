@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Filter, ShieldCheck, Trash2, FileText, PhoneCall, RefreshCw, RefreshCcw, Pencil, X } from "lucide-react";
+import { Filter, ShieldCheck, Trash2, FileText, PhoneCall, RefreshCw, RefreshCcw, Pencil, X, Shuffle } from "lucide-react";
 import { isManagerLevelRole } from "../utils/roles";
+import { canManageAgencyRows, loggedByLabel, memberName } from "../utils/peerLogging";
 import { hashIdentifierFull } from "../utils/crypto";
 import { encryptIdentifierForAgency } from "../utils/e2ee";
 import { cacheIdentifier } from "../utils/identifierCache";
@@ -90,7 +91,20 @@ type EditingEntry =
   | { kind: "policyPremium"; id: string; identifier: string; productLine: string; premiumAmount: number; paymentCycle: string; loggedAt: string; billingFrequency: BillingFrequency | null }
   | { kind: "resolution"; id: string; identifier: string; status: "positive" | "negative"; loggedAt: string };
 
-export default function LedgerTab({ profile, team, agencySettings, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
+// Ledger "Type" filter: which tables render. Pivots are activities rows (activity_type 'pivot').
+type LedgerTypeFilter = "all" | "bound" | "quote" | "resolution" | "touches" | "contact" | "pivot" | "other";
+const LEDGER_TYPE_OPTIONS: { value: LedgerTypeFilter; label: string }[] = [
+  { value: "all", label: "All Types" },
+  { value: "bound", label: "Bound" },
+  { value: "quote", label: "Quotes" },
+  { value: "resolution", label: "Complex Resolutions" },
+  { value: "touches", label: "Touches" },
+  { value: "contact", label: "Convos" },
+  { value: "pivot", label: "Pivots" },
+  { value: "other", label: "Other Activity" },
+];
+
+export default function LedgerTab({ profile, team, offices, agencySettings, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
   
   // FIX 1: Dynamically determine if we should show the Service View
   // It activates if the logged-in user is a Service role OR if an Owner/Manager filters by a Service team member
@@ -115,6 +129,23 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
   const activitySelection = useRowSelection();
   // One selection for the Contacts table - only one layout (Service or Standard) ever renders it.
   const contactSelection = useRowSelection();
+  const pivotSelection = useRowSelection();
+  const [typeFilter, setTypeFilter] = useState<LedgerTypeFilter>("all");
+  const show = (t: LedgerTypeFilter) => typeFilter === "all" || typeFilter === t;
+
+  // Mirrors user_can_delete_agency_row(): your own rows, or any row for Owner/Manager-level roles.
+  const canManageRows = canManageAgencyRows(profile, agencySettings);
+  const canDeleteRow = (row: any) => row.user_id === profile?.id || canManageRows;
+  const nameById = (id: string) => {
+    const member = (team || []).find((t: any) => t.id === id) || (profile?.id === id ? profile : null);
+    return member ? memberName(member) : null;
+  };
+  const officeName = (id?: string | null) => (offices || []).find((o: any) => o.id === id)?.name || "—";
+  // "Logged by [Name]" when a teammate entered the row on the producer's behalf (activities/policies.logged_by).
+  const loggedByNote = (row: any) => {
+    const label = loggedByLabel(row, nameById);
+    return label ? <span className="block text-[10px] font-semibold text-gray-500 dark:text-slate-400">{label}</span> : null;
+  };
 
   const openEditActivity = (act: any) => setEditingEntry({ kind: "activity", id: act.id, loggedAt: act.logged_at });
   // The DB only ever has a hash (or nothing, for legacy rows) - the edit field starts from
@@ -247,7 +278,8 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
   // their own funnel stage between Touches and Quotes: surfaced in a dedicated table, NOT counted
   // in Total Touches / Calls / Texts above, and kept out of the residual "Other Activity" bucket.
   const contactActivities = ledgerActivities.filter((a: any) => a.activity_type === 'contact');
-  const callsAndTouches = ledgerActivities.filter((a: any) => a.activity_type !== 'bound' && a.activity_type !== 'quote' && a.activity_type !== 'touchpoint' && a.activity_type !== 'inbound_call' && a.activity_type !== 'contact');
+  const pivotActivities = ledgerActivities.filter((a: any) => a.activity_type === 'pivot');
+  const callsAndTouches = ledgerActivities.filter((a: any) => a.activity_type !== 'bound' && a.activity_type !== 'quote' && a.activity_type !== 'touchpoint' && a.activity_type !== 'inbound_call' && a.activity_type !== 'contact' && a.activity_type !== 'pivot');
 
   // Outbound touches are all activity_type 'touchpoint'; communication_method tells Call from Text.
   // NULL (anything logged before the Call/Text split) is shown as a Call, matching how the
@@ -292,7 +324,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                      <tr key={act.id} className="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 transition-colors">
                        <td className="px-6 py-4"><RowCheckbox id={act.id} selection={contactSelection} /></td>
                        <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                       {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>}
+                       {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>}
                        <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                        <td className="px-6 py-4 text-right">
                          <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
@@ -301,6 +333,55 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                      </tr>
                    );
                  })
+               )}
+             </tbody>
+           </table>
+         </div>
+      </div>
+    );
+  };
+
+  // Pivots table (activity_type 'pivot'), shared by both layouts like renderContactsTable. The identifier
+  // is the same E2EE chip as policies: hash for search, ciphertext decrypted on reveal for allowed roles.
+  const renderPivotsTable = (showProducer: boolean) => {
+    const colCount = showProducer ? 7 : 6;
+    const deletableIds = pivotActivities.filter(canDeleteRow).map((a: any) => a.id);
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 dark:bg-amber-500/10 flex justify-between items-center gap-3">
+           <h3 className="text-lg font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2"><Shuffle size={20} className="text-amber-600 dark:text-amber-400"/> Pivots</h3>
+           <div className="flex items-center gap-2">
+             <DeleteSelectedButton selection={pivotSelection} onDelete={deleteActivitiesBulk} />
+             <span className="bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold px-3 py-1 rounded-full">{pivotActivities.length} Records</span>
+           </div>
+         </div>
+         <div className="overflow-x-auto max-h-80 overflow-y-auto">
+           <table className="w-full text-left text-sm">
+             <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
+               <tr><th className="px-6 py-4 w-8"><SelectAllCheckbox visibleIds={deletableIds} selection={pivotSelection} /></th><th className="px-6 py-4">Date & Time</th>{showProducer && <th className="px-6 py-4">Producer</th>}<th className="px-6 py-4">Office</th><th className="px-6 py-4">Identifier</th><th className="px-6 py-4">Pivoted To</th><th className="px-6 py-4 text-right">Actions</th></tr>
+             </thead>
+             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
+               {ledgerLoading ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : pivotActivities.length === 0 ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No pivots logged.</td></tr>) : (
+                 pivotActivities.map((act: any) => (
+                   <tr key={act.id} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/10 transition-colors">
+                     <td className="px-6 py-4">{canDeleteRow(act) && <RowCheckbox id={act.id} selection={pivotSelection} />}</td>
+                     <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">
+                       {new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                       {!showProducer && loggedByNote(act)}
+                     </td>
+                     {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>}
+                     <td className="px-6 py-4 text-gray-600 dark:text-slate-300 font-medium">{officeName(act.office_id)}</td>
+                     <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={act.id} hash={act.client_identifier_hash} ciphertext={act.client_identifier_ciphertext} iv={act.client_identifier_iv} agencyId={profile?.agency_id} /></td>
+                     <td className="px-6 py-4"><span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">{act.pivoted_to_line || 'Unspecified'}</span></td>
+                     <td className="px-6 py-4 text-right">
+                       {canDeleteRow(act) ? (
+                         <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                       ) : (
+                         <span className="text-xs font-semibold text-gray-500 dark:text-slate-400" title="Only the credited producer or an Owner/Manager can delete this pivot">View only</span>
+                       )}
+                     </td>
+                   </tr>
+                 ))
                )}
              </tbody>
            </table>
@@ -331,6 +412,10 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
 
             <select value={ledgerDateFilter} onChange={e => setLedgerDateFilter(e.target.value as any)} className="p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold min-w-[150px] dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
               {DATE_RANGE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+
+            <select aria-label="Entry type" value={typeFilter} onChange={e => setTypeFilter(e.target.value as LedgerTypeFilter)} className="p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold min-w-[150px] text-gray-900 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
+              {LEDGER_TYPE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
             
             {ledgerDateFilter === 'custom' && (
@@ -373,7 +458,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
         <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>🗣️</span> Convos</p>
           <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{contactActivities.length.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Quoting conversations (separate from Touches)</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Quoting conversations (separate from Touches) &middot; {pivotActivities.length.toLocaleString()} {pivotActivities.length === 1 ? 'Pivot' : 'Pivots'}</p>
         </div>
       </div>
 
@@ -382,6 +467,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
         /* SERVICE ROLE LEDGER LAYOUT                            */
         /* ----------------------------------------------------- */
         <>
+          {show('touches') && (<>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 dark:bg-blue-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600 dark:text-blue-400"/> Outbound Touches</h3>
@@ -446,8 +532,12 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
-          {renderContactsTable(false)}
+          </>)}
 
+          {show('contact') && renderContactsTable(false)}
+          {show('pivot') && renderPivotsTable(false)}
+
+          {show('resolution') && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 dark:bg-amber-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
@@ -491,6 +581,9 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
+          )}
+
+          {(show('bound') || show('quote')) && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 dark:bg-emerald-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Policies (Quoted, Bound & Issued)</h3>
@@ -534,12 +627,14 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                </table>
              </div>
           </div>
+          )}
         </>
       ) : (
         /* ----------------------------------------------------- */
         /* STANDARD PRODUCER/MANAGER LEDGER LAYOUT               */
         /* ----------------------------------------------------- */
         <>
+          {show('bound') && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-emerald-50/30 dark:bg-emerald-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2"><ShieldCheck size={20} className="text-emerald-600"/> Bound Policies</h3>
@@ -559,7 +654,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={pol.id} className="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={boundSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleDateString()}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}{loggedByNote(pol)}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.bound_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-400 font-bold" title="Logged before Bound Origin was tracked">&mdash;</span>; })()}</td>
                          <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-emerald-600">${Number(pol.premium_amount).toLocaleString()}</div></td>
@@ -576,6 +671,9 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
+          )}
+
+          {show('quote') && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-purple-50/30 dark:bg-purple-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-purple-900 dark:text-purple-300 flex items-center gap-2"><FileText size={20} className="text-purple-600 dark:text-purple-400"/> Quotes</h3>
@@ -595,7 +693,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={pol.id} className="hover:bg-purple-50/50 dark:hover:bg-purple-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={quoteSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleDateString()}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}{loggedByNote(pol)}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4">{(() => { const o = quoteOriginBadge(pol.quote_origin); return o ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${o.className}`}>{o.text}</span> : <span className="text-gray-300 dark:text-slate-400 font-bold" title="Logged before Quote Origin was tracked">&mdash;</span>; })()}</td>
                          <td className="px-6 py-4"><div className="font-bold text-gray-900 dark:text-slate-100">{pol.product_line}</div><div className="text-xs font-semibold text-purple-600 dark:text-purple-400">${Number(pol.premium_amount).toLocaleString()}</div></td>
@@ -611,6 +709,9 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
+          )}
+
+          {show('resolution') && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-amber-50/30 dark:bg-amber-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2"><RefreshCcw size={20} className="text-amber-600"/> Complex Resolutions</h3>
@@ -637,7 +738,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={pol.id} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={pol.id} selection={resolutionSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(pol.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{pol.profiles?.first_name} {pol.profiles?.last_name}{loggedByNote(pol)}</td>
                          <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="px-6 py-4">
                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${pol.status === 'positive' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300'}`}>
@@ -656,6 +757,9 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
+          )}
+
+          {show('touches') && (<>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-blue-50/30 dark:bg-blue-500/10 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2"><PhoneCall size={20} className="text-blue-600 dark:text-blue-400"/> Outbound Touches</h3>
@@ -677,7 +781,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={act.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={outboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
                            <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
@@ -713,7 +817,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={act.id} className="hover:bg-sky-50/50 dark:hover:bg-sky-500/20 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={inboundTouchSelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
                            <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>
@@ -728,7 +832,10 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
              </div>
           </div>
 
-          {renderContactsTable(true)}
+          </>)}
+
+          {show('contact') && renderContactsTable(true)}
+          {show('pivot') && renderPivotsTable(true)}
 
           {/* Residual "Other Activity" - anything that isn't a policy/quote row and isn't a
               touchpoint/inbound_call either (e.g. a stray complex_res/cross_sell activity log
@@ -736,7 +843,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
               disappears from the standard Ledger view entirely; ordinarily empty for pure
               producer/manager agencies since complex_res/cross_sell are logged exclusively by
               Service reps (see isServiceView above). */}
-          {callsAndTouches.length > 0 && (
+          {show('other') && callsAndTouches.length > 0 && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex justify-between items-center gap-3">
                <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2"><PhoneCall size={20} className="text-gray-500 dark:text-slate-400"/> Other Activity</h3>
@@ -757,7 +864,7 @@ export default function LedgerTab({ profile, team, agencySettings, ledgerActivit
                        <tr key={act.id} className="hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
                          <td className="px-6 py-4"><RowCheckbox id={act.id} selection={activitySelection} /></td>
                          <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
-                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}</td>
+                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>
                          <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${label.className}`}>{label.text}</span></td>
                          <td className="px-6 py-4 text-right">
                            <button onClick={() => openEditActivity(act)} className="text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg inline-flex items-center" title="Edit Record"><Pencil size={18}/></button>

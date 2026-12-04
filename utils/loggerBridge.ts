@@ -29,6 +29,9 @@ export type LoggerAction = "inbound" | "outbound" | "outbound_call" | "outbound_
 export interface LoggerMessage {
   source: typeof LOGGER_MESSAGE_SOURCE;
   action: LoggerAction;
+  // Peer activity logging: the teammate the pop-out's "Credit To" picked. Absent = the signed-in user.
+  // The dashboard only honors ids in its own peer list; the database guard re-checks every insert.
+  userId?: string;
 }
 
 // A distinct message shape (no `action` union member of its own) rather than folding into
@@ -45,7 +48,8 @@ export function isLoggerMessage(data: unknown): data is LoggerMessage {
     !!data &&
     typeof data === "object" &&
     (data as Record<string, unknown>).source === LOGGER_MESSAGE_SOURCE &&
-    ["inbound", "outbound", "outbound_call", "outbound_text", "contact"].includes((data as Record<string, unknown>).action as string)
+    ["inbound", "outbound", "outbound_call", "outbound_text", "contact"].includes((data as Record<string, unknown>).action as string) &&
+    ((data as Record<string, unknown>).userId === undefined || typeof (data as Record<string, unknown>).userId === "string")
   );
 }
 
@@ -58,8 +62,8 @@ export function isLoggerDataChangedMessage(data: unknown): data is LoggerDataCha
   );
 }
 
-export function postLoggerAction(target: Window, action: LoggerAction) {
-  const message: LoggerMessage = { source: LOGGER_MESSAGE_SOURCE, action };
+export function postLoggerAction(target: Window, action: LoggerAction, userId?: string) {
+  const message: LoggerMessage = { source: LOGGER_MESSAGE_SOURCE, action, ...(userId ? { userId } : {}) };
   target.postMessage(message, window.location.origin);
 }
 

@@ -7,6 +7,8 @@ import { hashIdentifierFull } from "../../utils/crypto";
 import { encryptIdentifierForAgency } from "../../utils/e2ee";
 import { cacheIdentifier } from "../../utils/identifierCache";
 import { DEFAULT_PRODUCT_LINES, type LogActivityModalAgencySettings, type LogActivityModalProfile } from "./LogActivityModal";
+import { memberName, type PeerMember } from "../../utils/peerLogging";
+import CreditToSelect from "./CreditToSelect";
 
 // =============================================================================
 // Two small, single-purpose modals for the Scoreboard's "Pivot" and "Ask for
@@ -40,25 +42,35 @@ interface SharedModalProps {
 
 interface PivotModalProps extends SharedModalProps {
   agencySettings: LogActivityModalAgencySettings | null;
+  // Peer activity logging (see LogActivityModal's props of the same name).
+  creditOptions?: PeerMember[];
+  defaultCreditToId?: string;
 }
 
-export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess, onError }: PivotModalProps) {
+export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess, onError, creditOptions, defaultCreditToId }: PivotModalProps) {
   const [identifier, setIdentifier] = useState("");
   const [pivotedToLine, setPivotedToLine] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [creditToId, setCreditToId] = useState(profile?.id || "");
 
   const availableLines = agencySettings?.custom_product_lines?.length ? agencySettings.custom_product_lines : DEFAULT_PRODUCT_LINES;
+  const showCreditTo = (creditOptions?.length ?? 0) > 1;
 
   useEffect(() => {
     if (!isOpen) return;
     setIdentifier("");
     setPivotedToLine(availableLines[0]?.name || "Auto");
+    setCreditToId(creditOptions?.some((m) => m.id === defaultCreditToId) ? defaultCreditToId! : profile?.id || "");
     // Only re-run on open/agency-line-list identity change - not on every agencySettings object
     // change while open, which would blow away an in-progress selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, agencySettings?.custom_product_lines]);
 
   if (!isOpen) return null;
+
+  const creditUserId = showCreditTo && creditToId ? creditToId : profile.id;
+  const creditMember = creditOptions?.find((m) => m.id === creditUserId);
+  const creditingPeer = creditUserId !== profile.id;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,8 +88,8 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
         id: rowId,
         activity_type: "pivot",
         agency_id: profile.agency_id,
-        office_id: profile.office_id,
-        user_id: profile.id,
+        office_id: (creditingPeer && creditMember?.office_id) || profile.office_id,
+        user_id: creditUserId,
         logged_at: new Date().toISOString(),
         pivoted_to_line: pivotedToLine,
         client_identifier_hash: hash,
@@ -91,7 +103,8 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
       }
 
       if (trimmedIdentifier) cacheIdentifier(rowId, trimmedIdentifier, hash);
-      onSuccess(trimmedIdentifier ? `Pivot to ${pivotedToLine} logged for ${trimmedIdentifier}!` : `Pivot to ${pivotedToLine} logged!`);
+      const forWhom = creditingPeer ? ` (credited to ${memberName(creditMember)})` : "";
+      onSuccess(trimmedIdentifier ? `Pivot to ${pivotedToLine} logged for ${trimmedIdentifier}${forWhom}!` : `Pivot to ${pivotedToLine} logged${forWhom}!`);
     } catch (err: any) {
       console.error(err);
       onError(err.message || "Error saving pivot");
@@ -110,6 +123,7 @@ export function PivotModal({ isOpen, profile, agencySettings, onClose, onSuccess
         <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Track a household you pivoted to a different product line.</p>
 
         <form onSubmit={submit} className="space-y-4">
+          {showCreditTo && <CreditToSelect id="pivotCreditTo" members={creditOptions!} selfId={profile.id} value={creditUserId} onChange={setCreditToId} disabled={isSubmitting} />}
           <div>
             <div className="flex items-center gap-1.5 mb-1">
               <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">Identifier</label>

@@ -1,7 +1,16 @@
-import React, { useMemo } from "react";
-import { Trophy, PhoneCall, FileText, ShieldCheck, Calendar, Users } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Trophy, PhoneCall, FileText, ShieldCheck, Calendar, Users, Shuffle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import ProfileAvatar from "./ui/ProfileAvatar";
+import { PrintButton, PrintReportHeader } from "./ui/PrintReport";
 import { isOwnerLevelRole } from "../utils/roles";
+
+type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes";
+const FUNNEL_COLUMNS: { key: FunnelKey; label: string; title: string; tone: string }[] = [
+  { key: "wTouches", label: "Touches", title: "Outbound touches + Inbound calls", tone: "text-blue-700 dark:text-blue-300" },
+  { key: "wContacts", label: "Convos", title: "Quoting conversations", tone: "text-emerald-700 dark:text-emerald-300" },
+  { key: "wPivots", label: "Pivots", title: "Conversations pivoted to another line of business", tone: "text-amber-700 dark:text-amber-300" },
+  { key: "wQuotes", label: "Quotes", title: "Quotes + complex resolutions", tone: "text-purple-700 dark:text-purple-300" },
+];
 
 // 3-tier progress bar for the "Pacing Target" columns (Touches, Quotes, Primary leaderboard).
 // percent = current / FULL weekly target (the same "x / target" the row displays); a target of 0
@@ -74,8 +83,9 @@ const renderTeamWoW = (current: number, previous: number) => {
   );
 };
 
-export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, setSelectedWeekStart, profile, agencySettings }: any) {
-  
+export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, setSelectedWeekStart, profile, agencySettings, officeLabel = "All Locations" }: any) {
+  const [funnelSort, setFunnelSort] = useState<{ key: FunnelKey; dir: "asc" | "desc" }>({ key: "wTouches", dir: "desc" });
+
   // Dynamically generate all weeks for the current year
   const weekOptions = useMemo(() => {
     const weeks = [];
@@ -106,13 +116,42 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
     let curT = 0, prevT = 0;
     let curQ = 0, prevQ = 0;
     let curB = 0, prevB = 0;
+    let curC = 0, curP = 0;
 
-    weeklyOverviewData?.touchesRank?.forEach((m: any) => { curT += (m.wTouches || 0); prevT += (m.prevTouches || 0); });
+    weeklyOverviewData?.touchesRank?.forEach((m: any) => { curT += (m.wTouches || 0); prevT += (m.prevTouches || 0); curC += (m.wContacts || 0); curP += (m.wPivots || 0); });
     weeklyOverviewData?.quotesRank?.forEach((m: any) => { curQ += (m.wQuotes || 0); prevQ += (m.prevQuotes || 0); });
     weeklyOverviewData?.appsRank?.forEach((m: any) => { curB += (m.wBoundApps || 0); prevB += (m.prevBoundApps || 0); });
 
-    return { curT, prevT, curQ, prevQ, curB, prevB };
+    return { curT, prevT, curQ, prevQ, curB, prevB, curC, curP };
   }, [weeklyOverviewData]);
+
+  // Activity Funnel rows keep their touchesRank index so stealth labels ("Producer A") match the
+  // Touches table above regardless of which column the funnel is sorted by.
+  const funnelRows = useMemo(() => {
+    const rows = (weeklyOverviewData?.touchesRank || []).map((m: any, idx: number) => ({ member: m, stealthIdx: idx }));
+    const dir = funnelSort.dir === "asc" ? 1 : -1;
+    return rows.sort((a: any, b: any) => {
+      if (funnelSort.key === "name") {
+        return dir * `${a.member.first_name} ${a.member.last_name}`.localeCompare(`${b.member.first_name} ${b.member.last_name}`);
+      }
+      const diff = (a.member[funnelSort.key] || 0) - (b.member[funnelSort.key] || 0);
+      return diff !== 0 ? dir * diff : a.stealthIdx - b.stealthIdx;
+    });
+  }, [weeklyOverviewData, funnelSort]);
+
+  const toggleFunnelSort = (key: FunnelKey) =>
+    setFunnelSort(prev => prev.key === key ? { key, dir: prev.dir === "desc" ? "asc" : "desc" } : { key, dir: key === "name" ? "asc" : "desc" });
+
+  const sortIcon = (key: FunnelKey) => funnelSort.key !== key
+    ? <ArrowUpDown size={12} className="opacity-60" aria-hidden />
+    : funnelSort.dir === "desc" ? <ArrowDown size={12} aria-hidden /> : <ArrowUp size={12} aria-hidden />;
+
+  const weekRangeLabel = useMemo(() => {
+    const start = weeklyOverviewData?.weekStart ? new Date(weeklyOverviewData.weekStart) : new Date(selectedWeekStart);
+    const end = weeklyOverviewData?.weekEnd ? new Date(weeklyOverviewData.weekEnd) : new Date(start.getTime() + 6 * 86400000);
+    const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return `Week of ${fmt(start)} – ${fmt(end)}`;
+  }, [weeklyOverviewData, selectedWeekStart]);
 
   // --- DYNAMIC DEFAULT SORTING ENGINE ---
   const defaultMetric = agencySettings?.default_leaderboard_metric || 'total_apps';
@@ -147,13 +186,16 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 relative pb-12">
+    <div data-print-root className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 relative pb-12">
+      <PrintReportHeader title="Weekly Rank" agencyName={agencySettings?.name} location={officeLabel} period={weekRangeLabel} />
       <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
           <h2 className="text-3xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-3"><Trophy size={32} className="text-yellow-500" /> Weekly Rank</h2>
           <p className="text-gray-500 dark:text-slate-400 mt-1">Week-to-Date Leaderboards. Day {weeklyOverviewData?.currentPacingDay || 0} of {weeklyOverviewData?.prodDays || 5}.</p>
         </div>
 
+        <div className="flex items-center gap-3 flex-wrap" data-print-hide>
+        <PrintButton />
         <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-2 pl-3 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <Calendar size={18} className="text-gray-400 dark:text-slate-400" />
           <span className="text-xs font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Viewing:</span>
@@ -168,6 +210,7 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
               </option>
             ))}
           </select>
+        </div>
         </div>
       </header>
 
@@ -187,6 +230,8 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
                   <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{member.first_name} {member.last_name}</p>
                   <p className="text-xs text-gray-500 dark:text-slate-400">
                     <span className="font-black text-purple-600 dark:text-purple-400">{member.wTouches}</span> touches ·{" "}
+                    <span className="font-black text-purple-600 dark:text-purple-400">{member.wContacts || 0}</span> convos ·{" "}
+                    <span className="font-black text-purple-600 dark:text-purple-400">{member.wPivots || 0}</span> pivots ·{" "}
                     <span className="font-black text-purple-600 dark:text-purple-400">{member.wQuotes}</span> quotes ·{" "}
                     <span className="font-black text-purple-600 dark:text-purple-400">{member.wBoundApps}</span> apps ·{" "}
                     <span className="font-bold text-gray-700 dark:text-slate-200">${((member.pAndCPremium || 0) + (member.lAndHPremium || 0)).toLocaleString()}</span> premium
@@ -247,6 +292,71 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
                 );
               })}
             </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ACTIVITY FUNNEL — Touches → Convos → Pivots → Quotes per producer, click any header to sort. */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <Shuffle size={20} className="text-amber-600 dark:text-amber-400" />
+            <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Activity Funnel (WTD)</h3>
+          </div>
+          <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
+            Team Pivots: <span className="text-amber-700 dark:text-amber-300 font-black">{teamCumulative.curP}</span>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800">
+              <tr>
+                <th className="px-6 py-4" aria-sort={funnelSort.key === "name" ? (funnelSort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                  <button type="button" data-print-keep onClick={() => toggleFunnelSort("name")} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
+                    Producer {sortIcon("name")}
+                  </button>
+                </th>
+                {FUNNEL_COLUMNS.map(col => (
+                  <th key={col.key} className="px-6 py-4 text-right" title={col.title} aria-sort={funnelSort.key === col.key ? (funnelSort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                    <button type="button" data-print-keep onClick={() => toggleFunnelSort(col.key)} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
+                      {col.label} {sortIcon(col.key)}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
+              {funnelRows.length === 0 ? (
+                <tr><td colSpan={1 + FUNNEL_COLUMNS.length} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No producers to rank this week.</td></tr>
+              ) : funnelRows.map(({ member, stealthIdx }: any) => {
+                const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.id && profile?.role !== 'owner' && profile?.role !== 'manager';
+                const displayName = isStealth ? `Producer ${String.fromCharCode(65 + stealthIdx)}` : `${member.first_name} ${member.last_name}`;
+                return (
+                  <tr key={member.id} className="hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
+                    <td className="px-6 py-3 font-bold text-gray-900 dark:text-slate-100">
+                      <div className="flex items-center gap-2.5">
+                        <ProfileAvatar src={member.avatar_url} name={displayName} stealth={isStealth} size="xs" />
+                        {displayName}
+                      </div>
+                    </td>
+                    {FUNNEL_COLUMNS.map(col => (
+                      <td key={col.key} className={`px-6 py-3 text-right text-lg font-black ${col.tone}`}>{member[col.key] || 0}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+            {funnelRows.length > 0 && (
+              <tfoot className="bg-gray-50 dark:bg-slate-800 border-t border-gray-200 dark:border-slate-700">
+                <tr>
+                  <td className="px-6 py-3 text-xs font-black uppercase tracking-wider text-gray-600 dark:text-slate-300">Team Total</td>
+                  <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curT}</td>
+                  <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curC}</td>
+                  <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curP}</td>
+                  <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curQ}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>

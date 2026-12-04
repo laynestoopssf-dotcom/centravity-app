@@ -649,6 +649,60 @@ export function computeIpsRevenue(input: {
   };
 }
 
+/** Schedules that pay nothing upfront, so their commission reads as an ongoing run-rate first. */
+export const ZERO_UPFRONT_SCHEDULES: readonly IpsCompSchedule[] = ["advisory_aum", "trail_only_12b1"];
+export const isZeroUpfrontSchedule = (schedule: IpsCompSchedule | string) => (ZERO_UPFRONT_SCHEDULES as readonly string[]).includes(schedule);
+
+export interface IpsRunRate {
+  schedule: IpsCompSchedule;
+  /** Eligible balance at the as-of date. */
+  balance: number;
+  /** Ongoing $/yr at today's balance: advisory fee (tiered) or trail (balance x annual %). 0 once closed. */
+  annual: number;
+  quarterly: number;
+}
+
+export interface IpsRunRateSummary {
+  byAccount: Map<string, IpsRunRate>;
+  advisoryAnnual: number;
+  trailAnnual: number;
+  /** advisoryAnnual + trailAnnual. */
+  annual: number;
+}
+
+/**
+ * Forward-looking ongoing commission at the as-of balance (the year's last day for a past year). Advisory
+ * only counts with the Series 65 license, mirroring computeIpsRevenue.
+ */
+export function computeIpsRunRates(input: { data: IpsData; config: IpsCommissionConfig; licensing: IpsLicensing; year: number; asOf: Date }): IpsRunRateSummary {
+  const { data, config, licensing, year, asOf } = input;
+  const byAccount = new Map<string, IpsRunRate>();
+  let advisoryAnnual = 0;
+  let trailAnnual = 0;
+  if (!licensing.productionUnlocked) return { byAccount, advisoryAnnual, trailAnnual, annual: 0 };
+
+  const asOfIso = ytdWindow(year, asOf).toDate;
+  const eligible = eligibleDepositAmounts(data);
+  const depsBy = group(data.deposits);
+  const schBy = group(data.schedules);
+  for (const a of data.accounts) {
+    const schedule = compScheduleOf(a);
+    const terminal = a.closed_date ? a.closed_date <= asOfIso : a.status === "closed" || a.status === "transferred";
+    const open = a.opened_date <= asOfIso && !terminal;
+    const balance = open ? accountBalanceThrough(a, depsBy.get(a.id) ?? [], schBy.get(a.id) ?? [], eligible, asOfIso) : 0;
+    let annual = 0;
+    if (schedule === "advisory_aum") {
+      if (licensing.advisory65) annual = advisoryAnnualFee(balance, config, a);
+      advisoryAnnual += annual;
+    } else {
+      annual = (balance * annualTrailRateFor(a, config)) / 100;
+      trailAnnual += annual;
+    }
+    byAccount.set(a.id, { schedule, balance, annual, quarterly: annual / 4 });
+  }
+  return { byAccount, advisoryAnnual, trailAnnual, annual: advisoryAnnual + trailAnnual };
+}
+
 // ---- Roam Credits -----------------------------------------------------------------------------------
 
 export interface IpsRoamCredits {

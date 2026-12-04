@@ -14,6 +14,8 @@ import LogActivityModal, {
 import { supabase } from "../../utils/supabase";
 import { postLoggerAction, postLoggerDataChanged, type LoggerAction } from "../../utils/loggerBridge";
 import { CONVO_GUIDANCE, CONVO_LABEL } from "../../utils/funnelCopy";
+import { canLogForOthers, memberName, peerRecipients, type PeerAgencySettings, type PeerMember } from "../../utils/peerLogging";
+import CreditToSelect from "../../components/dashboard/CreditToSelect";
 
 // =============================================================================
 // Standalone "Launch Logger" pop-out (see the "Pop Out" button in
@@ -42,10 +44,11 @@ import { CONVO_GUIDANCE, CONVO_LABEL } from "../../utils/funnelCopy";
 // =============================================================================
 
 interface PopoutData {
-  profile: LogActivityModalProfile;
-  agencySettings: LogActivityModalAgencySettings | null;
+  profile: LogActivityModalProfile & PeerMember;
+  agencySettings: (LogActivityModalAgencySettings & PeerAgencySettings) | null;
   offices: LogActivityModalOffice[];
   quotedPipeline: LogActivityModalQuote[];
+  creditOptions: PeerMember[];
 }
 
 type DataStatus = "loading" | "ready" | "signed_out" | "error";
@@ -63,6 +66,7 @@ function LoggerContent() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [loggingType, setLoggingType] = useState<LoggingType>("quote");
+  const [creditToId, setCreditToId] = useState("");
 
   useEffect(() => {
     setOpenerAvailable(!!window.opener && !window.opener.closed);
@@ -88,7 +92,7 @@ function LoggerContent() {
 
     const { data: profileRow, error: profileErr } = await supabase
       .from("profiles")
-      .select("id, agency_id, office_id, is_floater")
+      .select("id, agency_id, office_id, is_floater, role, is_archived, first_name, last_name")
       .eq("id", session.user.id)
       .maybeSingle();
     if (profileErr || !profileRow) {
@@ -97,10 +101,12 @@ function LoggerContent() {
       return;
     }
 
-    const [agencyRes, ipsRes, officesRes, quotedRes] = await Promise.all([
+    const [agencyRes, ipsRes, peerRes, officesRes, quotedRes] = await Promise.all([
       supabase.from("agencies").select("name, custom_product_lines").eq("id", profileRow.agency_id).maybeSingle(),
       // Separate so a database without the IPS licensing columns still loads the logger (VUL fields just stay hidden).
       supabase.from("agencies").select("ips_enabled, ips_license_variable_products").eq("id", profileRow.agency_id).maybeSingle(),
+      // Same for peer activity logging (migration 20261204000000): without the column there's no "Credit To".
+      supabase.from("agencies").select("allow_peer_activity_logging, custom_roles").eq("id", profileRow.agency_id).maybeSingle(),
       supabase.from("offices").select("id, name").eq("agency_id", profileRow.agency_id),
       // Scoped to this signed-in user's own quotes (not agency-wide) - the popup is a personal
       // quick-launch tool for whoever is signed in, not a management console, so "bind from
@@ -119,12 +125,28 @@ function LoggerContent() {
     if (officesRes.error) console.error("[logger] offices fetch failed:", officesRes.error);
     if (quotedRes.error) console.error("[logger] quoted-pipeline fetch failed:", quotedRes.error);
 
+    const agencySettings = agencyRes.data
+      ? { ...agencyRes.data, ...(ipsRes.error ? {} : ipsRes.data || {}), ...(peerRes.error ? {} : peerRes.data || {}) }
+      : null;
+    let creditOptions: PeerMember[] = [];
+    if (canLogForOthers(profileRow, agencySettings)) {
+      const { data: teamRows, error: teamErr } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name, role, is_archived, is_registered_rep, office_id")
+        .eq("agency_id", profileRow.agency_id)
+        .eq("is_archived", false);
+      if (teamErr) console.error("[logger] team fetch failed:", teamErr);
+      creditOptions = peerRecipients(teamRows || [], profileRow);
+    }
+
     setPopoutData({
       profile: profileRow,
-      agencySettings: agencyRes.data ? { ...agencyRes.data, ...(ipsRes.error ? {} : ipsRes.data || {}) } : null,
+      agencySettings,
       offices: officesRes.data || [],
       quotedPipeline: quotedRes.data || [],
+      creditOptions,
     });
+    setCreditToId((prev) => (creditOptions.some((m) => m.id === prev) ? prev : profileRow.id));
     setDataStatus("ready");
   }, []);
 
@@ -138,12 +160,14 @@ function LoggerContent() {
         setOpenerAvailable(false);
         return;
       }
-      postLoggerAction(window.opener, action);
+      const peer = popoutData && creditToId && creditToId !== popoutData.profile.id ? popoutData.creditOptions.find((m) => m.id === creditToId) : undefined;
+      postLoggerAction(window.opener, action, peer?.id);
       // Instant actions need no further input, so just flash a local confirmation - the real
       // toast lands in the (possibly minimized/backgrounded) dashboard tab, which the user has no
       // reason to jump back to for these two.
+      const forWhom = peer ? ` for ${memberName(peer)}` : "";
       flashMessage(
-        action === "inbound" ? "Inbound Call Logged!" : action === "contact" ? "🗣️ +1 Convo!" : action === "outbound_text" ? "Text Logged!" : "Call Logged!"
+        action === "inbound" ? `Inbound Call Logged${forWhom}!` : action === "contact" ? `🗣️ +1 Convo${forWhom}!` : action === "outbound_text" ? `Text Logged${forWhom}!` : `Call Logged${forWhom}!`
       );
       return;
     }
@@ -213,6 +237,12 @@ function LoggerContent() {
 
         {dataStatus === "loading" && <Loader2 size={20} className="animate-spin text-gray-400" />}
 
+        {popoutData && popoutData.creditOptions.length > 1 && (
+          <div className="w-full">
+            <CreditToSelect id="popoutCreditTo" members={popoutData.creditOptions} selfId={popoutData.profile.id} value={creditToId} onChange={setCreditToId} />
+          </div>
+        )}
+
         <QuickActionsBar
           standalone
           isService={isService}
@@ -249,6 +279,8 @@ function LoggerContent() {
           onClose={() => setModalOpen(false)}
           onSuccess={handleModalSuccess}
           onError={handleModalError}
+          creditOptions={popoutData.creditOptions}
+          defaultCreditToId={creditToId}
         />
       )}
     </div>

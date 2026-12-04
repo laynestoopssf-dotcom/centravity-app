@@ -14,6 +14,7 @@ import QuickActionsBar from "../../components/dashboard/QuickActionsBar";
 import LogActivityModal, { type LoggingType } from "../../components/dashboard/LogActivityModal";
 import { PivotModal, AskForReviewModal } from "../../components/dashboard/PivotReviewModals";
 import { isLoggerMessage, isLoggerDataChangedMessage } from "../../utils/loggerBridge";
+import { canLogForOthers, memberName, peerRecipients } from "../../utils/peerLogging";
 import { hashIdentifiersFull } from "../../utils/crypto";
 import { encryptIdentifiersForAgency } from "../../utils/e2ee";
 import { 
@@ -62,7 +63,7 @@ const GlobalStyles = () => (
 );
 
 type Profile = { id: string; agency_id: string; office_id: string; comp_plan_id: string | null; is_floater: boolean; first_name: string; last_name: string; avatar_url?: string | null; role: string; daily_target_touchpoints: number; daily_target_quotes: number; daily_target_bound: number; weekly_target_touchpoints: number; weekly_target_quotes: number; weekly_target_bound: number; monthly_target_bound: number; monthly_target_premium: number; annual_target_life_apps: number; annual_target_life_premium: number; monthly_base_salary: number; on_vacation?: boolean; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; is_archived?: boolean; close_rate?: number | null; hide_setup_widget?: boolean; is_manual_goals?: boolean; };
-type Agency = IpsAgencySettings & { id: string; name: string; timezone?: string; production_days_per_week: number; annual_target_premium: number; annual_target_life_apps: number; ytd_lapse_cancel_rate: number; annual_target_auto_apps: number; annual_target_fire_apps: number; annual_target_commercial_apps: number; annual_target_health_apps: number; ytd_lapse_cancel_auto: number; ytd_lapse_cancel_fire: number; ytd_lapse_cancel_commercial: number; ytd_lapse_cancel_health: number; roam_lvl1_apps: number; roam_lvl1_life_cred: number; roam_lvl1_total_cred: number; roam_lvl2_apps: number; roam_lvl2_life_cred: number; roam_lvl2_total_cred: number; roam_lvl3_apps: number; roam_lvl3_life_cred: number; roam_lvl3_total_cred: number; roam_exotic_apps: number; roam_exotic_life_cred: number; roam_exotic_total_cred: number; roam_exotic_plus_apps: number; roam_exotic_plus_life_cred: number; roam_exotic_plus_total_cred: number; base_comm_auto: number; base_comm_fire: number; base_comm_life: number; base_comm_health: number; current_vc_rate: number; vc_min_auto_gain: number; vc_max_auto_gain: number; vc_min_fire_gain: number; vc_max_fire_gain: number; vc_min_fs_comm: number; vc_max_fs_comm: number; book_size_auto: number; book_size_fire: number; book_size_commercial: number; book_size_life: number; book_size_health: number; prior_pif_auto: number; prior_pif_fire: number; team_bonus_active: boolean; team_bonus_target: number; team_bonus_metric: string; team_bonus_reward: string; prev_month_lapse_auto: number; prev_month_lapse_fire: number; scoreboard_name: string; custom_product_lines?: { name: string, parent: string }[]; custom_roles?: { id: string, name: string, isSystem: boolean, permissions: Record<string, boolean> }[]; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; stealth_mode_active?: boolean; pipeline_auto_archive_days?: number; daily_report_time?: string; celebration_threshold?: number; default_leaderboard_metric?: string; commission_rates?: import("../../utils/commissionRates").CommissionRates; global_close_rate?: number; stripe_customer_id?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null; plan_id?: string | null; is_beta_user?: boolean; beta_expires_at?: string | null; target_vc_active?: boolean; target_roam_active?: boolean; owner_visible_on_leaderboards?: boolean;};
+type Agency = IpsAgencySettings & { id: string; name: string; timezone?: string; production_days_per_week: number; annual_target_premium: number; annual_target_life_apps: number; ytd_lapse_cancel_rate: number; annual_target_auto_apps: number; annual_target_fire_apps: number; annual_target_commercial_apps: number; annual_target_health_apps: number; ytd_lapse_cancel_auto: number; ytd_lapse_cancel_fire: number; ytd_lapse_cancel_commercial: number; ytd_lapse_cancel_health: number; roam_lvl1_apps: number; roam_lvl1_life_cred: number; roam_lvl1_total_cred: number; roam_lvl2_apps: number; roam_lvl2_life_cred: number; roam_lvl2_total_cred: number; roam_lvl3_apps: number; roam_lvl3_life_cred: number; roam_lvl3_total_cred: number; roam_exotic_apps: number; roam_exotic_life_cred: number; roam_exotic_total_cred: number; roam_exotic_plus_apps: number; roam_exotic_plus_life_cred: number; roam_exotic_plus_total_cred: number; base_comm_auto: number; base_comm_fire: number; base_comm_life: number; base_comm_health: number; current_vc_rate: number; vc_min_auto_gain: number; vc_max_auto_gain: number; vc_min_fire_gain: number; vc_max_fire_gain: number; vc_min_fs_comm: number; vc_max_fs_comm: number; book_size_auto: number; book_size_fire: number; book_size_commercial: number; book_size_life: number; book_size_health: number; prior_pif_auto: number; prior_pif_fire: number; team_bonus_active: boolean; team_bonus_target: number; team_bonus_metric: string; team_bonus_reward: string; prev_month_lapse_auto: number; prev_month_lapse_fire: number; scoreboard_name: string; custom_product_lines?: { name: string, parent: string }[]; custom_roles?: { id: string, name: string, isSystem: boolean, permissions: Record<string, boolean> }[]; streak_touches?: number; streak_quotes?: number; streak_apps?: number; grace_touches?: boolean; grace_quotes?: boolean; grace_apps?: boolean; stealth_mode_active?: boolean; pipeline_auto_archive_days?: number; daily_report_time?: string; celebration_threshold?: number; default_leaderboard_metric?: string; commission_rates?: import("../../utils/commissionRates").CommissionRates; global_close_rate?: number; stripe_customer_id?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null; plan_id?: string | null; is_beta_user?: boolean; beta_expires_at?: string | null; target_vc_active?: boolean; target_roam_active?: boolean; owner_visible_on_leaderboards?: boolean; allow_peer_activity_logging?: boolean;};
 // `client_identifier_hash` is a one-way SHA-256 blind index (see utils/crypto.ts)
 // - there is no plaintext name on this object, by design. Any "readable label"
 // shown for a policy row comes only from utils/identifierCache.ts's local,
@@ -109,6 +110,9 @@ export default function Home() {
   const [globalOfficeFilter, setGlobalOfficeFilter] = useState('all');
   const [selectedOffice, setSelectedOffice] = useState('all');
   const [selectedProducer, setSelectedProducer] = useState('all');
+  // Peer activity logging: who the Scoreboard's one-tap loggers and the Log / Pivot modals credit by
+  // default ('' = yourself). Only offered when canLogForOthers() - see utils/peerLogging.ts.
+  const [logForUserId, setLogForUserId] = useState('');
   // Backdating support for the Log Quote/Bound modal - defaults to "today" so normal same-day
   // logging behaves exactly as before, but lets a rep correct the date if they forgot to log
   // yesterday's activity. Capped at "today" (see the modal's max attribute) since the
@@ -578,7 +582,7 @@ export default function Home() {
 
     const officeMemberIds = getActiveOfficeMemberIds();
 
-    let actQuery = supabase.from('activities').select('user_id, office_id, activity_type, communication_method, logged_at').eq('agency_id', agencyId).gte('logged_at', fetchStartDate.toISOString()).limit(100000);
+    let actQuery = supabase.from('activities').select('id, user_id, office_id, activity_type, communication_method, logged_at, pivoted_to_line, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv').eq('agency_id', agencyId).gte('logged_at', fetchStartDate.toISOString()).limit(100000);
     if (officeMemberIds) actQuery = actQuery.in('user_id', officeMemberIds);
     const { data: activities, error: activitiesError } = await actQuery;
     if (activitiesError) {
@@ -1286,7 +1290,7 @@ export default function Home() {
       let activityQuery = supabase.from('activities')
         .select('*')
         .eq('agency_id', targetAgency)
-        .in('activity_type', ['touchpoint', 'inbound_call', 'contact', 'quote', 'complex_res', 'cross_sell'])
+        .in('activity_type', ['touchpoint', 'inbound_call', 'contact', 'pivot', 'quote', 'complex_res', 'cross_sell'])
         .gte('logged_at', startDate.toISOString())
         .order('logged_at', { ascending: false })
         .limit(10000); 
@@ -1313,8 +1317,10 @@ export default function Home() {
       const sqlFloor = new Date(startDate);
       sqlFloor.setDate(sqlFloor.getDate() - LEDGER_SQL_FLOOR_BUFFER_DAYS);
 
+      // `!user_id` pins the embed to the credited producer: policies.logged_by (migration
+      // 20261204000000) is a second FK to profiles, which makes a bare `profiles(...)` ambiguous.
       let policyQuery = supabase.from('policies')
-        .select('*, profiles(first_name, last_name)')
+        .select('*, profiles!user_id(first_name, last_name)')
         .eq('agency_id', targetAgency)
         .gte('logged_at', sqlFloor.toISOString())
         .order('logged_at', { ascending: false })
@@ -1377,8 +1383,10 @@ export default function Home() {
   const deleteActivity = async (id: string) => {
     if (!window.confirm("Are you sure you want to delete this activity? This cannot be undone.")) return;
     try {
-      const { error } = await supabase.from('activities').delete().eq('id', id);
+      // RLS (activities_delete_scoped) filters rows out instead of erroring, so check what was removed.
+      const { data: removed, error } = await supabase.from('activities').delete().eq('id', id).select('id');
       if (error) throw error; 
+      if (!removed?.length) { showToast("You can only delete your own entries (Owners/Managers can delete any).", "error"); return; }
       
       showToast("Activity permanently deleted.", "success");
       fetchLedgerData();
@@ -1414,8 +1422,15 @@ export default function Home() {
     if (ids.length === 0) return false;
     if (!window.confirm(`Are you sure you want to delete ${ids.length} ${ids.length === 1 ? 'activity' : 'activities'}? This cannot be undone.`)) return false;
     try {
-      const { error } = await supabase.from('activities').delete().in('id', ids);
+      const { data: removed, error } = await supabase.from('activities').delete().in('id', ids).select('id');
       if (error) throw error;
+      const removedCount = removed?.length ?? 0;
+      if (removedCount < ids.length) {
+        showToast(`${removedCount} of ${ids.length} deleted - you can only delete your own entries (Owners/Managers can delete any).`, removedCount ? "success" : "error");
+        fetchLedgerData();
+        if (profile && removedCount) fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
+        return removedCount > 0;
+      }
 
       showToast(`${ids.length} ${ids.length === 1 ? 'activity' : 'activities'} permanently deleted.`, "success");
       fetchLedgerData();
@@ -2361,22 +2376,45 @@ export default function Home() {
   // event passed as the first argument can never write garbage. Both methods are stored as the same
   // activity_type = 'touchpoint', so Total Touches / targets / streaks / rank all keep counting them
   // together; communication_method only drives the Call vs. Text breakdown (NULL = legacy = Call).
-  const logTouchpoint = async (method: 'call' | 'text' = 'call') => {
+  // Teammates this user may credit (empty unless peer logging applies to them).
+  const peerCreditOptions = useMemo(
+    () => (canLogForOthers(profile, agencySettings) ? peerRecipients(team, profile) : []),
+    [profile, agencySettings, team]
+  );
+  // `forUserId` must be a string id: the one-tap loggers are also passed straight to onClick, so a click
+  // event can land here. Anything not in peerCreditOptions falls back to the signed-in user.
+  const resolveLogTarget = (forUserId?: unknown) => {
+    const requested = typeof forUserId === 'string' ? forUserId : logForUserId;
+    const member = requested && requested !== profile?.id ? peerCreditOptions.find(m => m.id === requested) : undefined;
+    return member
+      ? { userId: member.id, officeId: member.office_id || profile!.office_id, label: ` for ${memberName(member)}`, peer: true }
+      : { userId: profile!.id, officeId: profile!.office_id, label: '', peer: false };
+  };
+  // A teammate's row isn't in this view's optimistic counters, so refetch instead.
+  const refreshAfterPeerLog = () => {
+    if (!profile) return;
+    fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
+    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+  };
+
+  const logTouchpoint = async (method: 'call' | 'text' = 'call', forUserId?: string) => {
     if (!profile) return;
     const communicationMethod: 'call' | 'text' = method === 'text' ? 'text' : 'call';
+    const target = resolveLogTarget(forUserId);
     
     const { error } = await supabase.from('activities').insert([{ 
       activity_type: 'touchpoint', 
       communication_method: communicationMethod,
       agency_id: profile.agency_id, 
-      office_id: profile.office_id,
-      user_id: profile.id,
+      office_id: target.officeId,
+      user_id: target.userId,
       logged_at: new Date().toISOString() 
     }]);
     
     if (error) { console.error("Database Error:", error); showToast("Cloud Sync Failed", "error"); return; }
 
     const isText = communicationMethod === 'text';
+    if (target.peer) { showToast(`${isText ? "+1 Text" : "+1 Call"}${target.label}!`); refreshAfterPeerLog(); return; }
     setStats(prev => ({
       ...prev,
       todayTouches: prev.todayTouches + 1,
@@ -2399,18 +2437,20 @@ export default function Home() {
   // Inbound calls are logged as their own activity_type so Outbound touches (the "Touches" KPI/target/
   // streak) never get diluted by calls the producer didn't generate. Deliberately does NOT touch the
   // 7-day trend chart's Touches series, which stays Outbound-only to match the Agency MTD page.
-  const logInboundCall = async () => {
+  const logInboundCall = async (forUserId?: unknown) => {
     if (!profile) return;
+    const target = resolveLogTarget(forUserId);
 
     const { error } = await supabase.from('activities').insert([{ 
       activity_type: 'inbound_call', 
       agency_id: profile.agency_id, 
-      office_id: profile.office_id,
-      user_id: profile.id,
+      office_id: target.officeId,
+      user_id: target.userId,
       logged_at: new Date().toISOString() 
     }]);
 
     if (error) { console.error("Database Error:", error); showToast("Cloud Sync Failed", "error"); return; }
+    if (target.peer) { showToast(`+1 Inbound Call${target.label}!`); refreshAfterPeerLog(); return; }
 
     setStats(prev => ({ ...prev, todayInbound: prev.todayInbound + 1, monthInbound: prev.monthInbound + 1 }));
     showToast("+1 Inbound Call!");
@@ -2421,18 +2461,20 @@ export default function Home() {
   // own activity_type so it's a distinct funnel stage between Touches and Quotes: it never inflates
   // Touches / the Touches target / streaks / Touch-to-Contact ratios, which all key off 'touchpoint'.
   // Like logInboundCall it deliberately doesn't touch the 7-day chart's Touches series.
-  const logContact = async () => {
+  const logContact = async (forUserId?: unknown) => {
     if (!profile) return;
+    const target = resolveLogTarget(forUserId);
 
     const { error } = await supabase.from('activities').insert([{
       activity_type: 'contact',
       agency_id: profile.agency_id,
-      office_id: profile.office_id,
-      user_id: profile.id,
+      office_id: target.officeId,
+      user_id: target.userId,
       logged_at: new Date().toISOString()
     }]);
 
     if (error) { console.error("Database Error:", error); showToast("Cloud Sync Failed", "error"); return; }
+    if (target.peer) { showToast(`🗣️ +1 Convo${target.label}!`); refreshAfterPeerLog(); return; }
 
     setStats(prev => ({ ...prev, todayContacts: prev.todayContacts + 1, weekContacts: prev.weekContacts + 1, monthContacts: prev.monthContacts + 1 }));
     showToast("🗣️ +1 Convo!");
@@ -2456,14 +2498,16 @@ export default function Home() {
         return;
       }
       if (!isLoggerMessage(event.data)) return;
+      // The pop-out picks its own "Credit To"; a message without one (older pop-out) logs for this user.
+      const forUserId = event.data.userId || profile.id;
       switch (event.data.action) {
-        case 'inbound': logInboundCall(); break;
-        case 'contact': logContact(); break;
+        case 'inbound': logInboundCall(forUserId); break;
+        case 'contact': logContact(forUserId); break;
         // 'outbound' is the pre-split generic action (e.g. a pop-out window still open from before
         // this deploy) - treated as a Call, matching how legacy touches are interpreted.
         case 'outbound':
-        case 'outbound_call': logTouchpoint('call'); break;
-        case 'outbound_text': logTouchpoint('text'); break;
+        case 'outbound_call': logTouchpoint('call', forUserId); break;
+        case 'outbound_text': logTouchpoint('text', forUserId); break;
       }
     };
     window.addEventListener('message', handleLoggerMessage);
@@ -2802,6 +2846,10 @@ export default function Home() {
   }, [team, agencyPolicies, ytdTouchCounts, ytdContactCounts]);
 
   // --- USE MEMO DATA ENGINES ---
+  const globalOfficeLabel = globalOfficeFilter === 'all'
+    ? 'All Locations'
+    : (offices.find((o: any) => o.id === globalOfficeFilter)?.name || 'Selected Location');
+
   const filteredActivities = useMemo(() => {
     return globalOfficeFilter === 'all' ? agencyActivities : agencyActivities.filter(a => a.office_id === globalOfficeFilter);
   }, [agencyActivities, globalOfficeFilter]);
@@ -3054,6 +3102,7 @@ export default function Home() {
     // list the rest of the team is compared against.
     const allMemberRows = team.map(member => {
       let wTouches = 0, wQuotes = 0, wBoundApps = 0, prevTouches = 0, prevQuotes = 0, prevBoundApps = 0, pAndCPremium = 0, lAndHPremium = 0;
+      let wContacts = 0, wPivots = 0, prevContacts = 0, prevPivots = 0;
       let quotesByLine = { Auto: 0, Fire: 0, Life: 0, Health: 0, Commercial: 0 };
 
       filteredActivities.forEach(act => {
@@ -3064,9 +3113,13 @@ export default function Home() {
           // Agency MTD page, which strictly tallies Outbound only - see agencyOverviewData below).
           if (act.activity_type === 'touchpoint' || act.activity_type === 'inbound_call') wTouches++;
           if (act.activity_type === 'quote' || act.activity_type === 'complex_res') wQuotes++;
+          if (act.activity_type === 'contact') wContacts++;
+          if (act.activity_type === 'pivot') wPivots++;
         } else if (logDate >= startOfPrevWeek && logDate <= endOfPrevWeek) {
           if (act.activity_type === 'touchpoint' || act.activity_type === 'inbound_call') prevTouches++;
           if (act.activity_type === 'quote' || act.activity_type === 'complex_res') prevQuotes++;
+          if (act.activity_type === 'contact') prevContacts++;
+          if (act.activity_type === 'pivot') prevPivots++;
         }
       });
 
@@ -3092,7 +3145,7 @@ export default function Home() {
         }
       });
 
-      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine };
+      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine, wContacts, wPivots, prevContacts, prevPivots };
     });
 
     const leaderboard = allMemberRows.filter(row => !isOwnerLevelRole(row.role));
@@ -3100,6 +3153,7 @@ export default function Home() {
 
     return {
       currentPacingDay, prodDays,
+      weekStart: startOfWeek.toISOString(), weekEnd: endOfWeek.toISOString(),
       touchesRank: [...leaderboard].sort((a, b) => b.wTouches - a.wTouches),
       quotesRank: [...leaderboard].sort((a, b) => b.wQuotes - a.wQuotes),
       appsRank: [...leaderboard].sort((a, b) => b.wBoundApps - a.wBoundApps),
@@ -3895,6 +3949,7 @@ export default function Home() {
           offices={offices} selectedOffice={selectedOffice} setSelectedOffice={setSelectedOffice} 
           customTargets={scoreboardCustomTargets}
           onSendToSparring={sendNotSoldDealToSparring}
+          peerCreditOptions={peerCreditOptions} logForUserId={logForUserId} setLogForUserId={setLogForUserId}
         />}
 
         {activeTab === 'agent' && isStrictOwner && <AgentDashboardTab />}
@@ -3912,7 +3967,7 @@ export default function Home() {
 
         {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} />}
         
-        {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} agencySettings={agencySettings} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
+        {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} offices={offices} agencySettings={agencySettings} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
 
         {activeTab === 'reports' && canViewReports && !isBookkeeper && <ReportsTab team={team} profile={profile} agencySettings={agencySettings} />}
 
@@ -3924,6 +3979,7 @@ export default function Home() {
           setSelectedWeekStart={setSelectedWeekStart} 
           profile={profile} 
           agencySettings={agencySettings} 
+          officeLabel={globalOfficeLabel}
         />}
         {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && !agencyOverviewData && !compPlansLoaded && (
           // RACE-CONDITION GUARD: agencyOverviewData intentionally returns null until compPlans has
@@ -3931,7 +3987,7 @@ export default function Home() {
           // instead of a blank tab while that fetch finishes (typically well under a second).
           <div className="p-10 text-center text-sm font-bold text-gray-400 animate-pulse">Syncing comp plan data…</div>
         )}
-        {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && agencyOverviewData && <AgencyOverviewTab agencyOverviewData={agencyOverviewData} expandedProducerId={expandedProducerId} setExpandedProducerId={setExpandedProducerId} whatIfCommission={whatIfCommission} setWhatIfCommission={setWhatIfCommission} generateCoachingInsight={generateCoachingInsight} isGeneratingAi={isGeneratingAi} aiInsights={aiInsights} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} agencySettings={agencySettings} dateFilterMode={dateFilterMode} setDateFilterMode={setDateFilterMode} />}
+        {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && agencyOverviewData && <AgencyOverviewTab agencyOverviewData={agencyOverviewData} expandedProducerId={expandedProducerId} setExpandedProducerId={setExpandedProducerId} whatIfCommission={whatIfCommission} setWhatIfCommission={setWhatIfCommission} generateCoachingInsight={generateCoachingInsight} isGeneratingAi={isGeneratingAi} aiInsights={aiInsights} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} agencySettings={agencySettings} dateFilterMode={dateFilterMode} setDateFilterMode={setDateFilterMode} officeLabel={globalOfficeLabel} />}
         {activeTab === 'life' && canViewLifeModule && !isBookkeeper && lifeOverviewData && <LifeTab lifeOverviewData={lifeOverviewData} team={team} updatePolicyStatus={updatePolicyStatus} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} />}
         
         {activeTab === 'settings' && canManageSettings && !isBookkeeper && (
@@ -3987,6 +4043,8 @@ export default function Home() {
           onClose={() => setIsLoggingModalOpen(false)}
           onSuccess={handleLogActivitySuccess}
           onError={(msg) => showToast(msg, 'error')}
+          creditOptions={peerCreditOptions}
+          defaultCreditToId={logForUserId || profile.id}
         />
       )}
 
@@ -3995,6 +4053,8 @@ export default function Home() {
           isOpen={isPivotModalOpen}
           profile={profile}
           agencySettings={agencySettings}
+          creditOptions={peerCreditOptions}
+          defaultCreditToId={logForUserId || profile.id}
           onClose={() => setIsPivotModalOpen(false)}
           onSuccess={handlePivotReviewSuccess}
           onError={(msg) => showToast(msg, 'error')}

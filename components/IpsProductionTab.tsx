@@ -11,12 +11,15 @@ import {
   IPS_COMP_SCHEDULE_LABELS,
   compScheduleOf,
   computeIpsRevenue,
+  computeIpsRunRates,
   isIarAuthorized,
+  isZeroUpfrontSchedule,
   isIpsEligibleRep,
   normalizeIpsCommissionConfig,
   resolveIpsLicensing,
   type IpsAgencySettings,
   type IpsLicensing,
+  type IpsRunRate,
 } from "../utils/ipsCommissionMath";
 import {
   IPS_ACCOUNT_TYPE_LABELS,
@@ -62,6 +65,7 @@ const selectCls =
   "p-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl text-sm font-bold text-gray-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-600";
 
 const money = (n: number) => formatDollars(n, { decimals: Number.isInteger(n) ? 0 : 2 });
+const cents = (n: number) => Math.round(n * 100) / 100;
 const fmtMonth = (iso: string) => new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 
 export default function IpsProductionTab({
@@ -153,6 +157,10 @@ export default function IpsProductionTab({
     () => (filtered ? computeIpsRevenue({ data: filtered, config, licensing, offices: [], year, asOf: now }) : null),
     [filtered, config, licensing, year, now]
   );
+  const runRates = useMemo(
+    () => (filtered ? computeIpsRunRates({ data: filtered, config, licensing, year, asOf: now }) : null),
+    [filtered, config, licensing, year, now]
+  );
   // Mirrors the ips_accounts_delete RLS policy (20261202000000).
   const canDelete = (accountProducerId: string) => isOwnerLevelRole(profile?.role) || accountProducerId === profile?.id;
 
@@ -225,13 +233,22 @@ export default function IpsProductionTab({
             {revenue && (
               <KpiCard
                 icon={<DollarSign size={18} />}
-                title={`${ytdLabel} Est. Agency Commission`}
-                value={money(Math.round((revenue.upfront + revenue.ongoing) * 100) / 100)}
+                title={`${ytdLabel} Earned Commission`}
+                value={money(cents(revenue.upfront + revenue.ongoing))}
                 lines={[
                   `Upfront ${money(Math.round(revenue.upfront))}`,
                   `Trails ${money(Math.round(revenue.trails))}${licensing.advisory65 ? ` · Advisory ${money(Math.round(revenue.advisory))}` : ""}`,
                 ]}
-                tooltip="Estimated gross agency commission on these accounts from the commission schedules in Settings → IPS & Securities. Trails accrue monthly (current month pro-rated); advisory fees accrue quarterly, pro-rated by days. Existing books are not included here."
+                secondary={
+                  runRates
+                    ? {
+                        label: licensing.advisory65 ? "Annualized Ongoing / Advisory Run-Rate" : "Annualized Ongoing Run-Rate",
+                        value: `${money(cents(runRates.annual))}/yr`,
+                        detail: `${money(cents(runRates.annual / 4))}/qtr${licensing.advisory65 ? ` · Advisory ${money(cents(runRates.advisoryAnnual))}/yr` : ""} · Trails ${money(cents(runRates.trailAnnual))}/yr`,
+                      }
+                    : undefined
+                }
+                tooltip="Earned: estimated gross agency commission on these accounts so far this year, from the commission schedules in Settings → IPS & Securities. Trails accrue monthly (current month pro-rated); advisory fees accrue quarterly, pro-rated by days. Run-rate: what today's balances pay per year going forward (advisory tier fee + trail %). Existing books are not included here."
               />
             )}
             <KpiCard
@@ -281,7 +298,7 @@ export default function IpsProductionTab({
                       <th className="text-right px-4 py-3">Current $/mo</th>
                       <th className="text-right px-4 py-3">{ytdLabel} Lump Sums</th>
                       <th className="text-right px-4 py-3">{ytdLabel} Drafts</th>
-                      <th className="text-right px-4 py-3">{ytdLabel} Est. Comm</th>
+                      <th className="text-right px-4 py-3">Est. Comm</th>
                       <th className="text-right px-4 py-3">Actions</th>
                     </tr>
                   </thead>
@@ -309,7 +326,7 @@ export default function IpsProductionTab({
                           <td className="px-4 py-3 text-right text-gray-700 dark:text-slate-200">{money(row.yearLumpSumYtd)}</td>
                           <td className="px-4 py-3 text-right text-gray-700 dark:text-slate-200">{money(row.yearSystematicYtd)}</td>
                           <td className="px-4 py-3 text-right font-bold text-teal-700 dark:text-teal-300">
-                            {money(Math.round((revenue?.byAccount.get(a.id)?.total ?? 0) * 100) / 100)}
+                            <EstCommCell earned={revenue?.byAccount.get(a.id)} runRate={runRates?.byAccount.get(a.id)} ytdLabel={ytdLabel} />
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex justify-end gap-1.5 whitespace-nowrap">
@@ -377,7 +394,21 @@ export default function IpsProductionTab({
   );
 }
 
-function KpiCard({ icon, title, value, lines, tooltip }: { icon: React.ReactNode; title: string; value: string; lines: string[]; tooltip?: string }) {
+function KpiCard({
+  icon,
+  title,
+  value,
+  lines,
+  tooltip,
+  secondary,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  value: string;
+  lines: string[];
+  tooltip?: string;
+  secondary?: { label: string; value: string; detail?: string };
+}) {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
       <div className="flex items-center gap-2 text-teal-600 mb-2">
@@ -386,11 +417,46 @@ function KpiCard({ icon, title, value, lines, tooltip }: { icon: React.ReactNode
         {tooltip && <InfoTooltip text={tooltip} />}
       </div>
       <p className="text-3xl font-black text-gray-900 dark:text-slate-100">{value}</p>
+      {secondary && (
+        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">{secondary.label}</p>
+          <p className="text-xl font-black text-gray-900 dark:text-slate-100">{secondary.value}</p>
+          {secondary.detail && <p className="text-xs font-semibold text-gray-500 dark:text-slate-400">{secondary.detail}</p>}
+        </div>
+      )}
       <div className="mt-2 space-y-0.5">
         {lines.map((l) => (
           <p key={l} className="text-xs font-semibold text-gray-500 dark:text-slate-400">{l}</p>
         ))}
       </div>
+    </div>
+  );
+}
+
+// $0-upfront schedules (advisory, 12b-1 trail-only) lead with the ongoing run-rate; upfront schedules lead with
+// the upfront earned this year and show the trail run-rate underneath.
+function EstCommCell({
+  earned,
+  runRate,
+  ytdLabel,
+}: {
+  earned?: { upfront: number; trails: number; advisory: number; total: number };
+  runRate?: IpsRunRate;
+  ytdLabel: string;
+}) {
+  const annual = runRate?.annual ?? 0;
+  if (runRate && isZeroUpfrontSchedule(runRate.schedule)) {
+    return (
+      <div className="whitespace-nowrap">
+        <span>{money(cents(annual))}/yr · {money(cents(annual / 4))}/qtr</span>
+        <span className="block text-[10px] font-semibold text-gray-500 dark:text-slate-400">{money(cents(earned?.total ?? 0))} {ytdLabel} accrued</span>
+      </div>
+    );
+  }
+  return (
+    <div className="whitespace-nowrap">
+      <span>{money(cents(earned?.upfront ?? 0))}</span>
+      {annual > 0 && <span className="block text-[10px] font-semibold text-gray-500 dark:text-slate-400">+ {money(cents(annual))}/yr trail</span>}
     </div>
   );
 }
