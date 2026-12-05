@@ -105,6 +105,7 @@ export default function Home() {
   // engines (personalWhatIf, agencyOverviewData) can defer their math until it's safe to tell a real
   // "no plan assigned" apart from "haven't loaded yet".
   const [compPlansLoaded, setCompPlansLoaded] = useState(false);
+  const [agencyOverviewLoaded, setAgencyOverviewLoaded] = useState(false);
   const [manualBonuses, setManualBonuses] = useState<any[]>([]); 
   
   const [globalOfficeFilter, setGlobalOfficeFilter] = useState('all');
@@ -1154,6 +1155,7 @@ export default function Home() {
 
     setAgencyActivities(activities || []);
     setAgencyPolicies(policies || []);
+    setAgencyOverviewLoaded(true);
   };
 
   const fetchCustomTargets = async (agencyId: string) => {
@@ -2849,6 +2851,9 @@ export default function Home() {
   const globalOfficeLabel = globalOfficeFilter === 'all'
     ? 'All Locations'
     : (offices.find((o: any) => o.id === globalOfficeFilter)?.name || 'Selected Location');
+  // Weekly Rank / Agency MTD render while these loads are still in flight; a PDF exported then would
+  // be an "Agency" sheet with no producers. Only manager-level roles fetch agency activity/policies.
+  const reportDataReady = Boolean(agencySettings) && team.length > 0 && (agencyOverviewLoaded || !isManagerLevelRole(profile?.role));
 
   const filteredActivities = useMemo(() => {
     return globalOfficeFilter === 'all' ? agencyActivities : agencyActivities.filter(a => a.office_id === globalOfficeFilter);
@@ -3104,6 +3109,7 @@ export default function Home() {
       let wTouches = 0, wQuotes = 0, wBoundApps = 0, prevTouches = 0, prevQuotes = 0, prevBoundApps = 0, pAndCPremium = 0, lAndHPremium = 0;
       let wContacts = 0, wPivots = 0, prevContacts = 0, prevPivots = 0;
       let quotesByLine = { Auto: 0, Fire: 0, Life: 0, Health: 0, Commercial: 0 };
+      let boundByLine = { Auto: 0, Fire: 0, Life: 0, Health: 0, Commercial: 0 };
 
       filteredActivities.forEach(act => {
         if (act.user_id !== member.id) return;
@@ -3136,6 +3142,7 @@ export default function Home() {
             if (parentLine !== 'Standalone' && parentLine in quotesByLine) quotesByLine[parentLine as keyof typeof quotesByLine]++;
           } else if (pol.status === 'bound' || pol.status === 'issued') {
             wBoundApps++;
+            if (parentLine in boundByLine) boundByLine[parentLine as keyof typeof boundByLine]++;
             const prem = Number(pol.premium_amount);
             if (['Auto', 'Fire', 'Commercial'].includes(parentLine)) pAndCPremium += prem;
             else if (['Life', 'Health'].includes(parentLine)) lAndHPremium += prem;
@@ -3145,7 +3152,7 @@ export default function Home() {
         }
       });
 
-      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine, wContacts, wPivots, prevContacts, prevPivots };
+      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine, boundByLine, wContacts, wPivots, prevContacts, prevPivots };
     });
 
     const leaderboard = allMemberRows.filter(row => !isOwnerLevelRole(row.role));
@@ -3980,6 +3987,7 @@ export default function Home() {
           profile={profile} 
           agencySettings={agencySettings} 
           officeLabel={globalOfficeLabel}
+          exportReady={reportDataReady}
         />}
         {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && !agencyOverviewData && !compPlansLoaded && (
           // RACE-CONDITION GUARD: agencyOverviewData intentionally returns null until compPlans has
@@ -3987,7 +3995,7 @@ export default function Home() {
           // instead of a blank tab while that fetch finishes (typically well under a second).
           <div className="p-10 text-center text-sm font-bold text-gray-400 animate-pulse">Syncing comp plan data…</div>
         )}
-        {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && agencyOverviewData && <AgencyOverviewTab agencyOverviewData={agencyOverviewData} expandedProducerId={expandedProducerId} setExpandedProducerId={setExpandedProducerId} whatIfCommission={whatIfCommission} setWhatIfCommission={setWhatIfCommission} generateCoachingInsight={generateCoachingInsight} isGeneratingAi={isGeneratingAi} aiInsights={aiInsights} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} agencySettings={agencySettings} dateFilterMode={dateFilterMode} setDateFilterMode={setDateFilterMode} officeLabel={globalOfficeLabel} />}
+        {activeTab === 'agency' && canViewAgencyMtd && !isBookkeeper && agencyOverviewData && <AgencyOverviewTab agencyOverviewData={agencyOverviewData} expandedProducerId={expandedProducerId} setExpandedProducerId={setExpandedProducerId} whatIfCommission={whatIfCommission} setWhatIfCommission={setWhatIfCommission} generateCoachingInsight={generateCoachingInsight} isGeneratingAi={isGeneratingAi} aiInsights={aiInsights} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} agencySettings={agencySettings} dateFilterMode={dateFilterMode} setDateFilterMode={setDateFilterMode} officeLabel={globalOfficeLabel} exportReady={reportDataReady} />}
         {activeTab === 'life' && canViewLifeModule && !isBookkeeper && lifeOverviewData && <LifeTab lifeOverviewData={lifeOverviewData} team={team} updatePolicyStatus={updatePolicyStatus} overviewMonth={overviewMonth} setOverviewMonth={setOverviewMonth} fetchAgencyOverview={fetchAgencyOverview} profile={profile} />}
         
         {activeTab === 'settings' && canManageSettings && !isBookkeeper && (

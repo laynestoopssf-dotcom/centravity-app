@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Trophy, PhoneCall, FileText, ShieldCheck, Calendar, Users, Shuffle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import ProfileAvatar from "./ui/ProfileAvatar";
-import { PrintButton, PrintReportHeader } from "./ui/PrintReport";
+import DownloadPdfButton from "./ui/DownloadPdfButton";
 import { isOwnerLevelRole } from "../utils/roles";
 
 type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes";
@@ -83,8 +83,10 @@ const renderTeamWoW = (current: number, previous: number) => {
   );
 };
 
-export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, setSelectedWeekStart, profile, agencySettings, officeLabel = "All Locations" }: any) {
+export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, setSelectedWeekStart, profile, agencySettings, officeLabel = "All Locations", exportReady = true }: any) {
   const [funnelSort, setFunnelSort] = useState<{ key: FunnelKey; dir: "asc" | "desc" }>({ key: "wTouches", dir: "desc" });
+  // The PDF ranks by the Primary Leaderboard metric until the user picks a funnel sort themselves.
+  const [funnelSortTouched, setFunnelSortTouched] = useState(false);
 
   // Dynamically generate all weeks for the current year
   const weekOptions = useMemo(() => {
@@ -139,19 +141,14 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
     });
   }, [weeklyOverviewData, funnelSort]);
 
-  const toggleFunnelSort = (key: FunnelKey) =>
+  const toggleFunnelSort = (key: FunnelKey) => {
+    setFunnelSortTouched(true);
     setFunnelSort(prev => prev.key === key ? { key, dir: prev.dir === "desc" ? "asc" : "desc" } : { key, dir: key === "name" ? "asc" : "desc" });
+  };
 
   const sortIcon = (key: FunnelKey) => funnelSort.key !== key
     ? <ArrowUpDown size={12} className="opacity-60" aria-hidden />
     : funnelSort.dir === "desc" ? <ArrowDown size={12} aria-hidden /> : <ArrowUp size={12} aria-hidden />;
-
-  const weekRangeLabel = useMemo(() => {
-    const start = weeklyOverviewData?.weekStart ? new Date(weeklyOverviewData.weekStart) : new Date(selectedWeekStart);
-    const end = weeklyOverviewData?.weekEnd ? new Date(weeklyOverviewData.weekEnd) : new Date(start.getTime() + 6 * 86400000);
-    const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    return `Week of ${fmt(start)} – ${fmt(end)}`;
-  }, [weeklyOverviewData, selectedWeekStart]);
 
   // --- DYNAMIC DEFAULT SORTING ENGINE ---
   const defaultMetric = agencySettings?.default_leaderboard_metric || 'total_apps';
@@ -185,17 +182,48 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
     return 'Total Apps';
   };
 
+  // Same stealth rule as the tables below; the letter follows the Touches table / Activity Funnel.
+  const exportPdf = async () => {
+    const { downloadWeeklyRankPdf } = await import("../utils/executivePdfExport");
+    const touchesRank: any[] = weeklyOverviewData?.touchesRank || [];
+    const stealthIdx = new Map(touchesRank.map((m: any, i: number) => [m.id, i]));
+    const nameFor = (m: any) => {
+      const isStealth = agencySettings?.stealth_mode_active && profile?.id !== m.id && profile?.role !== 'owner' && profile?.role !== 'manager';
+      return isStealth ? `Producer ${String.fromCharCode(65 + (stealthIdx.get(m.id) ?? 0))}` : `${m.first_name} ${m.last_name}`;
+    };
+    const toRow = (m: any, name: string) => ({
+      name, apps: m.wBoundApps || 0, pncPremium: m.pAndCPremium || 0, lhPremium: m.lAndHPremium || 0, lines: m.boundByLine,
+      quotes: m.wQuotes || 0, pivots: m.wPivots || 0, convos: m.wContacts || 0, touches: m.wTouches || 0,
+    });
+    const ordered: any[] = funnelSortTouched ? funnelRows.map((r: any) => r.member) : primaryRank;
+    const funnelLabel = funnelSort.key === "name" ? "Producer name" : FUNNEL_COLUMNS.find(c => c.key === funnelSort.key)?.label;
+    const showOwners = agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role);
+    const sumTarget = (k: string) => touchesRank.reduce((s: number, m: any) => s + (Number(m[k]) || 0), 0);
+    await downloadWeeklyRankPdf({
+      agencyName: agencySettings?.name || "Agency",
+      location: officeLabel,
+      weekStart: weeklyOverviewData?.weekStart || selectedWeekStart,
+      weekEnd: weeklyOverviewData?.weekEnd || new Date(new Date(selectedWeekStart).getTime() + 6 * 86400000),
+      rankedBy: funnelSortTouched ? `${funnelLabel} (${funnelSort.dir === "asc" ? "ascending" : "descending"})` : formatMetricLabel(defaultMetric),
+      producers: ordered.map(m => toRow(m, nameFor(m))),
+      owners: showOwners ? (weeklyOverviewData?.ownerRows || []).map((m: any) => toRow(m, `${m.first_name} ${m.last_name}`)) : [],
+      prevTotals: { apps: teamCumulative.prevB, quotes: teamCumulative.prevQ, touches: teamCumulative.prevT },
+      teamTargets: { apps: sumTarget("weekly_target_bound"), quotes: sumTarget("weekly_target_quotes"), touches: sumTarget("weekly_target_touchpoints") },
+      pacingDay: weeklyOverviewData?.currentPacingDay,
+      prodDays: weeklyOverviewData?.prodDays,
+    });
+  };
+
   return (
-    <div data-print-root className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 relative pb-12">
-      <PrintReportHeader title="Weekly Rank" agencyName={agencySettings?.name} location={officeLabel} period={weekRangeLabel} />
+    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-300 relative pb-12">
       <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
           <h2 className="text-3xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-3"><Trophy size={32} className="text-yellow-500" /> Weekly Rank</h2>
           <p className="text-gray-500 dark:text-slate-400 mt-1">Week-to-Date Leaderboards. Day {weeklyOverviewData?.currentPacingDay || 0} of {weeklyOverviewData?.prodDays || 5}.</p>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap" data-print-hide>
-        <PrintButton />
+        <div className="flex items-center gap-3 flex-wrap">
+        <DownloadPdfButton onExport={exportPdf} disabled={!exportReady} />
         <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-2 pl-3 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <Calendar size={18} className="text-gray-400 dark:text-slate-400" />
           <span className="text-xs font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Viewing:</span>
@@ -312,13 +340,13 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
             <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800">
               <tr>
                 <th className="px-6 py-4" aria-sort={funnelSort.key === "name" ? (funnelSort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                  <button type="button" data-print-keep onClick={() => toggleFunnelSort("name")} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
+                  <button type="button" onClick={() => toggleFunnelSort("name")} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
                     Producer {sortIcon("name")}
                   </button>
                 </th>
                 {FUNNEL_COLUMNS.map(col => (
                   <th key={col.key} className="px-6 py-4 text-right" title={col.title} aria-sort={funnelSort.key === col.key ? (funnelSort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                    <button type="button" data-print-keep onClick={() => toggleFunnelSort(col.key)} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
+                    <button type="button" onClick={() => toggleFunnelSort(col.key)} className="inline-flex items-center gap-1 uppercase font-semibold hover:text-gray-700 dark:hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">
                       {col.label} {sortIcon(col.key)}
                     </button>
                   </th>
