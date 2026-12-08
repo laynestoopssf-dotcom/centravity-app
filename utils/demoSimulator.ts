@@ -1,9 +1,14 @@
-// Shared "generate one realistic day of production" engine for the Demo Agency
-// Simulator. Used by BOTH scripts/seed_demo_agency.ts (Stage 2 of the historical
-// backfill) and app/api/cron/simulate-demo/route.ts (the daily cron) so the two
-// never drift apart — that's what keeps the 30-day rolling averages the app
-// already computes (Settings → Team close rates, the Cockpit What-If engine)
-// moving naturally instead of jumping when the cron takes over from the seed.
+// "Generate one realistic day of production" engine for the Demo Agency's
+// one-time historical seed (scripts/seed_demo_agency.ts and the backfill/boost
+// scripts beside it).
+//
+// The rolling day-to-day data is NOT generated here: public.demo_refresh_run
+// (migration 20261208010000) owns it, called by the daily cron
+// (app/api/cron/simulate-demo/route.ts) and by the dashboard on a demo sign-in.
+// It targets the same shape (4 producers, ~100 bound apps / ~$110-120k a month,
+// Auto/Fire-heavy mix, open quotes alongside) so the seeded history and the
+// rolling data read as one continuous record. Don't run these scripts against
+// dates the rolling generator already covers, or those days double up.
 //
 // This module is pure computation (dates in, row objects out) — it never talks
 // to Supabase itself. Callers own the DEMO_AGENCY_ID/DEMO_OFFICE_ID scoping and

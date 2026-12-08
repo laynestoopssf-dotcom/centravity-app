@@ -292,7 +292,7 @@ ok(guardAt > 0 && guardAt < firstSet, "a superseded run returns before setting a
 ok(/setStats\(prev => mergePartialLoad\(prev, tempStats, ACTIVITY_STAT_KEYS, failed\)\)/.test(fetchBody) && /setAgencyStats\(prev => mergePartialLoad/.test(fetchBody), "stats / agencyStats merge partial failures instead of zeroing");
 ok(/if \(!policiesError\) setMonthPolicies/.test(fetchBody) && /if \(!issuedError\) setCommissionPolicies/.test(fetchBody) && /if \(!bonusesError\)/.test(fetchBody), "a failed policies / issued / bonuses load keeps the last good rows");
 ok(/fetchDashboardData\(selectedProducer, profile\.agency_id, agencySettings, \{ reuseRecent: true \}\)/.test(page), "the boot/filter effect shares an in-flight load instead of re-reading the year twice");
-ok(/table: 'policies', filter: `agency_id=eq\.\$\{profile\.agency_id\}`/.test(page), "realtime channel is filtered to the viewer's agency");
+ok(/const agencyId = profile\.agency_id;/.test(page) && /table: 'policies', filter: `agency_id=eq\.\$\{agencyId\}`/.test(page), "realtime channel is filtered to the viewer's agency");
 const overview = between("const fetchAgencyOverview = async", "const fetchCustomTargets = async");
 ok(/if \(activitiesError\)[^\n]*\n\s*else setAgencyActivities/.test(overview) && /if \(policiesError\)[^\n]*\n\s*else setAgencyPolicies/.test(overview), "Agency MTD / Weekly Rank keep their last good rows on a failed load");
 ok(/if \(targets === null \|\| targets\.length > 0\) await fetchCustomTargetProgressData/.test(page), "Custom Target progress (two YTD scans) only loads when the agency has a target");

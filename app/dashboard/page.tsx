@@ -15,6 +15,8 @@ import LogActivityModal, { type LoggingType } from "../../components/dashboard/L
 import { PivotModal, AskForReviewModal } from "../../components/dashboard/PivotReviewModals";
 import { isLoggerMessage, isLoggerDataChangedMessage } from "../../utils/loggerBridge";
 import { canLogForOthers, memberName, peerRecipients } from "../../utils/peerLogging";
+import { applyPolicyChange, createBindTracker, forgetPolicies, seedBoundPolicies, type PolicyChangeEvent } from "../../utils/bindCelebration";
+import { isDemoAgency, refreshDemoAgency } from "../../utils/demoAgency";
 import { hashIdentifiersFull } from "../../utils/crypto";
 import { encryptIdentifiersForAgency } from "../../utils/e2ee";
 import { 
@@ -50,7 +52,7 @@ import { useDashboardTab } from '../../components/dashboard/DashboardShellContex
 import { memberYtdBaseline, sumYtdBaselines } from '../../utils/ytdBaseline';
 import {
   ACTIVITY_STAT_KEYS, AGENCY_ACTIVITY_STAT_KEYS, DASHBOARD_ACTIVITY_COLUMNS, DASHBOARD_ISSUED_POLICY_COLUMNS,
-  DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, loadWithRetry, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
+  DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, loadWithRetry, localMonthKey, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
 } from '../../utils/dashboardLoad';
 
 const GlobalStyles = () => (
@@ -74,6 +76,10 @@ type Agency = IpsAgencySettings & { id: string; name: string; timezone?: string;
 // browser-only cache (see components consuming this type), never from here.
 type Policy = { id: string; user_id: string; client_identifier_hash?: string | null; product_line: string; premium_amount: number; payment_cycle: string; status: 'quoted' | 'bound' | 'issued' | 'positive' | 'negative' | 'not_taken' | 'not_sold'; notes?: string | null; logged_at: string; written_at?: string | null; bound_at?: string | null; issued_at?: string | null; effective_date?: string | null; profiles?: { first_name: string; last_name: string }; };
 type CompPlan = { id: string; agency_id: string; name: string; rules: any; created_at: string; };
+
+// Minimum gap between Realtime-triggered Scoreboard refetches in one tab, so a busy agency's
+// writes don't multiply into a full YTD reload per event on every open dashboard.
+const REALTIME_REFRESH_SPACING_MS = 30_000;
 
 const DEFAULT_PRODUCT_LINES = [
   {name: 'Auto', parent: 'Auto'}, {name: 'Fire', parent: 'Fire'}, 
@@ -154,8 +160,8 @@ export default function Home() {
     return startOfWeek.toISOString();
   });
 
-  const [overviewMonth, setOverviewMonth] = useState("");
-  const [commissionMonth, setCommissionMonth] = useState("");
+  const [overviewMonth, setOverviewMonth] = useState(() => localMonthKey(new Date()));
+  const [commissionMonth, setCommissionMonth] = useState(() => localMonthKey(new Date()));
   // Drives whether Agency MTD calculations bucket a policy by when it was written vs. when it was issued
   const [dateFilterMode, setDateFilterMode] = useState<'written' | 'issued'>('issued');
   
@@ -370,24 +376,61 @@ export default function Home() {
   teamRef.current = team;
   agencySettingsRef.current = agencySettings;
 
+  // Policy ids known to be bound (utils/bindCelebration.ts): `policies` keeps REPLICA IDENTITY
+  // DEFAULT, so an UPDATE event can't say whether the row was already bound.
+  const bindTrackerRef = useRef(createBindTracker());
+  // Teammates' writes refresh the Scoreboard quietly; latest closure so the listener never resubscribes.
+  const realtimeRefreshRef = useRef<() => void>(() => {});
+  realtimeRefreshRef.current = () => {
+    const last = dashboardLoadCacheRef.current;
+    if (last && Date.now() - last.at < 5000) return;
+    if (profile) fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
+  };
+
   // REAL-TIME BIND LISTENER
   useEffect(() => {
     if (!profile?.agency_id) return;
+    const agencyId = profile.agency_id;
+    const tracker = createBindTracker();
+    bindTrackerRef.current = tracker;
+    let cancelled = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastRealtimeRefreshAt = 0;
+    supabase.from('policies').select('id, status').eq('agency_id', agencyId).eq('status', 'bound').limit(20000)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error('[Realtime] bound policy snapshot failed', error);
+        else seedBoundPolicies(tracker, data, { complete: true });
+      });
 
     const policyChannel = supabase.channel('realtime-policies')
       // Server-side filter: without it Realtime checks every agency's policy writes against every
       // open dashboard's RLS, which is the heaviest recurring query on the database.
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'policies', filter: `agency_id=eq.${profile.agency_id}` }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'policies', filter: `agency_id=eq.${agencyId}` }, (payload) => {
         const newRecord = payload.new as any;
-        const oldRecord = payload.old as any;
         const currentProfile = profileRef.current;
         if (!currentProfile) return;
 
-        if (newRecord && newRecord.agency_id === currentProfile.agency_id) {
-          const isNewBind = payload.eventType === 'INSERT' && newRecord.status === 'bound';
-          const isUpdatedToBind = payload.eventType === 'UPDATE' && newRecord.status === 'bound' && oldRecord?.status !== 'bound';
+        const wasBound = !!newRecord?.id && tracker.known.has(newRecord.id);
+        const celebrate = applyPolicyChange(tracker, { eventType: payload.eventType, new: newRecord, old: payload.old as PolicyChangeEvent['old'] });
+        // Only production changes move the Scoreboard's bound numbers; quote traffic doesn't refetch.
+        const touchesProduction = wasBound || newRecord?.status === 'bound' || newRecord?.status === 'issued';
+        if (payload.eventType !== 'DELETE' && touchesProduction && !refreshTimer) {
+          const wait = Math.max(2500, REALTIME_REFRESH_SPACING_MS - (Date.now() - lastRealtimeRefreshAt));
+          refreshTimer = setTimeout(function run() {
+            if (cancelled) return;
+            if (document.hidden) {
+              document.addEventListener('visibilitychange', run, { once: true });
+              return;
+            }
+            refreshTimer = undefined;
+            lastRealtimeRefreshAt = Date.now();
+            realtimeRefreshRef.current();
+          }, wait);
+        }
 
-          if (isNewBind || isUpdatedToBind) {
+        if (newRecord && newRecord.agency_id === currentProfile.agency_id) {
+          if (celebrate) {
             const threshold = agencySettingsRef.current?.celebration_threshold || 0;
             const premium = Number(newRecord.premium_amount || 0);
 
@@ -408,7 +451,11 @@ export default function Home() {
       })
       .subscribe();
 
-    return () => { supabase.removeChannel(policyChannel); };
+    return () => {
+      cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      supabase.removeChannel(policyChannel);
+    };
   }, [profile?.agency_id]);
 
   const fetchProfile = (userId: string | null | undefined, opts?: { force?: boolean }): Promise<void> => {
@@ -496,6 +543,10 @@ export default function Home() {
       window.location.href = '/onboarding';
       return;
     }
+
+    // Before setProfile: the Realtime listener subscribes once the profile is set, so the top-up's
+    // own inserts never reach it as "new binds".
+    if (isDemoAgency(data.agency_id)) await refreshDemoAgency(supabase);
 
     setProfileLoadError(null);
     setProfile(data);
@@ -1349,6 +1400,7 @@ export default function Home() {
     if (archiveErr) console.error('[fetchPipeline] archive fetch failed', archiveErr);
     if (openErr || archiveErr) pipelineLoadRef.current = null;
     if (openErr && archiveErr) return;
+    if (!openErr) seedBoundPolicies(bindTrackerRef.current, openData);
     setPipeline(prev => [
       ...(openErr ? prev.filter((p: any) => p.status === 'quoted' || p.status === 'bound') : openData || []),
       ...(archiveErr ? prev.filter((p: any) => p.status !== 'quoted' && p.status !== 'bound') : archiveData || []),
@@ -1492,6 +1544,7 @@ export default function Home() {
     try {
       const { error } = await supabase.from('policies').delete().eq('id', id);
       if (error) throw error; 
+      forgetPolicies(bindTrackerRef.current, [id]);
 
       showToast("Policy permanently deleted.", "success");
       fetchLedgerData();
@@ -1539,6 +1592,7 @@ export default function Home() {
     try {
       const { error } = await supabase.from('policies').delete().in('id', ids);
       if (error) throw error;
+      forgetPolicies(bindTrackerRef.current, ids);
 
       showToast(`${ids.length} ${ids.length === 1 ? 'policy' : 'policies'} permanently deleted.`, "success");
       fetchLedgerData();

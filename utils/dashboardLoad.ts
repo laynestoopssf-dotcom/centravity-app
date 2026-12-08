@@ -22,6 +22,11 @@ export type DashboardLoadResults = [LoadResult<any[]>, LoadResult<any[]>, LoadRe
 
 export const DASHBOARD_LOAD_REUSE_MS = 15_000;
 
+/** `YYYY-MM` in the browser's local calendar (the same month the MTD math uses for `new Date()`). */
+export function localMonthKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 // 57014 = statement_timeout (the `authenticated` role is capped at 8s), PGRST003 = PostgREST timed
 // out waiting for a pool connection, and supabase-js reports dropped connections as a plain
 // "Failed to fetch" / "fetch failed" message with no code. Anything else (RLS, bad column) is not

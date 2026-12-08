@@ -1,6 +1,11 @@
 // =============================================================================
+// SUPERSEDED by migration 20261208010000: public.demo_refresh_run catches up
+// every missed day itself (up to 45 per call), deterministically, so gaps no
+// longer need healing. Kept for history; running it for a day the rolling
+// generator already covers adds a second, random set of rows on top.
+//
 // One-off (but re-runnable) healer for missed days in the Demo Agency's daily
-// simulator. app/api/cron/simulate-demo/route.ts only ever generates "today" -
+// simulator. app/api/cron/simulate-demo/route.ts only ever generated "today" -
 // if that cron didn't fire for a stretch of days (e.g. a misconfigured env
 // var on the Vercel deployment - see the CRON_SECRET/DEMO_AGENCY_ID/
 // DEMO_OFFICE_ID guards at the top of that route), this fills in exactly the
