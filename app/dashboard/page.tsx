@@ -48,6 +48,10 @@ import TrainingTab from '../../components/TrainingTab';
 import MyProfileTab from '../../components/MyProfileTab';
 import { useDashboardTab } from '../../components/dashboard/DashboardShellContext';
 import { memberYtdBaseline, sumYtdBaselines } from '../../utils/ytdBaseline';
+import {
+  ACTIVITY_STAT_KEYS, AGENCY_ACTIVITY_STAT_KEYS, DASHBOARD_ACTIVITY_COLUMNS, DASHBOARD_ISSUED_POLICY_COLUMNS,
+  DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, loadWithRetry, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
+} from '../../utils/dashboardLoad';
 
 const GlobalStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
@@ -215,6 +219,12 @@ export default function Home() {
   // change, so an older, slower request can resolve AFTER a newer one; without this guard it would
   // overwrite commissionPolicies with the wrong month's rows.
   const dashboardFetchSeqRef = useRef(0);
+  const dashboardLoadCacheRef = useRef<{ key: string; at: number; promise: Promise<DashboardLoadResults> } | null>(null);
+  // supabase-js re-emits SIGNED_IN on every hidden -> visible tab switch (and alongside getSession() on
+  // mount), so without this each focus re-ran the whole manager boot, YTD scans included.
+  const profileBootRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
+  const pipelineLoadRef = useRef<{ key: string; at: number } | null>(null);
+  const pipelineFetchSeqRef = useRef(0);
   const [archivedTeam, setArchivedTeam] = useState<Profile[]>([]);
   const [teamInvites, setTeamInvites] = useState<any[]>([]);
   // monthPolicies = PRODUCTION feed for the viewed month (dated by bound_at - when the work happened).
@@ -237,6 +247,7 @@ export default function Home() {
   const [customTargets, setCustomTargets] = useState<CustomTargetRow[]>([]);
   const [customTargetActivities, setCustomTargetActivities] = useState<any[]>([]);
   const [customTargetPolicies, setCustomTargetPolicies] = useState<any[]>([]);
+  const customTargetProgressLoadedRef = useRef(false);
 
   const [isLoggingModalOpen, setIsLoggingModalOpen] = useState(false);
   const [loggingType, setLoggingType] = useState<LoggingType>('quote');
@@ -304,6 +315,7 @@ export default function Home() {
       } else if (event === 'SIGNED_IN' && session?.user?.id) {
         if (!isRecovery) fetchProfile(session.user.id);
       } else if (event === 'SIGNED_OUT') {
+        profileBootRef.current = null;
         setProfile(null);
         setProfileLoadError(null);
         setTeam([]);
@@ -316,8 +328,8 @@ export default function Home() {
   useEffect(() => {
     if (profile) {
       if ((profile.role === 'producer' || profile.role === 'service') && selectedProducer === 'all') return;
-      fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
-      fetchPipeline(selectedProducer, profile.agency_id);
+      fetchDashboardData(selectedProducer, profile.agency_id, agencySettings, { reuseRecent: true });
+      fetchPipeline(selectedProducer, profile.agency_id, { reuseRecent: true });
     }
   }, [selectedProducer, profile, commissionMonth, globalOfficeFilter, selectedOffice, agencySettings]);
 
@@ -339,7 +351,7 @@ export default function Home() {
   useEffect(() => {
     if (activeTab === 'dashboard' && profile) {
       if ((profile.role === 'producer' || profile.role === 'service') && selectedProducer === 'all') return;
-      fetchPipeline(selectedProducer, profile.agency_id);
+      fetchPipeline(selectedProducer, profile.agency_id, { reuseRecent: true });
     }
   }, [activeTab]);
 
@@ -363,7 +375,9 @@ export default function Home() {
     if (!profile?.agency_id) return;
 
     const policyChannel = supabase.channel('realtime-policies')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'policies' }, (payload) => {
+      // Server-side filter: without it Realtime checks every agency's policy writes against every
+      // open dashboard's RLS, which is the heaviest recurring query on the database.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'policies', filter: `agency_id=eq.${profile.agency_id}` }, (payload) => {
         const newRecord = payload.new as any;
         const oldRecord = payload.old as any;
         const currentProfile = profileRef.current;
@@ -397,7 +411,18 @@ export default function Home() {
     return () => { supabase.removeChannel(policyChannel); };
   }, [profile?.agency_id]);
 
-  const fetchProfile = async (userId: string | null | undefined) => {
+  const fetchProfile = (userId: string | null | undefined, opts?: { force?: boolean }): Promise<void> => {
+    const current = profileBootRef.current;
+    if (userId && !opts?.force && current?.userId === userId) return current.promise;
+    const promise = loadProfile(userId);
+    if (userId) {
+      profileBootRef.current = { userId, promise };
+      promise.catch(() => { if (profileBootRef.current?.promise === promise) profileBootRef.current = null; });
+    }
+    return promise;
+  };
+
+  const loadProfile = async (userId: string | null | undefined) => {
     // Guard against a not-yet-established session firing this with an undefined id
     // (e.g. a stray call site, or an auth event that races ahead of session hydration).
     if (!userId) {
@@ -413,6 +438,7 @@ export default function Home() {
 
     if (error) {
       console.error('[Settings] fetchProfile error', error);
+      profileBootRef.current = null;
       setProfileLoadError('We had trouble loading your account. Please try again.');
       setLoading(false);
       return;
@@ -495,8 +521,7 @@ export default function Home() {
     fetchArchivedTeam(data.agency_id);
     // Custom Targets load for every role (not gated to owner/manager) — a
     // Scoreboard-routed target must be visible to producers too.
-    fetchCustomTargets(data.agency_id);
-    fetchCustomTargetProgressData(data.agency_id);
+    loadCustomTargetsWithProgress(data.agency_id);
 
     if (isManagerLevelRole(data.role)) {
       fetchAgencyOverview(data.agency_id);
@@ -556,7 +581,7 @@ export default function Home() {
     return team.filter(t => t.office_id === activeOffice).map(t => t.id);
   };
 
-  const fetchDashboardData = async (userId: string, agencyId: string, currentSettings?: any) => {
+  const fetchDashboardData = async (userId: string, agencyId: string, currentSettings?: any, opts?: { reuseRecent?: boolean }) => {
     const fetchSeq = ++dashboardFetchSeqRef.current;
     const targetDate = commissionMonth ? new Date(`${commissionMonth}-02T00:00:00`) : new Date();
     const actualToday = new Date();
@@ -582,25 +607,80 @@ export default function Home() {
     const fetchStartDate = new Date(Math.min(startOfYear.getTime(), sevenDaysAgo.getTime(), thisMonday.getTime(), firstDayOfMonth.getTime()));
 
     const officeMemberIds = getActiveOfficeMemberIds();
+    const nextMonthStart = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 1);
 
-    let actQuery = supabase.from('activities').select('id, user_id, office_id, activity_type, communication_method, logged_at, pivoted_to_line, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv').eq('agency_id', agencyId).gte('logged_at', fetchStartDate.toISOString()).limit(100000);
-    if (officeMemberIds) actQuery = actQuery.in('user_id', officeMemberIds);
-    const { data: activities, error: activitiesError } = await actQuery;
+    // The four loads are independent: run them together so a slow activities read can't hold the
+    // revenue cards at $0 behind it, and a failure in one leaves the others' numbers intact.
+    // `bound_at`/`written_at` are required on the production policies - see the `boundDate` note in
+    // the policies.forEach loop below for why MTD/QTD/YTD Bound Apps must key off them.
+    const fetchStartIso = fetchStartDate.toISOString();
+    const loadActivities = () => {
+      let q = supabase.from('activities').select(DASHBOARD_ACTIVITY_COLUMNS).eq('agency_id', agencyId).gte('logged_at', fetchStartIso).limit(100000);
+      if (officeMemberIds) q = q.in('user_id', officeMemberIds);
+      return q;
+    };
+    const loadPolicies = () => {
+      let q = supabase.from('policies').select(DASHBOARD_POLICY_COLUMNS).eq('agency_id', agencyId).gte('logged_at', fetchStartIso).limit(100000);
+      if (officeMemberIds) q = q.in('user_id', officeMemberIds);
+      return q;
+    };
+    // PRODUCTION vs. COMMISSION feeds are separate queries - see the note above setMonthPolicies.
+    const loadIssued = () => {
+      let q = supabase.from('policies')
+        .select(DASHBOARD_ISSUED_POLICY_COLUMNS)
+        .eq('agency_id', agencyId)
+        .eq('status', 'issued')
+        .gte('issued_at', firstDayOfMonth.toISOString())
+        .lt('issued_at', nextMonthStart.toISOString())
+        .limit(100000);
+      if (officeMemberIds) q = q.in('user_id', officeMemberIds);
+      return q;
+    };
+    const loadBonuses = () => supabase.from('manual_bonuses').select('*').eq('agency_id', agencyId).gte('logged_at', firstDayOfMonth.toISOString());
+
+    // The rows don't depend on `userId` or product-line settings (both are applied client-side
+    // below), so effect-driven re-runs - boot fires once for `profile` and again for
+    // `agencySettings`, then on every producer switch - share one in-flight/recent load.
+    // Explicit refreshes after a write never reuse.
+    const loadKey = [agencyId, fetchStartIso, firstDayOfMonth.toISOString(), officeMemberIds ? [...officeMemberIds].sort().join(',') : 'all'].join('|');
+    const cached = dashboardLoadCacheRef.current;
+    const reuse = Boolean(opts?.reuseRecent && cached && cached.key === loadKey && Date.now() - cached.at < DASHBOARD_LOAD_REUSE_MS);
+    const loads = reuse ? cached!.promise : Promise.all([
+      loadWithRetry<any[]>(loadActivities),
+      loadWithRetry<any[]>(loadPolicies),
+      loadWithRetry<any[]>(loadIssued),
+      loadWithRetry<any[]>(loadBonuses),
+    ]);
+    if (!reuse) dashboardLoadCacheRef.current = { key: loadKey, at: Date.now(), promise: loads };
+
+    const [
+      { data: activities, error: activitiesError },
+      { data: policies, error: policiesError },
+      { data: issuedRows, error: issuedError },
+      { data: fetchedBonuses, error: bonusesError },
+    ] = await loads;
+    if ((activitiesError || policiesError || issuedError || bonusesError) && dashboardLoadCacheRef.current?.promise === loads) {
+      dashboardLoadCacheRef.current = null;
+    }
+
+    // A newer run (month/producer/office change, or a refresh after a write) owns the screen now.
+    if (fetchSeq !== dashboardFetchSeqRef.current) return;
+
     if (activitiesError) {
       console.error('[Dashboard] activities fetch failed', activitiesError);
       showToast('Failed to load activity data — numbers below may be incomplete.', 'error');
     }
-
-    // `bound_at`/`written_at` are required here - see the `boundDate` note below in the
-    // policies.forEach loop for why MTD/QTD/YTD Bound Apps must key off them instead of `logged_at`.
-    // (This is the PRODUCTION fetch; the separate commissionPolicies query further down is what
-    // carries `id` + the client identifier columns for CommissionTab's itemized statement.)
-    let polQuery = supabase.from('policies').select('id, user_id, office_id, status, premium_amount, payment_cycle, product_line, logged_at, written_at, bound_at, issued_at, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv, is_renewal').eq('agency_id', agencyId).gte('logged_at', fetchStartDate.toISOString()).limit(100000);
-    if (officeMemberIds) polQuery = polQuery.in('user_id', officeMemberIds);
-    const { data: policies, error: policiesError } = await polQuery;
     if (policiesError) {
       console.error('[Dashboard] policies fetch failed', policiesError);
       showToast('Failed to load policy data — revenue numbers below may be incomplete.', 'error');
+    }
+    if (issuedError) {
+      console.error('[Dashboard] commission policies fetch failed', issuedError);
+      showToast('Failed to load issued policies — commission numbers may be incomplete.', 'error');
+    }
+    if (bonusesError) {
+      console.error('[Dashboard] manual_bonuses fetch failed', bonusesError);
+      showToast('Failed to load manual bonuses.', 'error');
     }
 
     // PRODUCTION vs. COMMISSION date basis (kept strictly separate):
@@ -616,37 +696,15 @@ export default function Home() {
     //     logged_at-based production fetch window.
     const productionAnchorDate = (p: { bound_at?: string | null; written_at?: string | null; logged_at: string }) =>
       p.bound_at || p.written_at || p.logged_at;
-    setMonthPolicies(policies?.filter(p => isSameMonth(new Date(productionAnchorDate(p)), targetDate)) || []);
+    // A failed load keeps the last good rows on screen instead of replacing them with nothing.
+    if (!policiesError) setMonthPolicies(policies?.filter(p => isSameMonth(new Date(productionAnchorDate(p)), targetDate)) || []);
+    if (!issuedError) setCommissionPolicies(filterCommissionEligiblePolicies(issuedRows || [], targetDate));
 
-    const nextMonthStart = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 1);
-    let commissionQuery = supabase.from('policies')
-      .select('id, user_id, office_id, status, premium_amount, payment_cycle, product_line, logged_at, written_at, bound_at, issued_at, effective_date, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv, is_renewal')
-      .eq('agency_id', agencyId)
-      .eq('status', 'issued')
-      .gte('issued_at', firstDayOfMonth.toISOString())
-      .lt('issued_at', nextMonthStart.toISOString())
-      .limit(100000);
-    if (officeMemberIds) commissionQuery = commissionQuery.in('user_id', officeMemberIds);
-    const { data: issuedRows, error: issuedError } = await commissionQuery;
-    if (issuedError) {
-      console.error('[Dashboard] commission policies fetch failed', issuedError);
-      showToast('Failed to load issued policies — commission numbers may be incomplete.', 'error');
+    if (!bonusesError) {
+      let validBonuses = fetchedBonuses?.filter(b => isSameMonth(new Date(b.logged_at), targetDate)) || [];
+      if (userId !== 'all') validBonuses = validBonuses.filter(b => b.user_id === userId);
+      setManualBonuses(validBonuses);
     }
-    // Drop the result if a newer fetch (e.g. the user already moved to another month) has started.
-    if (fetchSeq === dashboardFetchSeqRef.current) {
-      setCommissionPolicies(filterCommissionEligiblePolicies(issuedRows || [], targetDate));
-    }
-
-    let bonusQuery = supabase.from('manual_bonuses').select('*').eq('agency_id', agencyId).gte('logged_at', firstDayOfMonth.toISOString());
-    const { data: fetchedBonuses, error: bonusesError } = await bonusQuery;
-    if (bonusesError) {
-      console.error('[Dashboard] manual_bonuses fetch failed', bonusesError);
-      showToast('Failed to load manual bonuses.', 'error');
-    }
-    
-    let validBonuses = fetchedBonuses?.filter(b => isSameMonth(new Date(b.logged_at), targetDate)) || [];
-    if (userId !== 'all') validBonuses = validBonuses.filter(b => b.user_id === userId);
-    setManualBonuses(validBonuses);
 
     let tempStats = { 
       todayTouches: 0, todayQuotes: 0, todayBound: 0, todayPremium: 0, todayPotentialPremium: 0,
@@ -870,9 +928,12 @@ export default function Home() {
     tempStats.ytdLifePremium += statsBaseline.lifePremium;
     tempStats.ytdBound += statsBaseline.autoApps + statsBaseline.fireApps + statsBaseline.lifeApps + statsBaseline.healthApps;
 
-    setStats(tempStats);
-    setAgencyStats(tempAgencyStats);
-    setChartData(newChartData);
+    const failed = { activities: Boolean(activitiesError), policies: Boolean(policiesError) };
+    setStats(prev => mergePartialLoad(prev, tempStats, ACTIVITY_STAT_KEYS, failed));
+    setAgencyStats(prev => mergePartialLoad(prev, tempAgencyStats, AGENCY_ACTIVITY_STAT_KEYS, failed));
+    // The 7-day chart mixes both feeds (its Bound series counts policies plus cross-sell activities),
+    // so a partial failure keeps the previous chart rather than drawing half of it as zeros.
+    setChartData(prev => (failed.activities || failed.policies) && prev.length > 0 ? prev : newChartData);
   };
 
   const addManualBonus = async (name: string, amount: number, clientDescription?: string | null, loggedAtDate?: string) => {
@@ -1140,22 +1201,27 @@ export default function Home() {
     const firstDayOfPrevMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() - 1, 1);
     const endOfTargetMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 0, 23, 59, 59);
 
-    const [{ data: activities }, { data: policies }] = await Promise.all([
-      supabase.from('activities').select('*')
+    const [{ data: activities, error: activitiesError }, { data: policies, error: policiesError }] = await Promise.all([
+      loadWithRetry<any[]>(() => supabase.from('activities').select('*')
         .eq('agency_id', agencyId)
         .gte('logged_at', firstDayOfPrevMonth.toISOString())
         .lte('logged_at', endOfTargetMonth.toISOString())
-        .limit(100000),
-      supabase.from('policies').select('*')
+        .limit(100000)),
+      loadWithRetry<any[]>(() => supabase.from('policies').select('*')
         .eq('agency_id', agencyId)
         .gte('logged_at', startOfYear.toISOString())
         .lte('logged_at', endOfTargetMonth.toISOString())
-        .limit(100000)
+        .limit(100000)),
     ]);
 
-    setAgencyActivities(activities || []);
-    setAgencyPolicies(policies || []);
-    setAgencyOverviewLoaded(true);
+    // Keep the last good rows on a failed load: an empty array here renders Agency MTD / Weekly Rank
+    // as a real-looking $0 month.
+    if (activitiesError) console.error('[Agency Overview] activities fetch failed', activitiesError);
+    else setAgencyActivities(activities || []);
+    if (policiesError) console.error('[Agency Overview] policies fetch failed', policiesError);
+    else setAgencyPolicies(policies || []);
+    if (activitiesError || policiesError) showToast('Failed to load agency data — Agency MTD and Weekly Rank may be incomplete.', 'error');
+    else setAgencyOverviewLoaded(true);
   };
 
   const fetchCustomTargets = async (agencyId: string) => {
@@ -1165,8 +1231,16 @@ export default function Home() {
       .eq('agency_id', agencyId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
-    if (error) { console.error('[Custom Targets] fetch failed', error); return; }
+    if (error) { console.error('[Custom Targets] fetch failed', error); return null; }
     setCustomTargets((data as CustomTargetRow[]) || []);
+    return (data as CustomTargetRow[]) || [];
+  };
+
+  // Progress needs two agency-wide YTD scans, so it is only loaded once the agency actually has a
+  // custom target (and on the first save of one).
+  const loadCustomTargetsWithProgress = async (agencyId: string) => {
+    const targets = await fetchCustomTargets(agencyId);
+    if (targets === null || targets.length > 0) await fetchCustomTargetProgressData(agencyId);
   };
 
   // Deliberately selects only the columns needed for aggregation (no customer_name,
@@ -1185,6 +1259,7 @@ export default function Home() {
     if (polErr) console.error('[Custom Targets] policies fetch failed', polErr);
     setCustomTargetActivities(acts || []);
     setCustomTargetPolicies(pols || []);
+    if (!actErr && !polErr) customTargetProgressLoadedRef.current = true;
   };
 
   const handleSaveCustomTarget = async (target: Partial<CustomTargetRow> & { id?: string }) => {
@@ -1212,6 +1287,7 @@ export default function Home() {
         if (error) throw error;
       }
       await fetchCustomTargets(profile.agency_id);
+      if (!customTargetProgressLoadedRef.current) fetchCustomTargetProgressData(profile.agency_id);
       showToast("Custom target saved!", "success");
     } catch (err: any) {
       console.error(err);
@@ -1231,7 +1307,7 @@ export default function Home() {
     }
   };
 
-  const fetchPipeline = async (userId: string, agencyId: string) => {
+  const fetchPipeline = async (userId: string, agencyId: string, opts?: { reuseRecent?: boolean }) => {
     const officeMemberIds = getActiveOfficeMemberIds();
 
     // ROLE-BASED SEARCH SCOPING: an Owner/Office-Manager-level viewer (or anyone explicitly
@@ -1246,6 +1322,12 @@ export default function Home() {
     const roleConfig = agencySettings?.custom_roles?.find((r: any) => r.id === profile?.role);
     const canSearchAgencyWide = roleConfig?.permissions?.view_agency_dash ?? isManagerLevelRole(profile?.role);
     const scopedUserId = canSearchAgencyWide ? 'all' : userId;
+
+    const loadKey = [agencyId, scopedUserId, officeMemberIds ? [...officeMemberIds].sort().join(',') : 'all'].join('|');
+    const recent = pipelineLoadRef.current;
+    if (opts?.reuseRecent && recent && recent.key === loadKey && Date.now() - recent.at < DASHBOARD_LOAD_REUSE_MS) return;
+    pipelineLoadRef.current = { key: loadKey, at: Date.now() };
+    const fetchSeq = ++pipelineFetchSeqRef.current;
 
     // BUG FIX: this used to be one single `select('*')...order('logged_at', desc).limit(500)`
     // query - fine for the (large, ever-growing) Issued Archive, but for an agency logging more
@@ -1262,9 +1344,15 @@ export default function Home() {
     if (officeMemberIds) { openQuery = openQuery.in('user_id', officeMemberIds); archiveQuery = archiveQuery.in('user_id', officeMemberIds); }
 
     const [{ data: openData, error: openErr }, { data: archiveData, error: archiveErr }] = await Promise.all([openQuery, archiveQuery]);
+    if (fetchSeq !== pipelineFetchSeqRef.current) return;
     if (openErr) console.error('[fetchPipeline] open (quoted/bound) fetch failed', openErr);
     if (archiveErr) console.error('[fetchPipeline] archive fetch failed', archiveErr);
-    setPipeline([...(openData || []), ...(archiveData || [])]);
+    if (openErr || archiveErr) pipelineLoadRef.current = null;
+    if (openErr && archiveErr) return;
+    setPipeline(prev => [
+      ...(openErr ? prev.filter((p: any) => p.status === 'quoted' || p.status === 'bound') : openData || []),
+      ...(archiveErr ? prev.filter((p: any) => p.status !== 'quoted' && p.status !== 'bound') : archiveData || []),
+    ]);
   };
 
   const fetchLedgerData = async () => {
@@ -2780,10 +2868,10 @@ export default function Home() {
       if (error) console.error(`[Goals] YTD ${activityType} count failed for`, userId, error);
       return error ? 0 : (count || 0);
     };
-    Promise.all(team.map(async (m) => {
+    mapWithConcurrency(team, 2, async (m) => {
       const [touches, contacts] = await Promise.all([countYtd(m.id, 'touchpoint'), countYtd(m.id, 'contact')]);
       return [m.id, touches, contacts] as const;
-    })).then(entries => {
+    }).then(entries => {
       if (cancelled) return;
       setYtdTouchCounts(Object.fromEntries(entries.map(([id, t]) => [id, t])));
       setYtdContactCounts(Object.fromEntries(entries.map(([id, , c]) => [id, c])));
@@ -3719,7 +3807,7 @@ export default function Home() {
         <p className="text-sm text-gray-500 dark:text-slate-400 max-w-sm mb-6">{profileLoadError}</p>
         <div className="flex gap-3">
           <button
-            onClick={() => { setLoading(true); fetchProfile(session.user?.id); }}
+            onClick={() => { setLoading(true); fetchProfile(session.user?.id, { force: true }); }}
             className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-500 transition"
           >
             Try Again

@@ -340,34 +340,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  if (!isShellRoute || !shellData) {
-    return (
-      <DashboardShellContext.Provider value={contextValue}>
-        {children}
-        {showAiChat && <AiSupportChat />}
-      </DashboardShellContext.Provider>
-    );
-  }
-
+  // `{children}` must keep the same position in the tree whether or not the shell is showing:
+  // moving it remounts app/dashboard/page.tsx, which re-runs its entire data boot the moment
+  // shellData resolves. Without the shell the wrappers are `display: contents` (layout-neutral).
+  const shell = isShellRoute ? shellData : null;
   return (
     <DashboardShellContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col md:flex-row">
-        <DashboardSidebar permissions={shellData.permissions || emptyPermissions} />
-        <div className="flex-1 flex flex-col min-w-0">
+      <div className={shell ? "min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col md:flex-row" : "contents"}>
+        {shell && <DashboardSidebar permissions={shell.permissions || emptyPermissions} />}
+        <div className={shell ? "flex-1 flex flex-col min-w-0" : "contents"}>
           {/* Owner/admin-only (role check lives inside the component) - see AnnualPlanBanner.tsx. */}
-          <AnnualPlanBanner
-            role={shellData.role}
-            agencyId={shellData.agencyId}
-            canManageSettings={shellData.permissions.canManageSettings}
-            onFinalizeClick={(year) => {
-              requestAnnualPlanYear(year);
-              requestSettingsSection("annual_plan");
-              setActiveTab("settings");
-              if (pathname !== "/dashboard") router.push("/dashboard");
-            }}
-          />
-          <DashboardTopHeader user={shellData.user} />
-          <div className="flex-1">{children}</div>
+          {shell && (
+            <AnnualPlanBanner
+              role={shell.role}
+              agencyId={shell.agencyId}
+              canManageSettings={shell.permissions.canManageSettings}
+              onFinalizeClick={(year) => {
+                requestAnnualPlanYear(year);
+                requestSettingsSection("annual_plan");
+                setActiveTab("settings");
+                if (pathname !== "/dashboard") router.push("/dashboard");
+              }}
+            />
+          )}
+          {shell && <DashboardTopHeader user={shell.user} />}
+          <div className={shell ? "flex-1" : "contents"}>{children}</div>
         </div>
       </div>
       {showAiChat && <AiSupportChat />}
