@@ -1,0 +1,73 @@
+// Agency-wide activity/policy feed behind Agency MTD, Weekly Rank and the Life Module
+// (app/dashboard/page.tsx fetchAgencyOverview).
+//
+// Owner/admin/manager load full rows: Settings' Conversion Metrics and the Life Module's pending
+// pipeline (status buttons + decrypted client identifier) read them. Any other role an owner has
+// granted one of those tabs gets only the columns the leaderboards and PDFs aggregate - no row ids,
+// no E2EE client identifier ciphertext/IV/hash, no notes - and works its own Life pipeline from the
+// Scoreboard's `pipeline` instead.
+
+import { loadWithRetry } from "./dashboardLoad";
+import { isManagerLevelRole } from "./roles";
+
+export type AgencyFeedScope = "full" | "aggregate" | null;
+
+type RolePermissions = Partial<Record<"view_agency_dash" | "view_agency_mtd" | "view_weekly_rank" | "view_life_module", boolean>> | null | undefined;
+
+export const AGENCY_FEED_ACTIVITY_COLUMNS = "user_id, activity_type, logged_at, office_id";
+
+export const AGENCY_FEED_POLICY_COLUMNS =
+  "user_id, office_id, status, premium_amount, product_line, logged_at, written_at, bound_at, issued_at, is_renewal";
+
+/** Same fallback chain as the tab gates in app/dashboard/page.tsx (canViewAgencyMtd etc.). */
+export function agencyFeedScope(role: string | null | undefined, permissions: RolePermissions): AgencyFeedScope {
+  if (!role || role === "bookkeeper") return null;
+  if (isManagerLevelRole(role)) return "full";
+  const dash = permissions?.view_agency_dash ?? false;
+  const granted = (permissions?.view_agency_mtd ?? dash) || (permissions?.view_weekly_rank ?? dash) || (permissions?.view_life_module ?? dash);
+  return granted ? "aggregate" : null;
+}
+
+export function agencyFeedColumns(scope: Exclude<AgencyFeedScope, null>): { activities: string; policies: string } {
+  return scope === "full"
+    ? { activities: "*", policies: "*" }
+    : { activities: AGENCY_FEED_ACTIVITY_COLUMNS, policies: AGENCY_FEED_POLICY_COLUMNS };
+}
+
+/** Activities span the previous + target month (MTD / Weekly Rank); policies span the target year. */
+export function agencyFeedWindow(targetMonthStr?: string, now: Date = new Date()) {
+  const target = targetMonthStr ? new Date(`${targetMonthStr}-02T00:00:00`) : now;
+  return {
+    activitiesFrom: new Date(target.getFullYear(), target.getMonth() - 1, 1),
+    policiesFrom: new Date(target.getFullYear(), 0, 1),
+    to: new Date(target.getFullYear(), target.getMonth() + 1, 0, 23, 59, 59),
+  };
+}
+
+type FeedClient = { from: (table: string) => any };
+type FeedResult = { data: any[] | null; error: any };
+
+/** null (no query issued) when the viewer has no agency-feed tab. */
+export async function loadAgencyFeed(
+  client: FeedClient,
+  agencyId: string,
+  scope: AgencyFeedScope,
+  targetMonthStr?: string,
+): Promise<{ activities: FeedResult; policies: FeedResult } | null> {
+  if (!scope || !agencyId) return null;
+  const columns = agencyFeedColumns(scope);
+  const w = agencyFeedWindow(targetMonthStr);
+  const [activities, policies] = await Promise.all([
+    loadWithRetry<any[]>(() => client.from("activities").select(columns.activities)
+      .eq("agency_id", agencyId)
+      .gte("logged_at", w.activitiesFrom.toISOString())
+      .lte("logged_at", w.to.toISOString())
+      .limit(100000)),
+    loadWithRetry<any[]>(() => client.from("policies").select(columns.policies)
+      .eq("agency_id", agencyId)
+      .gte("logged_at", w.policiesFrom.toISOString())
+      .lte("logged_at", w.to.toISOString())
+      .limit(100000)),
+  ]);
+  return { activities, policies };
+}

@@ -54,6 +54,7 @@ import {
   ACTIVITY_STAT_KEYS, AGENCY_ACTIVITY_STAT_KEYS, DASHBOARD_ACTIVITY_COLUMNS, DASHBOARD_ISSUED_POLICY_COLUMNS,
   DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, loadWithRetry, localMonthKey, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
 } from '../../utils/dashboardLoad';
+import { agencyFeedScope, loadAgencyFeed, type AgencyFeedScope } from '../../utils/agencyFeed';
 
 const GlobalStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
@@ -80,6 +81,9 @@ type CompPlan = { id: string; agency_id: string; name: string; rules: any; creat
 // Minimum gap between Realtime-triggered Scoreboard refetches in one tab, so a busy agency's
 // writes don't multiply into a full YTD reload per event on every open dashboard.
 const REALTIME_REFRESH_SPACING_MS = 30_000;
+
+// Tabs rendered from fetchAgencyOverview's agency-wide feed.
+const AGENCY_FEED_TABS = new Set(['agency', 'weekly', 'life']);
 
 const DEFAULT_PRODUCT_LINES = [
   {name: 'Auto', parent: 'Auto'}, {name: 'Fire', parent: 'Fire'}, 
@@ -372,15 +376,18 @@ export default function Home() {
   const profileRef = useRef(profile);
   const teamRef = useRef(team);
   const agencySettingsRef = useRef(agencySettings);
+  const activeTabRef = useRef(activeTab);
   profileRef.current = profile;
   teamRef.current = team;
   agencySettingsRef.current = agencySettings;
+  activeTabRef.current = activeTab;
 
   // Policy ids known to be bound (utils/bindCelebration.ts): `policies` keeps REPLICA IDENTITY
   // DEFAULT, so an UPDATE event can't say whether the row was already bound.
   const bindTrackerRef = useRef(createBindTracker());
   // Teammates' writes refresh the Scoreboard quietly; latest closure so the listener never resubscribes.
   const realtimeRefreshRef = useRef<() => void>(() => {});
+  const agencyFeedStaleRef = useRef(false);
   realtimeRefreshRef.current = () => {
     const last = dashboardLoadCacheRef.current;
     if (last && Date.now() - last.at < 5000) return;
@@ -574,8 +581,10 @@ export default function Home() {
     // Scoreboard-routed target must be visible to producers too.
     loadCustomTargetsWithProgress(data.agency_id);
 
+    // Other roles granted Agency MTD / Weekly Rank / Life need agencySettings.custom_roles first; the
+    // agency-feed effect below loads theirs.
     if (isManagerLevelRole(data.role)) {
-      fetchAgencyOverview(data.agency_id);
+      fetchAgencyOverview(data.agency_id, undefined, 'full');
     }
 
     setLoading(false);
@@ -1246,24 +1255,16 @@ export default function Home() {
     }
   };
 
-  const fetchAgencyOverview = async (agencyId: string, targetMonthStr?: string) => {
-    const targetDate = targetMonthStr ? new Date(`${targetMonthStr}-02T00:00:00`) : new Date();
-    const startOfYear = new Date(targetDate.getFullYear(), 0, 1);
-    const firstDayOfPrevMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() - 1, 1);
-    const endOfTargetMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 0, 23, 59, 59);
-
-    const [{ data: activities, error: activitiesError }, { data: policies, error: policiesError }] = await Promise.all([
-      loadWithRetry<any[]>(() => supabase.from('activities').select('*')
-        .eq('agency_id', agencyId)
-        .gte('logged_at', firstDayOfPrevMonth.toISOString())
-        .lte('logged_at', endOfTargetMonth.toISOString())
-        .limit(100000)),
-      loadWithRetry<any[]>(() => supabase.from('policies').select('*')
-        .eq('agency_id', agencyId)
-        .gte('logged_at', startOfYear.toISOString())
-        .lte('logged_at', endOfTargetMonth.toISOString())
-        .limit(100000)),
-    ]);
+  // `scope` is passed by fetchProfile, which runs before profileRef/agencySettingsRef hold this user.
+  const fetchAgencyOverview = async (agencyId: string, targetMonthStr?: string, scope?: AgencyFeedScope) => {
+    const viewer = profileRef.current;
+    const resolvedScope = scope !== undefined ? scope : agencyFeedScope(
+      viewer?.role,
+      agencySettingsRef.current?.custom_roles?.find((r: any) => r.id === viewer?.role)?.permissions,
+    );
+    const feed = await loadAgencyFeed(supabase, agencyId, resolvedScope, targetMonthStr);
+    if (!feed) return;
+    const { activities: { data: activities, error: activitiesError }, policies: { data: policies, error: policiesError } } = feed;
 
     // Keep the last good rows on a failed load: an empty array here renders Agency MTD / Weekly Rank
     // as a real-looking $0 month.
@@ -1272,7 +1273,16 @@ export default function Home() {
     if (policiesError) console.error('[Agency Overview] policies fetch failed', policiesError);
     else setAgencyPolicies(policies || []);
     if (activitiesError || policiesError) showToast('Failed to load agency data — Agency MTD and Weekly Rank may be incomplete.', 'error');
-    else setAgencyOverviewLoaded(true);
+    else { setAgencyOverviewLoaded(true); agencyFeedStaleRef.current = false; }
+  };
+
+  // After a write. Granted non-manager roles (whose own one-tap logging is the busiest write path)
+  // reload the agency-wide feed only while one of its tabs is open; otherwise on their next visit.
+  const refreshAgencyOverview = () => {
+    const viewer = profileRef.current;
+    if (!viewer) return;
+    if (isManagerLevelRole(viewer.role) || AGENCY_FEED_TABS.has(activeTabRef.current)) return fetchAgencyOverview(viewer.agency_id);
+    agencyFeedStaleRef.current = true;
   };
 
   const fetchCustomTargets = async (agencyId: string) => {
@@ -1772,7 +1782,7 @@ export default function Home() {
       
       if (profile) {
         fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
-        if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+        refreshAgencyOverview();
       }
     } catch (err: any) {
       console.error(err);
@@ -2107,7 +2117,7 @@ export default function Home() {
       await fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
       await fetchPipeline(selectedProducer, profile.agency_id);
       await fetchLedgerData();
-      if (isManagerLevelRole(profile.role)) await fetchAgencyOverview(profile.agency_id);
+      await refreshAgencyOverview();
 
     } catch (err: any) {
       console.error(err);
@@ -2130,7 +2140,7 @@ export default function Home() {
   const refreshAfterHistoricalEdit = () => {
     if (profile) {
       fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
-      if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+      refreshAgencyOverview();
     }
   };
 
@@ -2469,7 +2479,7 @@ export default function Home() {
       
       fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
       fetchPipeline(selectedProducer, profile.agency_id);
-      if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+      refreshAgencyOverview();
     } catch (error: any) { console.error(error); showToast("Error updating policy: " + error.message, "error"); }
   };
 
@@ -2513,7 +2523,7 @@ export default function Home() {
     setIsLoggingModalOpen(false);
     fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
     fetchPipeline(selectedProducer, profile.agency_id);
-    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+    refreshAgencyOverview();
   };
 
   // `method` defaults to 'call' and is normalized (anything but 'text' -> 'call') so a stray click
@@ -2538,7 +2548,7 @@ export default function Home() {
   const refreshAfterPeerLog = () => {
     if (!profile) return;
     fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
-    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+    refreshAgencyOverview();
   };
 
   const logTouchpoint = async (method: 'call' | 'text' = 'call', forUserId?: string) => {
@@ -2575,7 +2585,7 @@ export default function Home() {
       return newChart;
     });
     showToast(isText ? "+1 Text!" : "+1 Call!");
-    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+    refreshAgencyOverview();
   };
 
   // Inbound calls are logged as their own activity_type so Outbound touches (the "Touches" KPI/target/
@@ -2598,7 +2608,7 @@ export default function Home() {
 
     setStats(prev => ({ ...prev, todayInbound: prev.todayInbound + 1, monthInbound: prev.monthInbound + 1 }));
     showToast("+1 Inbound Call!");
-    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+    refreshAgencyOverview();
   };
 
   // A "Contact" = a successful connection (two-way conversation, answered call, replied text). Its
@@ -2622,7 +2632,7 @@ export default function Home() {
 
     setStats(prev => ({ ...prev, todayContacts: prev.todayContacts + 1, weekContacts: prev.weekContacts + 1, monthContacts: prev.monthContacts + 1 }));
     showToast("🗣️ +1 Convo!");
-    if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+    refreshAgencyOverview();
   };
 
   // Relays "inbound"/"outbound" taps from the /logger pop-out window (see app/logger/page.tsx +
@@ -2638,7 +2648,7 @@ export default function Home() {
       if (isLoggerDataChangedMessage(event.data)) {
         fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
         fetchPipeline(selectedProducer, profile.agency_id);
-        if (isManagerLevelRole(profile.role)) fetchAgencyOverview(profile.agency_id);
+        refreshAgencyOverview();
         return;
       }
       if (!isLoggerMessage(event.data)) return;
@@ -2876,6 +2886,34 @@ export default function Home() {
   const canViewAgencyMtd = userRoleConfig?.permissions?.view_agency_mtd ?? canViewAgencyDash;
   const canViewLifeModule = userRoleConfig?.permissions?.view_life_module ?? canViewAgencyDash;
   const canViewReports = userRoleConfig?.permissions?.view_reports ?? isManagerLevelRole(profile?.role);
+  const agencyScope = agencyFeedScope(profile?.role, userRoleConfig?.permissions);
+
+  // Manager-level roles load the agency feed in fetchProfile. A role granted Agency MTD / Weekly Rank /
+  // Life loads it once agencySettings.custom_roles resolves, and drops it if the grant is revoked.
+  const aggregateFeedAgencyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const agencyId = profile?.agency_id;
+    if (!agencyId || !agencySettings) return;
+    if (agencyScope !== 'aggregate') {
+      if (agencyScope === null && aggregateFeedAgencyRef.current) {
+        aggregateFeedAgencyRef.current = null;
+        setAgencyActivities([]);
+        setAgencyPolicies([]);
+        setAgencyOverviewLoaded(false);
+      }
+      return;
+    }
+    if (aggregateFeedAgencyRef.current === agencyId) return;
+    aggregateFeedAgencyRef.current = agencyId;
+    fetchAgencyOverview(agencyId, undefined, 'aggregate');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.agency_id, agencySettings, agencyScope]);
+
+  useEffect(() => {
+    if (!profile?.agency_id || !AGENCY_FEED_TABS.has(activeTab) || !agencyFeedStaleRef.current) return;
+    fetchAgencyOverview(profile.agency_id, overviewMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   // Powers Settings -> Conversion Metrics (see SettingsTab.tsx). Reuses the same
   // agency-wide YTD `agencyPolicies` fetch that feeds Agency MTD (fetchAgencyOverview)
@@ -2994,8 +3032,8 @@ export default function Home() {
     ? 'All Locations'
     : (offices.find((o: any) => o.id === globalOfficeFilter)?.name || 'Selected Location');
   // Weekly Rank / Agency MTD render while these loads are still in flight; a PDF exported then would
-  // be an "Agency" sheet with no producers. Only manager-level roles fetch agency activity/policies.
-  const reportDataReady = Boolean(agencySettings) && team.length > 0 && (agencyOverviewLoaded || !isManagerLevelRole(profile?.role));
+  // be an "Agency" sheet with no producers.
+  const reportDataReady = Boolean(agencySettings) && team.length > 0 && agencyOverviewLoaded;
 
   const filteredActivities = useMemo(() => {
     return globalOfficeFilter === 'all' ? agencyActivities : agencyActivities.filter(a => a.office_id === globalOfficeFilter);
@@ -3816,7 +3854,12 @@ export default function Home() {
       return { ...member, lifeWritten: mWritten, lifeIssued: mIssued, lifePremium: mPremium, lifeQuotes: mQuotes, closeRate: mQuotes > 0 ? ((mWritten / mQuotes) * 100).toFixed(1) : "0.0", ytdApps, ytdPrem };
     });
 
-    const pendingPipeline = filteredPolicies.filter(p => {
+    // The aggregate feed has no row ids or client identifiers, so a granted non-manager works only
+    // their own pending Life apps, from the Scoreboard pipeline.
+    const pendingSource = agencyScope === 'full'
+      ? filteredPolicies
+      : pipeline.filter((p: any) => p.user_id === profile.id && (globalOfficeFilter === 'all' || p.office_id === globalOfficeFilter));
+    const pendingPipeline = pendingSource.filter((p: any) => {
        const parentLine = getParentLine(p.product_line);
        // "Not Taken/Declined" is a terminal outcome, not a pending one - exclude it alongside issued.
        return parentLine === 'Life' && p.status !== 'issued' && p.status !== 'not_taken';
@@ -3826,7 +3869,7 @@ export default function Home() {
     const lifeLeaderboard = perMemberLifeRows.filter(row => !isOwnerLevelRole(row.role));
 
     return { totals, leaderboard: lifeLeaderboard.sort((a, b) => b.lifePremium - a.lifePremium), pendingPipeline };
-  }, [filteredPolicies, team, profile, overviewMonth, agencySettings, canViewLifeModule]);
+  }, [filteredPolicies, team, profile, overviewMonth, agencySettings, canViewLifeModule, agencyScope, pipeline, globalOfficeFilter]);
 
   // NOTE: the old ytdOverviewData/revenueOverviewData useMemos (YTD Projections
   // + Revenue & VC math) that used to live here have moved into the owner-only
