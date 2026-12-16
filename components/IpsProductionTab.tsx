@@ -92,6 +92,8 @@ export default function IpsProductionTab({
   const [data, setData] = useState<IpsData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [officeFilter, setOfficeFilter] = useState(initialOfficeId || "all");
+  // Follow the dashboard's Global Location View when it changes; the picker below stays a local override.
+  useEffect(() => { setOfficeFilter(initialOfficeId || "all"); }, [initialOfficeId]);
   const [repFilter, setRepFilter] = useState("all");
   const [year, setYear] = useState(currentYear);
   const [showLogModal, setShowLogModal] = useState(false);

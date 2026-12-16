@@ -14,6 +14,20 @@ export const DASHBOARD_POLICY_COLUMNS =
 export const DASHBOARD_ISSUED_POLICY_COLUMNS =
   "id, user_id, office_id, status, premium_amount, payment_cycle, product_line, logged_at, written_at, bound_at, issued_at, effective_date, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv, is_renewal";
 
+// Active Pipeline + Issued Archive rows (fetchPipeline): every column the pipeline's consumers read
+// (DashboardTab incl. its client-side trigram search, Coaching, LogActivityModal's household bind, the
+// Life pipeline, the bind tracker). Not agency_id / logged_by / customer_name / is_cross_sell.
+// verify:phase10 checks this list against every field those consumers reference.
+export const PIPELINE_POLICY_COLUMNS =
+  "id, user_id, office_id, product_line, premium_amount, payment_cycle, status, logged_at, written_at, bound_at, issued_at, effective_date, is_renewal, notes, quote_origin, bound_origin, contact_method, billing_frequency, vul_target_premium, vul_non_commissionable_transfer, client_identifier_hash, client_identifier_trigrams, client_identifier_ciphertext, client_identifier_iv";
+
+// Data Ledger: every column (the edit modal and "Logged by" chip read most of them) except the trigram
+// search index, which only the Active Pipeline's search reads and is ~45% of a policy row.
+export const LEDGER_POLICY_COLUMNS =
+  "id, agency_id, user_id, office_id, customer_name, product_line, premium_amount, payment_cycle, is_cross_sell, status, logged_at, written_at, bound_at, issued_at, effective_date, is_renewal, notes, quote_origin, bound_origin, contact_method, billing_frequency, vul_target_premium, vul_non_commissionable_transfer, logged_by, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv";
+export const LEDGER_ACTIVITY_COLUMNS =
+  "id, agency_id, user_id, office_id, activity_type, communication_method, pivoted_to_line, quote_origin, bound_origin, logged_at, logged_by, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv";
+
 type LoadError = { code?: string | null; message?: string | null; status?: number } | null | undefined;
 type LoadResult<T> = { data: T | null; error: LoadError };
 

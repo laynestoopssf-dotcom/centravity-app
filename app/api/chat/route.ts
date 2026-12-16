@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { streamText, type ModelMessage } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { supabaseAdmin } from "../../actions/supabaseAdmin";
+import { activeMember } from "../../actions/actionSafety";
 import { buildSystemPrompt, type CentravityRoleLabel } from "./systemPrompt";
 
 // =============================================================================
@@ -88,6 +89,9 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
     if (authError || !authData?.user) {
       return NextResponse.json({ error: "Unauthorized: invalid session." }, { status: 401 });
+    }
+    if (!(await activeMember(authData.user.id))) {
+      return NextResponse.json({ error: "Your account isn't an active member of an agency." }, { status: 403 });
     }
 
     // Re-derived server-side only — see file header. Never read from `body`.

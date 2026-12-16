@@ -1,6 +1,7 @@
 "use server";
 
 import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin";
+import { publicError } from "./actionSafety";
 import { sendBetaWelcomeEmail } from "./email";
 import { DEFAULT_AGENCY_PRODUCT_LINES } from "../../utils/defaultProductLines";
 import { isOwnerLevelRole } from "../../utils/roles";
@@ -276,7 +277,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
 
     if (existingProfileError) {
       console.error("[onboarding:step1] failed to check existing profile", existingProfileError);
-      return { success: false, ownerId, error: existingProfileError.message };
+      return { success: false, ownerId, error: publicError("onboarding", existingProfileError, "Couldn't save this step. Please try again.") };
     }
 
     // upsertOwner below stamps role 'owner'. That's only legitimate for a brand-new signup (no
@@ -319,7 +320,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
 
       if (agencyUpdateError) {
         console.error("[onboarding:step1] agency update failed", agencyUpdateError);
-        return { success: false, ownerId, agencyId, officeId, error: agencyUpdateError.message };
+        return { success: false, ownerId, agencyId, officeId, error: publicError("onboarding", agencyUpdateError, "Couldn't save this step. Please try again.") };
       }
     } else {
       const { data: agency, error: agencyError } = await supabaseAdmin
@@ -330,7 +331,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
 
       if (agencyError || !agency) {
         console.error("[onboarding:step1] agency insert failed", agencyError);
-        return { success: false, ownerId, error: agencyError?.message || "Failed to create agency." };
+        return { success: false, ownerId, error: publicError("onboarding", agencyError, "Failed to create agency.") };
       }
       agencyId = agency.id as string;
       isNewAgency = true;
@@ -342,7 +343,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
       const { error: checkpointError } = await upsertOwner({ agency_id: agencyId });
       if (checkpointError) {
         console.error("[onboarding:step1] owner->agency checkpoint failed", checkpointError);
-        return { success: false, ownerId, agencyId, error: checkpointError.message };
+        return { success: false, ownerId, agencyId, error: publicError("onboarding", checkpointError, "Couldn't save this step. Please try again.") };
       }
     }
 
@@ -358,7 +359,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
 
       if (officeUpdateError) {
         console.error("[onboarding:step1] office update failed", officeUpdateError);
-        return { success: false, ownerId, agencyId, officeId, error: officeUpdateError.message };
+        return { success: false, ownerId, agencyId, officeId, error: publicError("onboarding", officeUpdateError, "Couldn't save this step. Please try again.") };
       }
     } else {
       const { data: office, error: officeError } = await supabaseAdmin
@@ -380,7 +381,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
           success: false,
           ownerId,
           agencyId,
-          error: officeError?.message || "Failed to create primary office.",
+          error: publicError("onboarding", officeError, "Failed to create primary office."),
         };
       }
       officeId = office.id as string;
@@ -398,7 +399,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
         agencyId,
         officeId,
         ownerId,
-        error: `Agency saved, but failed to link owner profile: ${ownerProfileError.message}`,
+        error: publicError("onboarding", ownerProfileError, "Agency saved, but failed to link owner profile."),
       };
     }
 
@@ -422,7 +423,7 @@ export async function saveStep1Foundation(payload: Step1Payload): Promise<Step1R
     return { success: true, agencyId, officeId, ownerId };
   } catch (err: any) {
     console.error("[onboarding:step1] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }
 
@@ -478,7 +479,7 @@ export async function saveStep2Roster(payload: Step2Payload): Promise<Step2Resul
 
         if (updateError) {
           console.error(`[onboarding:step2] profile update failed for ${email}`, updateError);
-          results.push({ clientId, authUserId: member.authUserId, email, success: false, error: updateError.message });
+          results.push({ clientId, authUserId: member.authUserId, email, success: false, error: publicError("onboarding", updateError, "Couldn't save this step. Please try again.") });
           continue;
         }
 
@@ -526,7 +527,7 @@ export async function saveStep2Roster(payload: Step2Payload): Promise<Step2Resul
         console.error(`[onboarding:step2] profile insert failed for ${email}`, profileInsertError);
         // Roll back the orphaned auth user so a retry doesn't collide on a duplicate email.
         await supabaseAdmin.auth.admin.deleteUser(authUserId);
-        results.push({ clientId, authUserId: null, email, success: false, error: profileInsertError.message });
+        results.push({ clientId, authUserId: null, email, success: false, error: publicError("onboarding", profileInsertError, "Couldn't save this step. Please try again.") });
         continue;
       }
 
@@ -546,7 +547,7 @@ export async function saveStep2Roster(payload: Step2Payload): Promise<Step2Resul
     };
   } catch (err: any) {
     console.error("[onboarding:step2] unexpected error", err);
-    return { success: false, teamMembers: results, error: err?.message || "Unexpected server error." };
+    return { success: false, teamMembers: results, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }
 
@@ -583,7 +584,7 @@ export async function saveStep3YTD(payload: Step3Payload): Promise<Step3Result> 
         );
       } else if (ownerYtdError) {
         console.error("[onboarding:step3] owner YTD update failed", ownerYtdError);
-        failures.push({ authUserId: auth.ownerId, error: ownerYtdError.message });
+        failures.push({ authUserId: auth.ownerId, error: publicError("onboarding", ownerYtdError, "Couldn't save this step. Please try again.") });
       } else {
         touchedIds.push(auth.ownerId);
       }
@@ -608,7 +609,7 @@ export async function saveStep3YTD(payload: Step3Payload): Promise<Step3Result> 
 
       if (updateError) {
         console.error(`[onboarding:step3] YTD update failed for ${member.authUserId}`, updateError);
-        failures.push({ authUserId: member.authUserId, error: updateError.message });
+        failures.push({ authUserId: member.authUserId, error: publicError("onboarding", updateError, "Couldn't save this step. Please try again.") });
         continue;
       }
 
@@ -623,7 +624,8 @@ export async function saveStep3YTD(payload: Step3Payload): Promise<Step3Result> 
       const { error: completeError } = await supabaseAdmin
         .from("profiles")
         .update({ onboarding_completed: true })
-        .in("id", memberIdsToComplete);
+        .in("id", memberIdsToComplete)
+        .eq("agency_id", agencyId);
 
       if (completeError && !isMissingColumnError(completeError)) {
         console.error("[onboarding:step3] failed to flip onboarding_completed for team members", completeError);
@@ -641,7 +643,7 @@ export async function saveStep3YTD(payload: Step3Payload): Promise<Step3Result> 
     };
   } catch (err: any) {
     console.error("[onboarding:step3] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }
 
@@ -684,7 +686,7 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
 
     if (updateError) {
       console.error("[onboarding:step4] office baseline update failed", updateError);
-      return { success: false, error: updateError.message };
+      return { success: false, error: publicError("onboarding", updateError, "Couldn't save this step. Please try again.") };
     }
 
     // Life/Health policy counts are a newer, additive pair of columns (see
@@ -700,7 +702,7 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
 
     if (extraCountsError && !isMissingColumnError(extraCountsError)) {
       console.error("[onboarding:step4] life/health policy count update failed", extraCountsError);
-      return { success: false, error: extraCountsError.message };
+      return { success: false, error: publicError("onboarding", extraCountsError, "Couldn't save this step. Please try again.") };
     } else if (extraCountsError) {
       console.warn(
         "[onboarding:step4] prior_pif_life/prior_pif_health missing — run scripts/add_onboarding_step4_5_columns.sql. Skipping for now."
@@ -715,7 +717,7 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
         .eq("id", context.officeId);
       if (lifeLapseError && !isMissingColumnError(lifeLapseError)) {
         console.error("[onboarding:step4] life lapse update failed", lifeLapseError);
-        return { success: false, error: lifeLapseError.message };
+        return { success: false, error: publicError("onboarding", lifeLapseError, "Couldn't save this step. Please try again.") };
       } else if (lifeLapseError) {
         console.warn("[onboarding:step4] ytd_lapse_cancel_life missing — run migration 20261201010000. Skipping for now.");
       }
@@ -726,7 +728,7 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
     return { success: true };
   } catch (err: any) {
     console.error("[onboarding:step4] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }
 
@@ -769,7 +771,7 @@ export async function saveStep5Goals(payload: Step5Payload): Promise<Step5Result
 
     if (officeError) {
       console.error("[onboarding:step5] office goals update failed", officeError);
-      return { success: false, error: officeError.message };
+      return { success: false, error: publicError("onboarding", officeError, "Couldn't save this step. Please try again.") };
     }
 
     const { error: agencyError } = await supabaseAdmin
@@ -808,7 +810,7 @@ export async function saveStep5Goals(payload: Step5Payload): Promise<Step5Result
     return { success: true };
   } catch (err: any) {
     console.error("[onboarding:step5] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }
 
@@ -838,7 +840,7 @@ export async function fetchOnboardingState(
 
     if (ownerProfileError) {
       console.error("[onboarding:fetchState] owner profile lookup failed", ownerProfileError);
-      return { success: false, error: ownerProfileError.message };
+      return { success: false, error: publicError("onboarding", ownerProfileError, "Couldn't save this step. Please try again.") };
     }
 
     const ownerYtd = rowToYtdMatrix(ownerProfile);
@@ -958,7 +960,7 @@ export async function fetchOnboardingState(
 
     if (teamError) {
       console.error("[onboarding:fetchState] team lookup failed", teamError);
-      return { success: false, error: teamError.message };
+      return { success: false, error: publicError("onboarding", teamError, "Couldn't save this step. Please try again.") };
     }
 
     // Each member's email lives on auth.users, not profiles — look each one up.
@@ -1018,6 +1020,6 @@ export async function fetchOnboardingState(
     };
   } catch (err: any) {
     console.error("[onboarding:fetchState] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("onboarding", err, "Unexpected server error.") };
   }
 }

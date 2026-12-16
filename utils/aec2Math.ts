@@ -268,7 +268,8 @@ export function buildAec2Metrics(i: Aec2MetricInputs): { ytd: Aec2Metrics; pace:
   const daysPassed = Math.max(1, i.daysPassed);
   const fraction = daysPassed / i.daysInYear;
   const runRate = (v: number) => Math.round((v / daysPassed) * i.daysInYear);
-  const net = (apps: number, pif: number, lapsePct: number) => Math.round(apps - pif * (lapsePct / 100) * fraction);
+  // Pace extrapolates the unrounded net; only the displayed YTD figure is rounded.
+  const net = (apps: number, pif: number, lapsePct: number) => apps - pif * (lapsePct / 100) * fraction;
 
   const autoNet = net(i.grossApps.auto, i.priorPif.auto, i.ytdLapsePct.auto);
   const fireNet = net(i.grossApps.fire, i.priorPif.fire, i.ytdLapsePct.fire);
@@ -278,12 +279,12 @@ export function buildAec2Metrics(i: Aec2MetricInputs): { ytd: Aec2Metrics; pace:
 
   return {
     ytd: {
-      auto_net_gain: autoNet,
+      auto_net_gain: Math.round(autoNet),
       auto_production: i.grossApps.auto,
-      fire_net_gain: fireNet,
+      fire_net_gain: Math.round(fireNet),
       fire_production: i.grossApps.fire,
       fs_pc_production: pcApps,
-      life_pif_gain: lifeNet,
+      life_pif_gain: Math.round(lifeNet),
       net_paid_life_policies: i.issuedLifePolicies,
       life_premium_credits: fixedCredits + i.lifeCredits.collectedInYear,
       ips_new_money: i.ipsNewMoney.ytd,
@@ -324,12 +325,19 @@ export interface Aec2OfficeScorecard {
   lifeCredits: LifeCreditSummary;
 }
 
-/** Same elapsed-days convention as the dashboards (whole days since Jan 1, min 1; a past year is complete). */
+export const daysInCalendarYear = (year: number) => ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365);
+
+/**
+ * Elapsed days of `year` as of `today`'s local calendar date, counting today (Jan 1 = day 1, Dec 31 =
+ * the whole year). Counted on calendar dates via Date.UTC, so DST shifts can't drop a day; a past year
+ * is complete and a future one is at day 1. Every YTD run rate / lapse fraction uses this.
+ */
 export function elapsedDaysInYear(year: number, today: Date): { daysPassed: number; daysInYear: number } {
-  const daysInYear = 365;
+  const daysInYear = daysInCalendarYear(year);
   if (today.getFullYear() > year) return { daysPassed: daysInYear, daysInYear };
-  const start = new Date(year, 0, 1);
-  return { daysPassed: Math.max(1, Math.floor((today.getTime() - start.getTime()) / 86_400_000)), daysInYear };
+  if (today.getFullYear() < year) return { daysPassed: 1, daysInYear };
+  const dayIndex = (Date.UTC(year, today.getMonth(), today.getDate()) - Date.UTC(year, 0, 1)) / 86_400_000;
+  return { daysPassed: Math.min(daysInYear, Math.max(1, Math.round(dayIndex) + 1)), daysInYear };
 }
 
 const n = (v: unknown) => {

@@ -3,6 +3,7 @@ import { Trophy, PhoneCall, FileText, ShieldCheck, Calendar, Users, Shuffle, Arr
 import ProfileAvatar from "./ui/ProfileAvatar";
 import DownloadPdfButton from "./ui/DownloadPdfButton";
 import { canSeeOwnerProduction } from "../utils/ownerVisibility";
+import { weekStartsThisYear } from "../utils/dateRanges";
 
 type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes";
 const FUNNEL_COLUMNS: { key: FunnelKey; label: string; title: string; tone: string }[] = [
@@ -88,26 +89,8 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
   // The PDF ranks by the Primary Leaderboard metric until the user picks a funnel sort themselves.
   const [funnelSortTouched, setFunnelSortTouched] = useState(false);
 
-  // Dynamically generate all weeks for the current year
-  const weekOptions = useMemo(() => {
-    const weeks = [];
-    const now = new Date();
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
-    
-    let currentMonday = new Date(startOfYear);
-    while (currentMonday.getDay() !== 1) {
-      currentMonday.setDate(currentMonday.getDate() + 1);
-    }
-    currentMonday.setHours(0, 0, 0, 0);
-
-    while (currentMonday <= now) {
-      weeks.push(new Date(currentMonday));
-      currentMonday = new Date(currentMonday);
-      currentMonday.setDate(currentMonday.getDate() + 7);
-    }
-    
-    return weeks.reverse();
-  }, []);
+  // Every week of the current year, starting with the week that contains Jan 1.
+  const weekOptions = useMemo(() => weekStartsThisYear(), []);
 
   const formatDate = (date: Date) => {
     return `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
@@ -452,10 +435,10 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
           </div>
           <div className="flex items-center gap-3">
             <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm flex items-center gap-2">
-              Sorting By: <span className="text-emerald-600 font-black">{formatMetricLabel(defaultMetric)}</span>
+              Sorting By: <span className="text-emerald-600 dark:text-emerald-400 font-black">{formatMetricLabel(defaultMetric)}</span>
             </div>
             <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
-              Total Team Apps: <span className="text-emerald-600 font-black">{teamCumulative.curB}</span>
+              Total Team Apps: <span className="text-emerald-600 dark:text-emerald-400 font-black">{teamCumulative.curB}</span>
             </div>
           </div>
         </div>
@@ -494,7 +477,7 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
                       </div>
                     </td>
                     
-                    <td className={`px-6 py-4 text-xl font-black ${defaultMetric === 'total_apps' ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-500/10 border-x border-emerald-100/50 dark:border-emerald-500/30' : 'text-emerald-600'}`}>
+                    <td className={`px-6 py-4 text-xl font-black ${defaultMetric === 'total_apps' ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-500/10 border-x border-emerald-100/50 dark:border-emerald-500/30' : 'text-emerald-600 dark:text-emerald-400'}`}>
                       {member.wBoundApps}
                     </td>
                     

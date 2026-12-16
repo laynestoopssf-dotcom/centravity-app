@@ -43,7 +43,7 @@ import FormattedNumberInput from "../../../components/ui/FormattedNumberInput";
 import { fetchAnnualPlans } from "../../../utils/annualPlanApi";
 import { aggregateAnnualPlans, type AnnualBusinessPlan } from "../../../utils/annualPlan";
 import { summarizeLifeCredits } from "../../../utils/lifeCreditsMath";
-import { AEC2_EARNING_ROWS, buildOfficeAec2Scorecards, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../../../utils/aec2Math";
+import { AEC2_EARNING_ROWS, buildOfficeAec2Scorecards, elapsedDaysInYear, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../../../utils/aec2Math";
 import { fetchDashboardPolicies, fetchIpsOfficeTotals, fetchLifeCreditPolicies } from "../../../utils/aec2Api";
 import Aec2PacingScorecard from "../../../components/aec/Aec2PacingScorecard";
 import { memberYtdBaseline, sumYtdBaselines } from "../../../utils/ytdBaseline";
@@ -539,9 +539,7 @@ export default function CockpitPage() {
         : { auto: 0.25, fire: 0.25, life: 0.25, health: 0.25 };
 
     // --- 2. Net Auto/Fire apps (post-lapse) — feeds the REAL VC formula ---
-    const startOfYear = new Date(currentYear, 0, 1);
-    const daysPassed = Math.max(1, Math.floor((today.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)));
-    const daysInYear = 365;
+    const { daysPassed, daysInYear } = elapsedDaysInYear(currentYear, today);
     const ytdTimeFraction = daysPassed / daysInYear;
 
     const avgLapseAuto = offices.length

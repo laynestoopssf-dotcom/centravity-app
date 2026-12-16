@@ -14,7 +14,8 @@ export interface WorkingDaysRemaining {
 // consumer of this field, e.g. app/dashboard/page.tsx pacing math).
 export function getWorkingDaysRemainingInYear(productionDaysPerWeek: number = 5, today: Date = new Date()): WorkingDaysRemaining {
   const prodDays = productionDaysPerWeek > 0 ? productionDaysPerWeek : 5;
-  const endOfYear = new Date(today.getFullYear(), 11, 31);
+  // Up to the first instant of next year, so Dec 31 itself still counts as a remaining day.
+  const endOfYear = new Date(today.getFullYear() + 1, 0, 1);
   const msPerDay = 1000 * 60 * 60 * 24;
   const calendarDaysRemaining = Math.max(0, Math.ceil((endOfYear.getTime() - today.getTime()) / msPerDay));
   const workingDaysRemaining = calendarDaysRemaining * (prodDays / 7);

@@ -75,8 +75,7 @@ export async function POST(request: NextRequest) {
     event = await stripe.webhooks.constructEventAsync(rawBody, signature, webhookSecret);
   } catch (err: unknown) {
     console.error("[stripe:webhook] signature verification failed", err);
-    const message = err instanceof Error ? err.message : "Invalid signature.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
   try {

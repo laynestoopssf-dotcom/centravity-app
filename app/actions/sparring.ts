@@ -51,7 +51,7 @@ export async function saveSparringSession(
 
     if (profileError) {
       console.error("[sparring] failed to look up caller profile", profileError);
-      return { success: false, error: profileError.message };
+      return { success: false, error: "Could not verify your account. Please try again." };
     }
     if (!profile?.agency_id) {
       return { success: false, error: "No agency found for this account yet." };
@@ -102,7 +102,6 @@ export async function saveSparringSession(
     return { success: true };
   } catch (err: unknown) {
     console.error("[sparring] saveSparringSession unexpected error", err);
-    const message = err instanceof Error ? err.message : "Unexpected server error saving the session.";
-    return { success: false, error: message };
+    return { success: false, error: "Couldn't save the session. Please try again." };
   }
 }

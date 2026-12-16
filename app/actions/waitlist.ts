@@ -59,7 +59,7 @@ export async function verifyWaitlistInvite(token: string): Promise<VerifyWaitlis
     };
   } catch (err: any) {
     console.error("[waitlist] unexpected error verifying invite", err);
-    return { valid: false, error: err?.message || "Unexpected server error." };
+    return { valid: false, error: "Something went wrong validating your invite. Please try again." };
   }
 }
 
@@ -107,6 +107,6 @@ export async function joinWaitlist(rawEmail: string): Promise<JoinWaitlistResult
     return { success: true };
   } catch (err: any) {
     console.error("[waitlist] joinWaitlist unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: "Something went wrong. Please try again." };
   }
 }

@@ -16,8 +16,8 @@ export default function MyPerformanceTab({
 
   if (!profile) return null;
 
+  // No goal (e.g. a new year before its targets are entered) is an empty bar and "no goal set", not 100%.
   const calcProgress = (current: number, target: number) => {
-    if (current > 0 && (!target || target <= 0 || isNaN(target))) return 100; 
     if (!target || target <= 0 || isNaN(target)) return 0;
     if (!current || current < 0 || isNaN(current)) return 0;
     return Math.min(100, Math.round((current / target) * 100));
@@ -26,6 +26,8 @@ export default function MyPerformanceTab({
   // Every conversion ratio on this page: 0.0% on a zero denominator, never above 100.0% (a quote logged
   // without its Contact must not render as "16600%") - see utils/ratioMath.ts.
   const safePercent = formatConversionPct;
+  const goalText = (target: number, format: (n: number) => string = (n) => n.toLocaleString()) => (target > 0 ? format(target) : 'no goal set');
+  const money = (n: number) => `$${n.toLocaleString()}`;
 
   const isAgencyView = selectedProducer === 'all' && isManagerLevelRole(profile.role);
 
@@ -197,7 +199,7 @@ export default function MyPerformanceTab({
             <div>
               <div className="flex justify-between text-sm font-bold mb-2">
                 <span className="text-gray-700 dark:text-slate-200">Premium Pacing</span>
-                <span className="text-blue-600 dark:text-blue-400">${stats.monthPremium.toLocaleString()} / ${monthlyPremTarget.toLocaleString()}</span>
+                <span className="text-blue-600 dark:text-blue-400">${stats.monthPremium.toLocaleString()} / {goalText(monthlyPremTarget, money)}</span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
                 <div className="bg-blue-500 h-3 rounded-full transition-all duration-1000" style={{ width: `${calcProgress(stats.monthPremium, monthlyPremTarget)}%` }}></div>
@@ -206,7 +208,7 @@ export default function MyPerformanceTab({
             <div>
               <div className="flex justify-between text-sm font-bold mb-2">
                 <span className="text-gray-700 dark:text-slate-200">Total Apps</span>
-                <span className="text-emerald-600">{stats.monthTotalApps} / {monthlyAppTarget}</span>
+                <span className="text-emerald-600">{stats.monthTotalApps} / {goalText(monthlyAppTarget)}</span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
                 <div className="bg-emerald-500 h-3 rounded-full transition-all duration-1000" style={{ width: `${calcProgress(stats.monthTotalApps, monthlyAppTarget)}%` }}></div>
@@ -224,7 +226,7 @@ export default function MyPerformanceTab({
             <div>
               <div className="flex justify-between text-sm font-bold mb-2">
                 <span className="text-gray-700 dark:text-slate-200">Life Premium</span>
-                <span className="text-amber-600">${(stats.ytdLifePremium || 0).toLocaleString()} / ${annualLifePremTarget.toLocaleString()}</span>
+                <span className="text-amber-600">${(stats.ytdLifePremium || 0).toLocaleString()} / {goalText(annualLifePremTarget, money)}</span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
                 <div className="bg-amber-400 h-3 rounded-full transition-all duration-1000" style={{ width: `${calcProgress(stats.ytdLifePremium || 0, annualLifePremTarget)}%` }}></div>
@@ -233,7 +235,7 @@ export default function MyPerformanceTab({
             <div>
               <div className="flex justify-between text-sm font-bold mb-2">
                 <span className="text-gray-700 dark:text-slate-200">Life Apps</span>
-                <span className="text-red-500">{stats.ytdLifeApps || 0} / {annualLifeAppTarget}</span>
+                <span className="text-red-500">{stats.ytdLifeApps || 0} / {goalText(annualLifeAppTarget)}</span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
                 <div className="bg-red-400 h-3 rounded-full transition-all duration-1000" style={{ width: `${calcProgress(stats.ytdLifeApps || 0, annualLifeAppTarget)}%` }}></div>
@@ -337,7 +339,7 @@ export default function MyPerformanceTab({
              <div>
                 <div className="flex justify-between items-end mb-1.5">
                    <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Auto Apps</span>
-                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdAutoApps} / {autoTarget}</span>
+                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdAutoApps} / {goalText(autoTarget)}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                    <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${calcProgress(stats.ytdAutoApps, autoTarget)}%` }}></div>
@@ -346,7 +348,7 @@ export default function MyPerformanceTab({
              <div>
                 <div className="flex justify-between items-end mb-1.5">
                    <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Fire Apps</span>
-                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdFireApps} / {fireTarget}</span>
+                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdFireApps} / {goalText(fireTarget)}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                    <div className="bg-red-500 h-2 rounded-full" style={{ width: `${calcProgress(stats.ytdFireApps, fireTarget)}%` }}></div>
@@ -355,7 +357,7 @@ export default function MyPerformanceTab({
              <div>
                 <div className="flex justify-between items-end mb-1.5">
                    <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Commercial Apps</span>
-                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdCommApps} / {commTarget}</span>
+                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdCommApps} / {goalText(commTarget)}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                    <div className="bg-indigo-500 h-2 rounded-full" style={{ width: `${calcProgress(stats.ytdCommApps, commTarget)}%` }}></div>
@@ -364,7 +366,7 @@ export default function MyPerformanceTab({
              <div>
                 <div className="flex justify-between items-end mb-1.5">
                    <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Life Apps</span>
-                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdLifeApps} / {annualLifeAppTarget}</span>
+                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdLifeApps} / {goalText(annualLifeAppTarget)}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                    <div className="bg-amber-500 h-2 rounded-full" style={{ width: `${calcProgress(stats.ytdLifeApps, annualLifeAppTarget)}%` }}></div>
@@ -373,7 +375,7 @@ export default function MyPerformanceTab({
              <div>
                 <div className="flex justify-between items-end mb-1.5">
                    <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Health Apps</span>
-                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdHealthApps} / {healthTarget}</span>
+                   <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">{stats.ytdHealthApps} / {goalText(healthTarget)}</span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                    <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${calcProgress(stats.ytdHealthApps, healthTarget)}%` }}></div>

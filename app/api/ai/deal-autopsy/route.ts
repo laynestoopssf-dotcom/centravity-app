@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "../../../actions/supabaseAdmin";
+import { activeMember } from "../../../actions/actionSafety";
 import { getGemini, GEMINI_MODEL } from "../geminiClient";
 
 // =============================================================================
@@ -49,6 +50,9 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
     if (authError || !authData?.user) {
       return NextResponse.json({ error: "Unauthorized: invalid session." }, { status: 401 });
+    }
+    if (!(await activeMember(authData.user.id))) {
+      return NextResponse.json({ error: "Your account isn't an active member of an agency." }, { status: 403 });
     }
 
     const { data: autopsy, error: autopsyError } = await supabaseAdmin
@@ -101,7 +105,6 @@ Give the producer the EXACT talk-path (word-for-word phrasing they can say out l
     return NextResponse.json({ success: true, autopsy: updated });
   } catch (err: unknown) {
     console.error("[api/ai/deal-autopsy] failed", err);
-    const message = err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong. Please try again in a moment." }, { status: 500 });
   }
 }

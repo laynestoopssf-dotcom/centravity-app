@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "../../../actions/supabaseAdmin";
+import { activeMember } from "../../../actions/actionSafety";
 import { getGemini, GEMINI_MODEL } from "../geminiClient";
 
 // =============================================================================
@@ -94,6 +95,9 @@ export async function POST(request: NextRequest) {
     if (authError || !authData?.user) {
       return NextResponse.json({ error: "Unauthorized: invalid session." }, { status: 401 });
     }
+    if (!(await activeMember(authData.user.id))) {
+      return NextResponse.json({ error: "Your account isn't an active member of an agency." }, { status: 403 });
+    }
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -135,7 +139,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ reply });
   } catch (err: unknown) {
     console.error("[api/ai/sparring] failed", err);
-    const message = err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong. Please try again in a moment." }, { status: 500 });
   }
 }

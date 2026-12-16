@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Zap, TriangleAlert, Loader2 } from "lucide-react";
 import QuickActionsBar from "../../components/dashboard/QuickActionsBar";
@@ -77,9 +77,12 @@ function LoggerContent() {
     setOpenerAvailable(!!window.opener && !window.opener.closed);
   }, []);
 
+  const flashTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
   const flashMessage = (msg: string, type: "success" | "error" = "success") => {
     setFlash({ msg, type });
-    window.setTimeout(() => setFlash(null), type === "error" ? 4000 : 1800);
+    window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setFlash(null), type === "error" ? 4000 : 1800);
   };
 
   // Own, lightweight data layer - only the columns LogActivityModal actually needs, not the full

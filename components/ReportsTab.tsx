@@ -5,6 +5,7 @@ import { useReactToPrint } from 'react-to-print';
 import { supabase } from '../utils/supabase';
 import ContactMethodCard from './reports/ContactMethodCard';
 import { resolveParentLine } from '../utils/productLines';
+import { reportMembers, reportOfficeId, reportScopeName, scopeReportQuery } from '../utils/reportScope';
 
 const DATE_PRESETS = ['Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Q1', 'Q2', 'Q3', 'Q4', 'YTD'] as const;
 type DatePreset = typeof DATE_PRESETS[number];
@@ -164,7 +165,14 @@ export default function ReportsTab({ team, profile, agencySettings, officeFilter
     return m ? `${m.first_name} ${m.last_name}` : 'Unknown Producer';
   };
 
-  const selectedName = selectedUserId === 'all' ? 'Entire Agency' : nameForUser(selectedUserId);
+  const officeId = reportOfficeId(officeFilter);
+  const memberOptions = useMemo(() => reportMembers(team, officeId), [team, officeId]);
+  const selectedName = reportScopeName(selectedUserId, nameForUser(selectedUserId), officeId, officeLabel);
+
+  // A producer picked under one location isn't in another location's picker - fall back to everyone.
+  useEffect(() => {
+    if (selectedUserId !== 'all' && !memberOptions.some((m: any) => m.id === selectedUserId)) setSelectedUserId('all');
+  }, [memberOptions, selectedUserId]);
 
   // --- LIVE DATA ENGINE ---
   // Pulls activities + policies from Supabase for the selected date range (and producer, if one is
@@ -217,10 +225,9 @@ export default function ReportsTab({ team, profile, agencySettings, officeFilter
         .lte('bound_at', endIso)
         .limit(10000);
 
-      if (selectedUserId !== 'all') {
-        activityQuery = activityQuery.eq('user_id', selectedUserId);
-        policyQuery = policyQuery.eq('user_id', selectedUserId);
-      }
+      const scope = { userId: selectedUserId, officeId };
+      activityQuery = scopeReportQuery(activityQuery, scope);
+      policyQuery = scopeReportQuery(policyQuery, scope);
 
       const [{ data: activities, error: actErr }, { data: policies, error: polErr }] = await Promise.all([activityQuery, policyQuery]);
       if (actErr) throw actErr;
@@ -293,7 +300,7 @@ export default function ReportsTab({ team, profile, agencySettings, officeFilter
   useEffect(() => {
     fetchReportData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startDate, endDate, selectedUserId, profile?.agency_id]);
+  }, [startDate, endDate, selectedUserId, officeId, profile?.agency_id]);
 
   // Adds a human-readable x-axis label to each per-day chart point. Kept separate from the fetch
   // logic since it's a pure display concern.
@@ -415,8 +422,8 @@ export default function ReportsTab({ team, profile, agencySettings, officeFilter
             onChange={e => setSelectedUserId(e.target.value)}
             className="w-full sm:w-64 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
           >
-            <option value="all">Entire Agency</option>
-            {(team || []).map((t: any) => (
+            <option value="all">{officeId ? `All of ${officeLabel || 'this location'}` : 'Entire Agency'}</option>
+            {memberOptions.map((t: any) => (
               <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>
             ))}
           </select>

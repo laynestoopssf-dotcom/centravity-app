@@ -21,6 +21,7 @@ import { resolveCommissionRates } from "../../../utils/commissionRates";
 import { sumOfficeBookSizes, totalBookPremiumOf } from "../../../utils/officeFields";
 import { resolveOfficeRates, calculateEnterpriseRenewalRevenue, calculateNewBusinessRevenue } from "../../../utils/revenueEngine";
 import { sumYtdBaselines } from "../../../utils/ytdBaseline";
+import { elapsedDaysInYear } from "../../../utils/aec2Math";
 
 // =============================================================================
 // Protected route: /dashboard/reveal
@@ -208,9 +209,7 @@ export default function RevealPage() {
     const commissionRates = resolveCommissionRates(agencySettings?.commission_rates);
 
     const today = new Date();
-    const startOfYear = new Date(today.getFullYear(), 0, 1);
-    const daysPassed = Math.max(1, Math.floor((today.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)));
-    const daysInYear = 365;
+    const { daysPassed, daysInYear } = elapsedDaysInYear(today.getFullYear(), today);
     const ytdTimeFraction = daysPassed / daysInYear;
 
     // 1. The onboarding baseline — production that already existed before the

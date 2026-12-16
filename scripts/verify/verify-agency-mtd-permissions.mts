@@ -85,7 +85,8 @@ console.log("\nAggregate column list");
 const AGG_POL = cols(feed.AGENCY_FEED_POLICY_COLUMNS), AGG_ACT = cols(feed.AGENCY_FEED_ACTIVITY_COLUMNS);
 const FORBIDDEN = /^(id|notes|logged_by|client_|customer|.*(identifier|commission|salary|comp_plan|bonus|ssn|dob|email|phone|address).*)/;
 ok(AGG_POL.every((c) => !FORBIDDEN.test(c)) && AGG_ACT.every((c) => !FORBIDDEN.test(c)), "no row id, client identifier, note or payroll column", [...AGG_POL, ...AGG_ACT].join(", "));
-eq(feed.agencyFeedColumns("full"), { activities: "*", policies: "*" }, "manager-level roles keep full rows (Life pipeline, Conversion Metrics)");
+eq(feed.agencyFeedColumns("full"), { activities: feed.AGENCY_FEED_ACTIVITY_COLUMNS, policies: feed.AGENCY_FEED_FULL_POLICY_COLUMNS }, "manager-level roles get the full-row policy list (Life pipeline, Conversion Metrics)");
+ok(AGG_POL.every((c) => cols(feed.AGENCY_FEED_FULL_POLICY_COLUMNS).includes(c)) && ["id", "client_identifier_hash", "client_identifier_ciphertext", "client_identifier_iv"].every((c) => cols(feed.AGENCY_FEED_FULL_POLICY_COLUMNS).includes(c)), "full policy list = aggregate list + row id + client identifier (Conversion Metrics de-dupe, Life pipeline names)");
 
 // Every field the three tabs (and the memos they share) read off a feed row is in the aggregate list.
 const fieldsOf = (src: string, v: string) => [...new Set([...src.matchAll(new RegExp(`\\b${v}\\.(\\w+)`, "g"))].map((m) => m[1]))];
@@ -335,7 +336,7 @@ await db.exec(`update public.agencies set custom_roles = jsonb_set(custom_roles,
 eq(await scopeFor(U.bookA, "bookkeeper"), null, "bookkeeper stays blocked even if Agency MTD is toggled on for that role");
 const mgrClient = clientAs(U.managerA);
 const mgrFeed = await feed.loadAgencyFeed(mgrClient, A, await scopeFor(U.managerA, "manager"), "2026-12");
-eq([mgrClient.log.map((r) => r.columns), tally(rowsOf(mgrFeed)).total], [["*", "*"], ownerT.total], "manager keeps the full feed and the same totals");
+eq([mgrClient.log.map((r) => r.columns), tally(rowsOf(mgrFeed)).total], [[feed.AGENCY_FEED_ACTIVITY_COLUMNS, feed.AGENCY_FEED_FULL_POLICY_COLUMNS], ownerT.total], "manager keeps the full feed and the same totals");
 await db.exec(`update public.agencies set custom_roles = '${rolesJson(true)}' where id = '${A}'`);
 
 console.log("\nCross-agency isolation");
@@ -350,7 +351,9 @@ ok(bOwn!.policies.data!.length === 80 && bOwn!.policies.data!.every((r: any) => 
 
 console.log("\nFeed window");
 const w = feed.agencyFeedWindow("2027-01");
-eq([w.activitiesFrom.getFullYear(), w.activitiesFrom.getMonth(), w.policiesFrom.getFullYear(), w.to.getMonth(), w.to.getDate()], [2026, 11, 2027, 0, 31], "January 2027: activities from Dec 1 2026, policies from Jan 1 2027, through Jan 31");
+eq([w.activitiesFrom.getFullYear(), w.activitiesFrom.getMonth(), w.policiesFrom.getFullYear(), w.policiesFrom.getMonth(), w.to.getMonth(), w.to.getDate()], [2026, 11, 2026, 11, 0, 31], "January 2027: activities and policies from Dec 1 2026 (previous-month / week / r30 figures), through Jan 31");
+const wMar = feed.agencyFeedWindow("2027-03");
+eq([wMar.policiesFrom.getFullYear(), wMar.policiesFrom.getMonth(), wMar.policiesFrom.getDate()], [2027, 0, 1], "March 2027: policies from Jan 1 2027");
 
 // ---------------------------------------------------------------------------------------------------
 console.log("\nOwner production visibility (agencies.owner_visible_on_leaderboards) for a non-manager producer");

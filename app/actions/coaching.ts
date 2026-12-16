@@ -2,6 +2,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { supabaseAdmin } from "./supabaseAdmin";
+import { activeMember, clampText } from "./actionSafety";
 import type { CoachingInsightPayload, CoachingInsightResult } from "./coaching.types";
 
 // =============================================================================
@@ -60,12 +61,34 @@ function getGemini(): GoogleGenAI {
   return cachedGemini;
 }
 
-function buildPrompt(payload: CoachingInsightPayload): string {
+// Every field arrives from the browser: numbers are coerced and free text is single-line and capped
+// before it reaches the prompt.
+const promptNum = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const promptText = (v: unknown, max: number) => clampText(String(v ?? "").replace(/[\r\n]+/g, " ").trim(), max);
+
+function buildPrompt(raw: CoachingInsightPayload): string {
+  const payload = {
+    ...raw,
+    producerName: promptText(raw.producerName, 80),
+    role: promptText(raw.role, 40),
+    goalCommission: promptNum(raw.goalCommission),
+    currentTouches: promptNum(raw.currentTouches),
+    currentQuotes: promptNum(raw.currentQuotes),
+    currentApps: promptNum(raw.currentApps),
+    currentPremium: promptNum(raw.currentPremium),
+    closeRate: promptNum(raw.closeRate),
+    quoteRate: raw.quoteRate == null ? null : promptNum(raw.quoteRate),
+    commissionPerApp: raw.commissionPerApp == null ? null : promptNum(raw.commissionPerApp),
+    requiredTouches: promptNum(raw.requiredTouches),
+    requiredQuotes: promptNum(raw.requiredQuotes),
+    requiredApps: promptNum(raw.requiredApps),
+  };
   const timeframeLabel = payload.mode === "ytd" ? "year-to-date trajectory" : "the last 30 days";
-  const lines = payload.linesBreakdown
+  const lines = payload.linesBreakdown && typeof payload.linesBreakdown === "object"
     ? Object.entries(payload.linesBreakdown)
-        .filter(([, count]) => (count || 0) > 0)
-        .map(([line, count]) => `${line}: ${count}`)
+        .slice(0, 20)
+        .filter(([, count]) => promptNum(count) > 0)
+        .map(([line, count]) => `${promptText(line, 40)}: ${promptNum(count)}`)
         .join(", ") || "no bound policies yet in this window"
     : "not provided";
 
@@ -111,6 +134,10 @@ export async function generateCoachingInsight(
       return { success: false, error: "Unauthorized: invalid session." };
     }
 
+    if (!(await activeMember(authUser.user.id))) {
+      return { success: false, error: "Your account isn't an active member of an agency." };
+    }
+
     if (!payload.producerName) {
       return { success: false, error: "Missing producer context — please try again." };
     }
@@ -133,7 +160,6 @@ export async function generateCoachingInsight(
     return { success: true, insight };
   } catch (err: unknown) {
     console.error("[coaching] generateCoachingInsight failed", err);
-    const message = err instanceof Error ? err.message : "Unexpected server error generating the coaching insight.";
-    return { success: false, error: message };
+    return { success: false, error: "Couldn't generate the coaching insight right now. Please try again." };
   }
 }

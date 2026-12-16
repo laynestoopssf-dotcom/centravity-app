@@ -106,6 +106,16 @@ export function getPeriodRange(
   return { start, end: now };
 }
 
+/**
+ * Earliest row any target's progress needs: Jan 1, or earlier when a weekly target's week started
+ * last December (Jan 1-3, 2027) or a custom range began last year. Never before Jan 1 of last year.
+ */
+export function customTargetProgressFrom(targets: Pick<CustomTargetRow, "period" | "start_date" | "end_date">[], now: Date = new Date()): Date {
+  const floor = new Date(now.getFullYear() - 1, 0, 1).getTime();
+  const starts = targets.map((t) => getPeriodRange(t, now).start.getTime()).filter(Number.isFinite);
+  return new Date(Math.max(floor, Math.min(new Date(now.getFullYear(), 0, 1).getTime(), ...starts)));
+}
+
 // The raw, ledger-derived value for a single target's own metric_type/period - this
 // is what a standalone target's progress is, and what a "feeder" target's tier
 // thresholds are checked against. Does NOT include any cascaded credits.

@@ -19,7 +19,7 @@ import { calculateOfficeRenewalRevenue, calculateEnterpriseRenewalRevenue, calcu
 import { num } from "../utils/officeFields";
 import { enrichCustomTargets, type CustomTargetRow } from "../utils/customTargets";
 import { summarizeLifeCredits } from "../utils/lifeCreditsMath";
-import { buildOfficeAec2Scorecards, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../utils/aec2Math";
+import { buildOfficeAec2Scorecards, elapsedDaysInYear, isAec2Year, normalizeAec2Config, type Aec2PolicyRow, type IpsOfficeTotals } from "../utils/aec2Math";
 import { fetchDashboardPolicies, fetchIpsOfficeTotals, fetchLifeCreditPolicies } from "../utils/aec2Api";
 import { sumYtdBaselines } from "../utils/ytdBaseline";
 import { useDashboardTab } from "./dashboard/DashboardShellContext";
@@ -69,7 +69,7 @@ const DEFAULT_PRODUCT_LINES = [
 
 type LoadState = "loading" | "ready" | "error" | "forbidden";
 
-export default function AgentDashboardTab() {
+export default function AgentDashboardTab({ globalOfficeId }: { globalOfficeId?: string } = {}) {
   const { setActiveTab } = useDashboardTab();
   const [status, setStatus] = useState<LoadState>("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -84,7 +84,9 @@ export default function AgentDashboardTab() {
   const [customTargets, setCustomTargets] = useState<CustomTargetRow[]>([]);
   const [customTargetActivities, setCustomTargetActivities] = useState<any[]>([]);
   const [customTargetPolicies, setCustomTargetPolicies] = useState<any[]>([]);
-  const [officeFilter, setOfficeFilter] = useState("all");
+  const [officeFilter, setOfficeFilter] = useState(globalOfficeId || "all");
+  // Follow the dashboard's Global Location View when it changes; the picker below stays a local override.
+  useEffect(() => { if (globalOfficeId !== undefined) setOfficeFilter(globalOfficeId || "all"); }, [globalOfficeId]);
   const [ipsData, setIpsData] = useState<IpsData>({ accounts: [], deposits: [], schedules: [] });
   const [vulPolicies, setVulPolicies] = useState<VulPolicyRow[]>([]);
 
@@ -219,9 +221,7 @@ export default function AgentDashboardTab() {
     const getParentLine = (line: string) => resolveParentLine(line, linesDict);
 
     const today = new Date();
-    const startOfYear = new Date(today.getFullYear(), 0, 1);
-    const daysPassed = Math.max(1, Math.floor((today.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)));
-    const daysInYear = 365;
+    const { daysPassed, daysInYear } = elapsedDaysInYear(today.getFullYear(), today);
     const aec2Year = isAec2Year(today.getFullYear());
 
     const calculateStats = (pols: any[], name: string, specificOffice?: any) => {
@@ -358,7 +358,10 @@ export default function AgentDashboardTab() {
 
       const globalMultiplier = 1 - ((agencyTargets.lapseRateGlobal / 100) * ytdTimeFraction);
       const netYtdPremium = totals.ytdPremium * globalMultiplier;
-      const netYtdLifeApps = Math.round(totals.ytdLifeApps * globalMultiplier);
+      // Run rates extrapolate the unrounded nets: rounding first turns a fraction of an app on Jan 2
+      // into a whole app, then multiplies it by ~180.
+      const rawNetLifeApps = totals.ytdLifeApps * globalMultiplier;
+      const netYtdLifeApps = Math.round(rawNetLifeApps);
 
       const priorYearAutoPif = specificOffice?.prior_pif_auto ?? agencySettings?.prior_pif_auto ?? 0;
       const priorYearFirePif = specificOffice?.prior_pif_fire ?? agencySettings?.prior_pif_fire ?? 0;
@@ -366,22 +369,26 @@ export default function AgentDashboardTab() {
       const lostAuto = priorYearAutoPif * (agencyTargets.lapseAuto / 100) * ytdTimeFraction;
       const lostFire = priorYearFirePif * (agencyTargets.lapseFire / 100) * ytdTimeFraction;
 
-      const netYtdAutoApps = Math.round(totals.ytdAutoApps - lostAuto);
-      const netYtdFireApps = Math.round(totals.ytdFireApps - lostFire);
+      const rawNetAutoApps = totals.ytdAutoApps - lostAuto;
+      const rawNetFireApps = totals.ytdFireApps - lostFire;
+      const rawNetCommercialApps = totals.ytdCommercialApps * (1 - ((agencyTargets.lapseCommercial / 100) * ytdTimeFraction));
+      const rawNetHealthApps = totals.ytdHealthApps * (1 - ((agencyTargets.lapseHealth / 100) * ytdTimeFraction));
+      const netYtdAutoApps = Math.round(rawNetAutoApps);
+      const netYtdFireApps = Math.round(rawNetFireApps);
 
-      const netYtdCommercialApps = Math.round(totals.ytdCommercialApps * (1 - ((agencyTargets.lapseCommercial / 100) * ytdTimeFraction)));
-      const netYtdHealthApps = Math.round(totals.ytdHealthApps * (1 - ((agencyTargets.lapseHealth / 100) * ytdTimeFraction)));
+      const netYtdCommercialApps = Math.round(rawNetCommercialApps);
+      const netYtdHealthApps = Math.round(rawNetHealthApps);
 
       const runRateTotalPremium = (netYtdPremium / daysPassed) * daysInYear;
-      const runRateLifeApps = Math.round((netYtdLifeApps / daysPassed) * daysInYear);
+      const runRateLifeApps = Math.round((rawNetLifeApps / daysPassed) * daysInYear);
       // NET (lapse/cancellation-adjusted) run rates - "gain pacing". Deliberately left untouched:
       // components/RevenueTab.tsx's 2027 AEC Pacing Scorecard reads these same 4 fields straight
       // through calculateRev() below (runRateAutoApps: ytdNode.runRateAutoApps, etc.) because AEC
       // bonus eligibility is legitimately based on net policy-in-force growth, not raw apps written.
-      const runRateAutoApps = Math.round((netYtdAutoApps / daysPassed) * daysInYear);
-      const runRateFireApps = Math.round((netYtdFireApps / daysPassed) * daysInYear);
-      const runRateCommercialApps = Math.round((netYtdCommercialApps / daysPassed) * daysInYear);
-      const runRateHealthApps = Math.round((netYtdHealthApps / daysPassed) * daysInYear);
+      const runRateAutoApps = Math.round((rawNetAutoApps / daysPassed) * daysInYear);
+      const runRateFireApps = Math.round((rawNetFireApps / daysPassed) * daysInYear);
+      const runRateCommercialApps = Math.round((rawNetCommercialApps / daysPassed) * daysInYear);
+      const runRateHealthApps = Math.round((rawNetHealthApps / daysPassed) * daysInYear);
 
       // GROSS (raw production, lapse/cancellation completely ignored) run rates - "production
       // pacing". Powers components/YtdTab.tsx's "{name} Projections (Apps)" section only, so that

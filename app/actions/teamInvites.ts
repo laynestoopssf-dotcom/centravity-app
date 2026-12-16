@@ -2,6 +2,7 @@
 
 import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin";
 import { sendTeamInviteEmail } from "./email";
+import { publicError } from "./actionSafety";
 import { isOwnerLevelRole } from "../../utils/roles";
 import type {
   CreateTeamInvitePayload,
@@ -41,6 +42,20 @@ import type {
 // =============================================================================
 
 const VALID_ROLES: TeamInviteRole[] = ["admin", "manager", "producer", "service", "bookkeeper"];
+// A pending link stops working this long after it was sent (or last resent).
+const INVITE_TTL_DAYS = 30;
+
+function inviteExpired(invite: { created_at?: string | null; updated_at?: string | null }, now = Date.now()): boolean {
+  const sent = Date.parse((invite.updated_at || invite.created_at || "") as string);
+  return Number.isFinite(sent) && now - sent > INVITE_TTL_DAYS * 86_400_000;
+}
+
+/** The office only when it belongs to `agencyId` (a foreign office id would cross tenants). */
+async function officeInAgency(officeId: string | null | undefined, agencyId: string): Promise<string | null> {
+  if (!officeId) return null;
+  const { data } = await supabaseAdmin.from("offices").select("id").eq("id", officeId).eq("agency_id", agencyId).maybeSingle();
+  return (data?.id as string) || null;
+}
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function requireOwnerLevelCaller(
@@ -56,7 +71,7 @@ async function requireOwnerLevelCaller(
 
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("agency_id, role, first_name, last_name")
+    .select("agency_id, role, first_name, last_name, is_archived")
     .eq("id", authUser.user.id)
     .maybeSingle();
 
@@ -65,7 +80,7 @@ async function requireOwnerLevelCaller(
     return { ok: false, error: "Could not verify your account. Please try again." };
   }
 
-  if (!isOwnerLevelRole(profile.role)) {
+  if (profile.is_archived || !isOwnerLevelRole(profile.role)) {
     return { ok: false, error: "Only agency owners/admins can manage team invites." };
   }
 
@@ -134,12 +149,17 @@ export async function createTeamInvite(payload: CreateTeamInvitePayload): Promis
       console.error("[teamInvites] agency lookup failed", agencyError);
     }
 
+    const officeId = await officeInAgency(payload.officeId, caller.agencyId);
+    if (payload.officeId && !officeId) {
+      return { success: false, error: "That location isn't part of your agency." };
+    }
+
     const { data: invite, error: insertError } = await supabaseAdmin
       .from("agency_invites")
       .insert([
         {
           agency_id: caller.agencyId,
-          office_id: payload.officeId || null,
+          office_id: officeId,
           email,
           first_name: first_name || null,
           last_name: last_name || null,
@@ -158,7 +178,7 @@ export async function createTeamInvite(payload: CreateTeamInvitePayload): Promis
       if (insertError?.code === "23505") {
         return { success: false, error: "An invite is already pending for this email address." };
       }
-      return { success: false, error: insertError?.message || "Failed to create invite." };
+      return { success: false, error: "Failed to create invite. Please try again." };
     }
 
     const inviterName = [caller.firstName, caller.lastName].filter(Boolean).join(" ").trim();
@@ -176,8 +196,7 @@ export async function createTeamInvite(payload: CreateTeamInvitePayload): Promis
 
     return { success: true, emailSent: emailResult.success };
   } catch (err: any) {
-    console.error("[teamInvites] createTeamInvite unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("teamInvites.createTeamInvite", err, "Unexpected server error.") };
   }
 }
 
@@ -220,8 +239,7 @@ export async function resendTeamInviteEmail(payload: ResendTeamInvitePayload): P
 
     return { success: true };
   } catch (err: any) {
-    console.error("[teamInvites] resendTeamInviteEmail unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("teamInvites.resendTeamInviteEmail", err, "Unexpected server error.") };
   }
 }
 
@@ -238,7 +256,7 @@ export async function verifyTeamInvite(token: string): Promise<VerifyTeamInviteR
 
     const { data: invite, error } = await supabaseAdmin
       .from("agency_invites")
-      .select("email, first_name, last_name, role, status, agency_id")
+      .select("email, first_name, last_name, role, status, agency_id, created_at, updated_at")
       .eq("invite_token", trimmed)
       .maybeSingle();
 
@@ -247,7 +265,7 @@ export async function verifyTeamInvite(token: string): Promise<VerifyTeamInviteR
       return { valid: false, error: "Something went wrong validating your invite. Please try again." };
     }
 
-    if (!invite || invite.status !== "pending" || !invite.email) {
+    if (!invite || invite.status !== "pending" || !invite.email || inviteExpired(invite)) {
       return { valid: false, error: "Invalid or expired invite link." };
     }
 
@@ -262,8 +280,7 @@ export async function verifyTeamInvite(token: string): Promise<VerifyTeamInviteR
       agencyName: (agency?.name as string) || "",
     };
   } catch (err: any) {
-    console.error("[teamInvites] verifyTeamInvite unexpected error", err);
-    return { valid: false, error: err?.message || "Unexpected server error." };
+    return { valid: false, error: publicError("teamInvites.verifyTeamInvite", err, "Something went wrong validating your invite. Please try again.") };
   }
 }
 
@@ -284,11 +301,11 @@ export async function acceptTeamInvite(payload: AcceptTeamInvitePayload): Promis
 
     const { data: invite, error: inviteError } = await supabaseAdmin
       .from("agency_invites")
-      .select("id, email, first_name, last_name, role, office_id, status, agency_id")
+      .select("id, email, first_name, last_name, role, office_id, status, agency_id, created_at, updated_at")
       .eq("invite_token", token)
       .maybeSingle();
 
-    if (inviteError || !invite || invite.status !== "pending" || !invite.email) {
+    if (inviteError || !invite || invite.status !== "pending" || !invite.email || inviteExpired(invite)) {
       console.error("[teamInvites] accept lookup failed", inviteError);
       return { success: false, error: "Invalid or expired invite link." };
     }
@@ -310,7 +327,7 @@ export async function acceptTeamInvite(payload: AcceptTeamInvitePayload): Promis
       console.error("[teamInvites] createUser failed", createUserError);
       const message = /already.*registered|already.*exists/i.test(createUserError?.message || "")
         ? "An account with this email already exists. Try logging in instead."
-        : createUserError?.message || "Failed to create your account.";
+        : "Failed to create your account. Please try again.";
       return { success: false, error: message };
     }
 
@@ -319,7 +336,7 @@ export async function acceptTeamInvite(payload: AcceptTeamInvitePayload): Promis
     // Fall back to the agency's first office if the inviter didn't pick one
     // (single-location agency, or they left it blank) — same "just take the
     // first one" convention joinAgencyWithInviteCode already uses.
-    let officeId = (invite.office_id as string) || null;
+    let officeId = await officeInAgency(invite.office_id as string | null, invite.agency_id as string);
     if (!officeId) {
       const { data: office } = await supabaseAdmin
         .from("offices")
@@ -348,12 +365,10 @@ export async function acceptTeamInvite(payload: AcceptTeamInvitePayload): Promis
     if (profileError && isMissingColumnError(profileError)) {
       const { error: retryError } = await supabaseAdmin.from("profiles").insert([baseProfileFields]);
       if (retryError) {
-        console.error("[teamInvites] profile insert retry (no onboarding_completed) failed", retryError);
-        return { success: false, error: retryError.message || "Failed to finish setting up your account." };
+        return { success: false, error: publicError("teamInvites.profileInsertRetry", retryError, "Failed to finish setting up your account. Please try again.") };
       }
     } else if (profileError) {
-      console.error("[teamInvites] profile insert failed", profileError);
-      return { success: false, error: profileError.message || "Failed to finish setting up your account." };
+      return { success: false, error: publicError("teamInvites.profileInsert", profileError, "Failed to finish setting up your account. Please try again.") };
     }
 
     const { error: updateInviteError } = await supabaseAdmin
@@ -371,7 +386,6 @@ export async function acceptTeamInvite(payload: AcceptTeamInvitePayload): Promis
 
     return { success: true, email: invite.email as string };
   } catch (err: any) {
-    console.error("[teamInvites] acceptTeamInvite unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("teamInvites.acceptTeamInvite", err, "Unexpected server error.") };
   }
 }

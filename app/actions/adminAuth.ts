@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from "./supabaseAdmin";
 import { isOwnerLevelRole } from "../../utils/roles";
+import { publicError } from "./actionSafety";
 import type { SetTeamMemberPasswordPayload, SetTeamMemberPasswordResult } from "./adminAuth.types";
 
 // =============================================================================
@@ -40,7 +41,7 @@ import type { SetTeamMemberPasswordPayload, SetTeamMemberPasswordResult } from "
 
 async function requireOwnerLevelCaller(
   accessToken: string
-): Promise<{ ok: true; agencyId: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; agencyId: string; role: string } | { ok: false; error: string }> {
   if (!accessToken) return { ok: false, error: "Unauthorized: missing session." };
 
   const { data: authUser, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
@@ -51,7 +52,7 @@ async function requireOwnerLevelCaller(
 
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("agency_id, role")
+    .select("agency_id, role, is_archived")
     .eq("id", authUser.user.id)
     .maybeSingle();
 
@@ -60,11 +61,11 @@ async function requireOwnerLevelCaller(
     return { ok: false, error: "Could not verify your account. Please try again." };
   }
 
-  if (!isOwnerLevelRole(profile.role as string)) {
+  if (profile.is_archived || !isOwnerLevelRole(profile.role as string)) {
     return { ok: false, error: "Only agency owners/admins can reset a team member's password." };
   }
 
-  return { ok: true, agencyId: profile.agency_id as string };
+  return { ok: true, agencyId: profile.agency_id as string, role: profile.role as string };
 }
 
 export async function setTeamMemberPassword(
@@ -86,7 +87,7 @@ export async function setTeamMemberPassword(
 
     const { data: targetProfile, error: targetProfileError } = await supabaseAdmin
       .from("profiles")
-      .select("agency_id")
+      .select("agency_id, role")
       .eq("id", targetUserId)
       .maybeSingle();
 
@@ -104,19 +105,22 @@ export async function setTeamMemberPassword(
       return { success: false, error: "Team member not found." };
     }
 
+    // Only the Owner resets an owner-level account (Owner/Admin): otherwise an Admin could take over
+    // the Owner's sign-in - and with it billing - or another Admin's.
+    if (isOwnerLevelRole(targetProfile.role as string) && caller.role !== "owner") {
+      return { success: false, error: "Only the agency owner can reset an owner or admin password." };
+    }
+
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
       password: newPassword,
     });
 
     if (updateError) {
-      console.error("[adminAuth] updateUserById failed", updateError);
-      return { success: false, error: updateError.message || "Failed to update password." };
+      return { success: false, error: publicError("adminAuth.updateUserById", updateError, "Failed to update password. Please try again.") };
     }
 
     return { success: true };
   } catch (err: unknown) {
-    console.error("[adminAuth] setTeamMemberPassword unexpected error", err);
-    const message = err instanceof Error ? err.message : "Unexpected server error.";
-    return { success: false, error: message };
+    return { success: false, error: publicError("adminAuth.setTeamMemberPassword", err, "Unexpected server error.") };
   }
 }

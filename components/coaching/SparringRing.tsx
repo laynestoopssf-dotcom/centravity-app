@@ -360,7 +360,7 @@ export default function SparringRing({ seedContext, onSeedConsumed }: SparringRi
                     }`}
                   >
                     {gradeLine && (
-                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1.5">{gradeLine}</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 dark:bg-slate-900 mb-1.5">{gradeLine}</p>
                     )}
                     <p className="whitespace-pre-wrap leading-relaxed">{rest.join("\n").trim()}</p>
                   </div>

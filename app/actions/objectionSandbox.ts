@@ -2,6 +2,7 @@
 
 import { Type } from "@google/genai";
 import { supabaseAdmin } from "./supabaseAdmin";
+import { activeMember } from "./actionSafety";
 import { getGemini, GEMINI_MODEL } from "../api/ai/geminiClient";
 import type {
   GenerateObjectionPivotsPayload,
@@ -46,6 +47,10 @@ export async function generateObjectionPivots(
     if (authError || !authUser?.user) {
       console.error("[objectionSandbox] failed to authenticate caller", authError);
       return { success: false, error: "Unauthorized: invalid session." };
+    }
+
+    if (!(await activeMember(authUser.user.id))) {
+      return { success: false, error: "Your account isn't an active member of an agency." };
     }
 
     const objectionText = (payload.objectionText || "").trim().slice(0, MAX_OBJECTION_LENGTH);
@@ -119,7 +124,6 @@ export async function generateObjectionPivots(
     return { success: true, strategies };
   } catch (err: unknown) {
     console.error("[objectionSandbox] generateObjectionPivots failed", err);
-    const message = err instanceof Error ? err.message : "Unexpected server error generating strategies.";
-    return { success: false, error: message };
+    return { success: false, error: "Couldn't generate strategies right now. Please try again." };
   }
 }

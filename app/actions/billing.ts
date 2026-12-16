@@ -6,6 +6,7 @@ import {
   getPriceIdForAgency,
   resolveDefaultRedirectUrls,
 } from "./stripeAdmin";
+import { appOrigins, sameOriginUrl } from "./actionSafety";
 
 export interface CreateCheckoutSessionPayload {
   accessToken: string;
@@ -37,8 +38,9 @@ export async function createCheckoutSession(
     if (!context.ok) return { success: false, error: context.error };
 
     const defaults = resolveDefaultRedirectUrls();
-    const successUrl = payload.successUrl || defaults?.successUrl;
-    const cancelUrl = payload.cancelUrl || defaults?.cancelUrl;
+    const origins = appOrigins();
+    const successUrl = sameOriginUrl(payload.successUrl, origins, defaults?.successUrl);
+    const cancelUrl = sameOriginUrl(payload.cancelUrl, origins, defaults?.cancelUrl);
 
     if (!successUrl || !cancelUrl) {
       return {
@@ -64,7 +66,6 @@ export async function createCheckoutSession(
     return { success: true, url };
   } catch (err: unknown) {
     console.error("[billing] createCheckoutSession failed", err);
-    const message = err instanceof Error ? err.message : "Unexpected error starting checkout.";
-    return { success: false, error: message };
+    return { success: false, error: "Couldn't start checkout. Please try again or contact support." };
   }
 }

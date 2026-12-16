@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import { supabaseAdmin } from "./supabaseAdmin";
+import { publicError } from "./actionSafety";
 
 // =============================================================================
 // Shared Stripe billing core (server-only). Deliberately NOT marked
@@ -126,7 +127,7 @@ export async function resolveBillingContext(
 
   if (profileError) {
     console.error("[stripe] failed to look up caller profile", profileError);
-    return { ok: false, error: profileError.message };
+    return { ok: false, error: publicError("stripeAdmin", profileError, "Could not load your account.") };
   }
 
   if (!profile?.agency_id) {
@@ -148,7 +149,7 @@ export async function resolveBillingContext(
 
   if (agencyError || !agency) {
     console.error("[stripe] failed to look up agency", agencyError);
-    return { ok: false, error: agencyError?.message || "Agency not found." };
+    return { ok: false, error: agencyError ? publicError("stripeAdmin", agencyError, "Could not load your agency.") : "Agency not found." };
   }
 
   return {

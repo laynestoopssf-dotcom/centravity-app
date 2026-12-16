@@ -1,8 +1,8 @@
 // Agency-wide activity/policy feed behind Agency MTD, Weekly Rank and the Life Module
 // (app/dashboard/page.tsx fetchAgencyOverview).
 //
-// Owner/admin/manager load full rows: Settings' Conversion Metrics and the Life Module's pending
-// pipeline (status buttons + decrypted client identifier) read them. Any other role an owner has
+// Owner/admin/manager additionally load each policy's id and E2EE client identifier: the Life Module's
+// pending pipeline (status buttons + decrypted client identifier) reads them. Any other role an owner has
 // granted one of those tabs gets only the columns the leaderboards and PDFs aggregate - no row ids,
 // no E2EE client identifier ciphertext/IV/hash, no notes - and works its own Life pipeline from the
 // Scoreboard's `pipeline` instead.
@@ -33,18 +33,27 @@ export function agencyFeedScope(role: string | null | undefined, permissions: Ro
   return granted ? "aggregate" : null;
 }
 
+// Manager-level extras: the row id and E2EE client identifier the Life Module's pending pipeline renders
+// and acts on (status buttons re-read the row itself). Never the search trigrams, notes or logged_by.
+export const AGENCY_FEED_FULL_POLICY_COLUMNS =
+  `${AGENCY_FEED_POLICY_COLUMNS}, id, client_identifier_hash, client_identifier_ciphertext, client_identifier_iv`;
+
 export function agencyFeedColumns(scope: Exclude<AgencyFeedScope, null>): { activities: string; policies: string } {
   return scope === "full"
-    ? { activities: "*", policies: "*" }
+    ? { activities: AGENCY_FEED_ACTIVITY_COLUMNS, policies: AGENCY_FEED_FULL_POLICY_COLUMNS }
     : { activities: AGENCY_FEED_ACTIVITY_COLUMNS, policies: AGENCY_FEED_POLICY_COLUMNS };
 }
 
-/** Activities span the previous + target month (MTD / Weekly Rank); policies span the target year. */
+/**
+ * Activities span the previous + target month (MTD / Weekly Rank); policies span the target year and,
+ * in January, last December too - the previous-month, previous-week and rolling-30-day figures all
+ * reach back across the year boundary. Every consumer buckets YTD by an explicit year check.
+ */
 export function agencyFeedWindow(targetMonthStr?: string, now: Date = new Date()) {
   const target = targetMonthStr ? new Date(`${targetMonthStr}-02T00:00:00`) : now;
   return {
     activitiesFrom: new Date(target.getFullYear(), target.getMonth() - 1, 1),
-    policiesFrom: new Date(target.getFullYear(), 0, 1),
+    policiesFrom: new Date(target.getFullYear(), Math.min(0, target.getMonth() - 1), 1),
     to: new Date(target.getFullYear(), target.getMonth() + 1, 0, 23, 59, 59),
   };
 }
@@ -73,7 +82,7 @@ export async function loadAgencyFeed(
       .gte("logged_at", w.policiesFrom.toISOString())
       .lte("logged_at", w.to.toISOString())
       .limit(100000))
-      .then((res) => (isMissingContactMethodColumn(res.error) && columns.policies !== "*"
+      .then((res) => (isMissingContactMethodColumn(res.error)
         ? loadWithRetry<any[]>(() => client.from("policies").select(withoutContactColumn(columns.policies))
           .eq("agency_id", agencyId)
           .gte("logged_at", w.policiesFrom.toISOString())

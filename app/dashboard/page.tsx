@@ -5,17 +5,15 @@ import { supabase } from "../../utils/supabase";
 import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { activeTierLabel, calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
-import { enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
+import { customTargetProgressFrom, enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
-import { resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
+import { parseImportedDate, resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
 import { generateCoachingInsight as generateCoachingInsightAction } from "../actions/coaching";
 import type { CoachingInsightPayload } from "../actions/coaching.types";
 import QuickActionsBar from "../../components/dashboard/QuickActionsBar";
-import LogActivityModal, { type LoggingType } from "../../components/dashboard/LogActivityModal";
-import BindCommissionPopup from "../../components/dashboard/BindCommissionPopup";
+import type { LoggingType } from "../../components/dashboard/LogActivityModal";
 import { loadBindCommissionEstimate, type BindEstimateResult } from "../../utils/bindCommissionEstimate";
-import { contactPayload, writeWithContactFallback, type ContactMethod } from "../../utils/contactMethod";
-import { PivotModal, AskForReviewModal } from "../../components/dashboard/PivotReviewModals";
+import { contactPayload, isMissingContactMethodColumn, writeWithContactFallback, type ContactMethod } from "../../utils/contactMethod";
 import { isLoggerMessage, isLoggerDataChangedMessage } from "../../utils/loggerBridge";
 import { canLogForOthers, memberName, peerRecipients } from "../../utils/peerLogging";
 import { applyPolicyChange, createBindTracker, forgetPolicies, seedBoundPolicies, type PolicyChangeEvent } from "../../utils/bindCelebration";
@@ -31,41 +29,32 @@ import {
   Plane, Luggage, RefreshCw, Sparkles, Trash2, Filter,
   DownloadCloud
 } from "lucide-react";
-import { 
-  BarChart, Bar, XAxis, YAxis, Tooltip, 
-  ResponsiveContainer, Legend, CartesianGrid 
-} from "recharts";
 
 import DashboardTab from '../../components/DashboardTab';
-import AgentDashboardTab from '../../components/AgentDashboardTab';
-import MyPerformanceTab from '../../components/MyPerformanceTab';
-import CommissionTab from '../../components/CommissionTab';
-import IpsProductionTab from '../../components/IpsProductionTab';
-import WeeklyRankTab from '../../components/WeeklyRankTab';
-import AgencyOverviewTab from '../../components/AgencyOverviewTab';
-import LifeTab from '../../components/LifeTab';
-import LedgerTab from '../../components/LedgerTab';
-import ReportsTab from '../../components/ReportsTab';
-import CoachingTab from '../../components/CoachingTab';
-import SettingsTab from '../../components/SettingsTab';
-import FeedbackTab from '../../components/FeedbackTab';
-import TrainingTab from '../../components/TrainingTab';
-import MyProfileTab from '../../components/MyProfileTab';
+import {
+  AgentDashboardTab, MyPerformanceTab, CommissionTab, IpsProductionTab, WeeklyRankTab, AgencyOverviewTab, LifeTab, LedgerTab,
+  ReportsTab, CoachingTab, SettingsTab, FeedbackTab, TrainingTab, MyProfileTab,
+  LogActivityModal, BindCommissionPopup, PivotModal, AskForReviewModal, warmDashboardChunks,
+} from '../../components/dashboard/lazyDashboard';
 import { useDashboardTab } from '../../components/dashboard/DashboardShellContext';
 import { memberYtdBaseline, sumYtdBaselines } from '../../utils/ytdBaseline';
 import {
   ACTIVITY_STAT_KEYS, AGENCY_ACTIVITY_STAT_KEYS, DASHBOARD_ACTIVITY_COLUMNS, DASHBOARD_ISSUED_POLICY_COLUMNS,
-  DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, loadWithRetry, localMonthKey, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
+  DASHBOARD_LOAD_REUSE_MS, DASHBOARD_POLICY_COLUMNS, LEDGER_ACTIVITY_COLUMNS, LEDGER_POLICY_COLUMNS, PIPELINE_POLICY_COLUMNS, loadWithRetry, localMonthKey, mapWithConcurrency, mergePartialLoad, type DashboardLoadResults,
 } from '../../utils/dashboardLoad';
 import { agencyFeedScope, loadAgencyFeed, type AgencyFeedScope } from '../../utils/agencyFeed';
+
+// Controls on an always-dark surface (exact light-mode class tokens, so `dark:bg-slate-900` never
+// matches) keep their own light text instead of the legacy forced #111827.
+const ALWAYS_DARK = [800, 900, '900/50', 950].map((v) => `:not([class~="bg-slate-${v}"])`).join('');
 
 const GlobalStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
     body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
     input, select, textarea { font-weight: 600 !important; }
-    html:not(.dark) input:not(.text-white):not(.bg-gray-800), html:not(.dark) select:not(.text-white):not(.bg-gray-800), html:not(.dark) textarea:not(.text-white):not(.bg-gray-800) { color: #111827 !important; }
+    html:not(.dark) input:not(.text-white):not(.bg-gray-800)${ALWAYS_DARK}, html:not(.dark) select:not(.text-white):not(.bg-gray-800)${ALWAYS_DARK}, html:not(.dark) textarea:not(.text-white):not(.bg-gray-800)${ALWAYS_DARK} { color: #111827 !important; }
     /* theme-audit: both-themes */ input.bg-gray-800, select.bg-gray-800, textarea.bg-gray-800, .text-white { color: #ffffff !important; }
-    html:not(.dark) input:not(.text-white):not(.bg-gray-800)::placeholder, html:not(.dark) textarea:not(.text-white):not(.bg-gray-800)::placeholder { color: #6b7280 !important; opacity: 1 !important; font-weight: 500 !important; }
+    html:not(.dark) input:not(.text-white):not(.bg-gray-800)${ALWAYS_DARK}::placeholder, html:not(.dark) textarea:not(.text-white):not(.bg-gray-800)${ALWAYS_DARK}::placeholder { color: #6b7280 !important; opacity: 1 !important; font-weight: 500 !important; }
     /* theme-audit: both-themes */ input.text-white::placeholder, input.bg-gray-800::placeholder, textarea.text-white::placeholder, textarea.bg-gray-800::placeholder { color: #9ca3af !important; opacity: 1 !important; font-weight: 500 !important; }
     html:not(.dark) input:not(.bg-gray-800):not(:focus), html:not(.dark) select:not(.bg-gray-800):not(:focus), html:not(.dark) textarea:not(.bg-gray-800):not(:focus) { border-color: #9ca3af !important; }
     .hide-scroll::-webkit-scrollbar { width: 0px; background: transparent; }
@@ -264,6 +253,7 @@ export default function Home() {
   const [customTargetActivities, setCustomTargetActivities] = useState<any[]>([]);
   const [customTargetPolicies, setCustomTargetPolicies] = useState<any[]>([]);
   const customTargetProgressLoadedRef = useRef(false);
+  const customTargetProgressFromRef = useRef(Number.POSITIVE_INFINITY);
 
   const [isLoggingModalOpen, setIsLoggingModalOpen] = useState(false);
   const [loggingType, setLoggingType] = useState<LoggingType>('quote');
@@ -377,6 +367,9 @@ export default function Home() {
     }
   }, [activeTab, ledgerDateFilter, ledgerCustomStart, ledgerCustomEnd, ledgerProducerFilter, globalOfficeFilter, selectedOffice, profile]);
 
+  const signedInId = profile?.id ?? null;
+  useEffect(() => (signedInId ? warmDashboardChunks() : undefined), [signedInId]);
+
   // Always-fresh refs so the realtime subscription below never has to tear down/reconnect
   // just because `team` or `agencySettings` got a new object/array reference from an unrelated fetch.
   const profileRef = useRef(profile);
@@ -414,6 +407,8 @@ export default function Home() {
     bindTrackerRef.current = tracker;
     let cancelled = false;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let celebrationTimer: ReturnType<typeof setTimeout> | undefined;
+    let waitForVisible: (() => void) | undefined;
     let lastRealtimeRefreshAt = 0;
     supabase.from('policies').select('id, status').eq('agency_id', agencyId).eq('status', 'bound').limit(20000)
       .then(({ data, error }) => {
@@ -439,9 +434,11 @@ export default function Home() {
           refreshTimer = setTimeout(function run() {
             if (cancelled) return;
             if (document.hidden) {
+              waitForVisible = run;
               document.addEventListener('visibilitychange', run, { once: true });
               return;
             }
+            waitForVisible = undefined;
             refreshTimer = undefined;
             lastRealtimeRefreshAt = Date.now();
             realtimeRefreshRef.current();
@@ -463,7 +460,8 @@ export default function Home() {
                 premium: premium
               });
 
-              setTimeout(() => setBindCelebration(null), 6000);
+              if (celebrationTimer) clearTimeout(celebrationTimer);
+              celebrationTimer = setTimeout(() => setBindCelebration(null), 6000);
             }
           }
         }
@@ -473,6 +471,8 @@ export default function Home() {
     return () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
+      if (celebrationTimer) clearTimeout(celebrationTimer);
+      if (waitForVisible) document.removeEventListener('visibilitychange', waitForVisible);
       supabase.removeChannel(policyChannel);
     };
   }, [profile?.agency_id]);
@@ -666,6 +666,11 @@ export default function Home() {
     const firstDayOfMonth = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
     const startOfYear = new Date(targetDate.getFullYear(), 0, 1);
     const startOfQuarter = new Date(targetDate.getFullYear(), Math.floor(targetDate.getMonth() / 3) * 3, 1);
+    // Upper bounds too: viewing December from January must not pull the new year's rows into its QTD/YTD.
+    const startOfNextQuarter = new Date(startOfQuarter.getFullYear(), startOfQuarter.getMonth() + 3, 1);
+    const startOfNextYear = new Date(targetDate.getFullYear() + 1, 0, 1);
+    const inQuarter = (d: Date) => d >= startOfQuarter && d < startOfNextQuarter;
+    const inYear = (d: Date) => d >= startOfYear && d < startOfNextYear;
     
     const day = actualToday.getDay();
     const diff = actualToday.getDate() - day + (day === 0 ? -6 : 1);
@@ -859,12 +864,12 @@ export default function Home() {
         if (act.activity_type === 'review') tempStats.todayReviews++;
       }
       
-      if (logDate >= startOfQuarter) {
+      if (inQuarter(logDate)) {
         if (act.activity_type === 'touchpoint') tempStats.qtdTouches++;
         if (act.activity_type === 'contact') tempStats.qtdContacts++;
         if (act.activity_type === 'quote' || act.activity_type === 'complex_res') tempStats.qtdQuotes++;
       }
-      if (logDate >= startOfYear) {
+      if (inYear(logDate)) {
         if (act.activity_type === 'touchpoint') tempStats.ytdTouches++;
         if (act.activity_type === 'contact') tempStats.ytdContacts++;
         if (act.activity_type === 'quote' || act.activity_type === 'complex_res') tempStats.ytdQuotes++;
@@ -922,13 +927,13 @@ export default function Home() {
 
       if (userId !== 'all' && pol.user_id !== userId) return;
 
-      if (boundDate >= startOfQuarter) {
+      if (inQuarter(boundDate)) {
          // Quotes are counted exclusively from the activities table above (act.activity_type === 'quote')
          // to avoid double-counting the same quote once as an activity and again as a policy row.
          if (isBoundOrIssued) tempStats.qtdBound++;
       }
       
-      if (boundDate >= startOfYear) {
+      if (inYear(boundDate)) {
          if (isBoundOrIssued) {
              tempStats.ytdBound++;
              if (parentLine === 'Auto') tempStats.ytdAutoApps++;
@@ -992,7 +997,7 @@ export default function Home() {
     const statsBaselineMembers = userId !== 'all'
       ? team.filter(t => t.id === userId)
       : (officeMemberIds ? team.filter(t => officeMemberIds.includes(t.id)) : team);
-    const statsBaseline = sumYtdBaselines(statsBaselineMembers, actualToday.getFullYear());
+    const statsBaseline = sumYtdBaselines(statsBaselineMembers, targetDate.getFullYear());
     tempStats.ytdAutoApps += statsBaseline.autoApps;
     tempStats.ytdFireApps += statsBaseline.fireApps;
     tempStats.ytdHealthApps += statsBaseline.healthApps;
@@ -1313,14 +1318,14 @@ export default function Home() {
   // custom target (and on the first save of one).
   const loadCustomTargetsWithProgress = async (agencyId: string) => {
     const targets = await fetchCustomTargets(agencyId);
-    if (targets === null || targets.length > 0) await fetchCustomTargetProgressData(agencyId);
+    if (targets === null || targets.length > 0) await fetchCustomTargetProgressData(agencyId, targets || []);
   };
 
   // Deliberately selects only the columns needed for aggregation (no customer_name,
   // no user_id) so Scoreboard-routed custom targets can be computed for every role,
   // including producers, without widening their access to individually-attributed data.
-  const fetchCustomTargetProgressData = async (agencyId: string) => {
-    const startOfYear = new Date(new Date().getFullYear(), 0, 1);
+  const fetchCustomTargetProgressData = async (agencyId: string, targets: CustomTargetRow[]) => {
+    const startOfYear = customTargetProgressFrom(targets);
     const [{ data: acts, error: actErr }, { data: pols, error: polErr }] = await Promise.all([
       supabase.from('activities').select('activity_type, logged_at, office_id').eq('agency_id', agencyId).gte('logged_at', startOfYear.toISOString()).limit(100000),
       // bound_at/written_at are required alongside logged_at - see the boundDate note in
@@ -1332,7 +1337,10 @@ export default function Home() {
     if (polErr) console.error('[Custom Targets] policies fetch failed', polErr);
     setCustomTargetActivities(acts || []);
     setCustomTargetPolicies(pols || []);
-    if (!actErr && !polErr) customTargetProgressLoadedRef.current = true;
+    if (!actErr && !polErr) {
+      customTargetProgressLoadedRef.current = true;
+      customTargetProgressFromRef.current = startOfYear.getTime();
+    }
   };
 
   const handleSaveCustomTarget = async (target: Partial<CustomTargetRow> & { id?: string }) => {
@@ -1359,8 +1367,10 @@ export default function Home() {
         const { error } = await supabase.from('agency_custom_targets').insert(payload);
         if (error) throw error;
       }
-      await fetchCustomTargets(profile.agency_id);
-      if (!customTargetProgressLoadedRef.current) fetchCustomTargetProgressData(profile.agency_id);
+      const savedTargets = (await fetchCustomTargets(profile.agency_id)) || [];
+      if (!customTargetProgressLoadedRef.current || customTargetProgressFrom(savedTargets).getTime() < customTargetProgressFromRef.current) {
+        fetchCustomTargetProgressData(profile.agency_id, savedTargets);
+      }
       showToast("Custom target saved!", "success");
     } catch (err: any) {
       console.error(err);
@@ -1411,12 +1421,22 @@ export default function Home() {
     // needs to find, so they're now fetched with NO cap (a generous safety ceiling, not a
     // "most recent N" cutoff) while the Archive - which already paginates client-side and isn't
     // time-sensitive the same way - keeps a capped, most-recent-first fetch.
-    let openQuery = supabase.from('policies').select('*').eq('agency_id', agencyId).in('status', ['quoted', 'bound']).order('logged_at', { ascending: false }).limit(20000);
-    let archiveQuery = supabase.from('policies').select('*').eq('agency_id', agencyId).not('status', 'in', '(quoted,bound)').order('logged_at', { ascending: false }).limit(500);
-    if (scopedUserId !== 'all') { openQuery = openQuery.eq('user_id', scopedUserId); archiveQuery = archiveQuery.eq('user_id', scopedUserId); }
-    if (officeMemberIds) { openQuery = openQuery.in('user_id', officeMemberIds); archiveQuery = archiveQuery.in('user_id', officeMemberIds); }
+    const pipelineQuery = (columns: string, open: boolean) => {
+      let q = supabase.from('policies').select(columns).eq('agency_id', agencyId);
+      q = open ? q.in('status', ['quoted', 'bound']) : q.not('status', 'in', '(quoted,bound)');
+      if (scopedUserId !== 'all') q = q.eq('user_id', scopedUserId);
+      if (officeMemberIds) q = q.in('user_id', officeMemberIds);
+      return q.order('logged_at', { ascending: false }).limit(open ? 20000 : 500);
+    };
+    // contact_method arrives with migration 20261216000000; without it, retry rather than lose the pipeline.
+    const loadPipelineRows = async (open: boolean): Promise<{ data: any[] | null; error: any }> => {
+      const res = await pipelineQuery(PIPELINE_POLICY_COLUMNS, open);
+      return isMissingContactMethodColumn(res.error)
+        ? pipelineQuery(PIPELINE_POLICY_COLUMNS.split(', ').filter((c) => c !== 'contact_method').join(', '), open)
+        : res;
+    };
 
-    const [{ data: openData, error: openErr }, { data: archiveData, error: archiveErr }] = await Promise.all([openQuery, archiveQuery]);
+    const [{ data: openData, error: openErr }, { data: archiveData, error: archiveErr }] = await Promise.all([loadPipelineRows(true), loadPipelineRows(false)]);
     if (fetchSeq !== pipelineFetchSeqRef.current) return;
     if (openErr) console.error('[fetchPipeline] open (quoted/bound) fetch failed', openErr);
     if (archiveErr) console.error('[fetchPipeline] archive fetch failed', archiveErr);
@@ -1452,7 +1472,7 @@ export default function Home() {
       // tracked inbound calls separately all along. Added here so Inbound Touches has real data
       // to split into its own table/metric (see LedgerTab.tsx's inboundTouches).
       let activityQuery = supabase.from('activities')
-        .select('*')
+        .select(LEDGER_ACTIVITY_COLUMNS)
         .eq('agency_id', targetAgency)
         .in('activity_type', ['touchpoint', 'inbound_call', 'contact', 'pivot', 'quote', 'complex_res', 'cross_sell'])
         .gte('logged_at', startDate.toISOString())
@@ -1483,12 +1503,14 @@ export default function Home() {
 
       // `!user_id` pins the embed to the credited producer: policies.logged_by (migration
       // 20261204000000) is a second FK to profiles, which makes a bare `profiles(...)` ambiguous.
-      let policyQuery = supabase.from('policies')
-        .select('*, profiles!user_id(first_name, last_name)')
+      const ledgerPolicyQuery = (columns: string) => supabase.from('policies')
+        .select(`${columns}, profiles!user_id(first_name, last_name)`)
         .eq('agency_id', targetAgency)
         .gte('logged_at', sqlFloor.toISOString())
         .order('logged_at', { ascending: false })
         .limit(10000);
+      let policyQuery = ledgerPolicyQuery(LEDGER_POLICY_COLUMNS);
+      let legacyPolicyQuery = ledgerPolicyQuery(LEDGER_POLICY_COLUMNS.split(', ').filter((c) => c !== 'contact_method').join(', '));
 
       if (hasEndBound) {
         activityQuery = activityQuery.lte('logged_at', endDate.toISOString());
@@ -1503,17 +1525,25 @@ export default function Home() {
       if (officeMemberIds && canViewAll) {
         activityQuery = activityQuery.in('user_id', officeMemberIds);
         policyQuery = policyQuery.in('user_id', officeMemberIds);
+        legacyPolicyQuery = legacyPolicyQuery.in('user_id', officeMemberIds);
       }
 
       if (!canViewAll) {
         activityQuery = activityQuery.eq('user_id', profile.id);
         policyQuery = policyQuery.eq('user_id', profile.id);
+        legacyPolicyQuery = legacyPolicyQuery.eq('user_id', profile.id);
       } else if (ledgerProducerFilter !== 'all') {
         activityQuery = activityQuery.eq('user_id', ledgerProducerFilter);
         policyQuery = policyQuery.eq('user_id', ledgerProducerFilter);
+        legacyPolicyQuery = legacyPolicyQuery.eq('user_id', ledgerProducerFilter);
       }
 
-      const [{ data: aData, error: aErr }, { data: pData, error: pErr }] = await Promise.all([activityQuery, policyQuery]);
+      // contact_method arrives with migration 20261216000000; the legacy query only runs if it's missing.
+      const loadLedgerPolicies = async () => {
+        const res = await policyQuery;
+        return isMissingContactMethodColumn(res.error) ? legacyPolicyQuery : res;
+      };
+      const [{ data: aData, error: aErr }, { data: pData, error: pErr }] = await Promise.all([activityQuery, loadLedgerPolicies()]);
 
       if (aErr) console.error("Activity Fetch Error:", aErr);
       if (pErr) console.error("Policy Fetch Error:", pErr);
@@ -1948,15 +1978,12 @@ export default function Home() {
         else if (safeStatus.includes('written') || safeActivity.includes('written') || safeStatus.includes('bound') || safeActivity.includes('bound') || safeActivity.includes('application')) finalStatus = 'bound';
 
         const finalDateStr = (finalStatus === 'issued' && issuedDateRaw) ? issuedDateRaw.trim() : (dateWrittenRaw || '').trim();
-        const finalDateObj = new Date(finalDateStr || new Date().toISOString());
-        const safeDate = isNaN(finalDateObj.getTime()) ? new Date().toISOString() : finalDateObj.toISOString();
+        const safeDate = (parseImportedDate(finalDateStr) ?? new Date()).toISOString();
 
         // Parse the CSV's own "Written Date" / "Issued Date" columns independently so both
         // survive intact regardless of which one drove the collapsed logged_at above.
-        const parsedWrittenObj = new Date((dateWrittenRaw || '').trim());
-        const parsedWrittenDate = isNaN(parsedWrittenObj.getTime()) ? null : parsedWrittenObj.toISOString();
-        const parsedIssuedObj = new Date((issuedDateRaw || '').trim());
-        const parsedIssuedDate = isNaN(parsedIssuedObj.getTime()) ? null : parsedIssuedObj.toISOString();
+        const parsedWrittenDate = parseImportedDate(dateWrittenRaw)?.toISOString() ?? null;
+        const parsedIssuedDate = parseImportedDate(issuedDateRaw)?.toISOString() ?? null;
 
         const rawLobText = `${lobRaw || ''} ${productRaw || ''}`.toLowerCase().trim();
         let productLine = "Auto"; 
@@ -3033,27 +3060,24 @@ export default function Home() {
     const byMember: Record<string, { ytdQuotes: number; ytdBound: number; r30Quotes: number; r30Bound: number }> = {};
     team.forEach((m) => { byMember[m.id] = { ytdQuotes: 0, ytdBound: 0, r30Quotes: 0, r30Bound: 0 }; });
 
+    // The rolling 30 days cross Jan 1 in early January, so they're counted independently of the YTD check.
     agencyPolicies.forEach((pol: any) => {
       const d = new Date(pol.logged_at);
+      const entry = byMember[pol.user_id];
+      if (entry && d >= r30Start) entry.r30Quotes++;
       if (d < startOfYear) return;
       agencyYtdQuotes++;
-      const entry = byMember[pol.user_id];
-      if (entry) {
-        entry.ytdQuotes++;
-        if (d >= r30Start) entry.r30Quotes++;
-      }
+      if (entry) entry.ytdQuotes++;
     });
 
     agencyPolicies.forEach((pol: any) => {
       if (pol.status !== 'bound' && pol.status !== 'issued') return;
       const d = new Date(pol.bound_at || pol.written_at || pol.logged_at);
+      const entry = byMember[pol.user_id];
+      if (entry && d >= r30Start) entry.r30Bound++;
       if (d < startOfYear) return;
       agencyYtdBound++;
-      const entry = byMember[pol.user_id];
-      if (entry) {
-        entry.ytdBound++;
-        if (d >= r30Start) entry.r30Bound++;
-      }
+      if (entry) entry.ytdBound++;
     });
 
     const memberRates: Record<string, { ytd: number; r30: number; ytdQuotes: number; ytdBound: number; ytdTouches: number; ytdContacts: number }> = {};
@@ -4200,7 +4224,7 @@ export default function Home() {
           peerCreditOptions={peerCreditOptions} logForUserId={logForUserId} setLogForUserId={setLogForUserId}
         />}
 
-        {activeTab === 'agent' && isStrictOwner && <AgentDashboardTab />}
+        {activeTab === 'agent' && isStrictOwner && <AgentDashboardTab globalOfficeId={globalOfficeFilter} />}
 
         {activeTab === 'performance' && !isBookkeeper && <MyPerformanceTab 
           profile={profile} stats={stats} chartData={chartData} agencySettings={agencySettings} 
@@ -4300,7 +4324,7 @@ export default function Home() {
         />
       )}
 
-      <BindCommissionPopup result={bindEstimate} onClose={() => setBindEstimate(null)} />
+      {bindEstimate && <BindCommissionPopup result={bindEstimate} onClose={() => setBindEstimate(null)} />}
 
       {isPivotModalOpen && profile && (
         <PivotModal

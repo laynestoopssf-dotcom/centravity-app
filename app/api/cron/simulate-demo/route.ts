@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "../../../actions/supabaseAdmin";
+import { safeEqual } from "../../../actions/actionSafety";
 
 // =============================================================================
 // GET /api/cron/simulate-demo — daily tick for the Demo Agency.
@@ -17,22 +18,21 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   try {
-    const missingEnvVars: string[] = [];
-    if (!process.env.CRON_SECRET) missingEnvVars.push("CRON_SECRET");
-    if (!process.env.DEMO_AGENCY_ID) missingEnvVars.push("DEMO_AGENCY_ID");
-    if (missingEnvVars.length > 0) {
-      console.error(`[cron/simulate-demo] missing required env var(s) on this deployment: ${missingEnvVars.join(", ")} — refusing to run.`);
-      return NextResponse.json({ error: "Server is misconfigured.", missingEnvVars }, { status: 500 });
-    }
-
-    if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+    // Secret first, in constant time, and fail closed: an unauthenticated caller learns nothing about the deployment.
+    const secret = process.env.CRON_SECRET;
+    if (!secret || !safeEqual(request.headers.get("authorization"), `Bearer ${secret}`)) {
+      if (!secret) console.error("[cron/simulate-demo] CRON_SECRET is not set on this deployment - refusing to run.");
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+    if (!process.env.DEMO_AGENCY_ID) {
+      console.error("[cron/simulate-demo] DEMO_AGENCY_ID is not set on this deployment - refusing to run.");
+      return NextResponse.json({ error: "Server is misconfigured." }, { status: 500 });
     }
 
     const { data, error } = await supabaseAdmin.rpc("demo_refresh_run", { p_agency_id: process.env.DEMO_AGENCY_ID });
     if (error) {
       console.error("[cron/simulate-demo] demo_refresh_run failed", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Demo refresh failed." }, { status: 500 });
     }
 
     console.log("[cron/simulate-demo] refreshed", data);

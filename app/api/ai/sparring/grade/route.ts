@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Type } from "@google/genai";
 import { supabaseAdmin } from "../../../../actions/supabaseAdmin";
+import { activeMember, withinBudget } from "../../../../actions/actionSafety";
 import { getGemini, GEMINI_MODEL } from "../../geminiClient";
 
 // =============================================================================
@@ -23,6 +24,8 @@ export const runtime = "nodejs";
 
 const MAX_MESSAGES = 200;
 const MAX_MESSAGE_LENGTH = 4000;
+// Whole-transcript cap (most recent turns win) so one grade call can't ship ~800k characters.
+const MAX_TRANSCRIPT_CHARS = 40_000;
 
 // Verbatim, exactly as specified - do not reword or add context (e.g.
 // product line) into this string, even though the /api/ai/sparring route's
@@ -57,8 +60,11 @@ export async function POST(request: NextRequest) {
     if (authError || !authData?.user) {
       return NextResponse.json({ error: "Unauthorized: invalid session." }, { status: 401 });
     }
+    if (!(await activeMember(authData.user.id))) {
+      return NextResponse.json({ error: "Your account isn't an active member of an agency." }, { status: 403 });
+    }
 
-    const sanitizedMessages = rawMessages
+    const sanitizedMessages = withinBudget(rawMessages
       .filter(
         (m): m is Required<RawIncomingMessage> =>
           !!m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim().length > 0
@@ -67,7 +73,7 @@ export async function POST(request: NextRequest) {
       .map((m) => ({
         role: m.role === "assistant" ? ("model" as const) : ("user" as const),
         parts: [{ text: m.content.slice(0, MAX_MESSAGE_LENGTH) }],
-      }));
+      })), MAX_TRANSCRIPT_CHARS);
 
     // At least one producer turn is required to grade anything meaningful -
     // an empty or opener-only transcript has no closing ability to assess yet.
@@ -94,6 +100,7 @@ export async function POST(request: NextRequest) {
           required: ["summary", "score"],
         },
         temperature: 0.4,
+        maxOutputTokens: 400,
       },
     });
 
@@ -127,7 +134,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, summary, score });
   } catch (err: unknown) {
     console.error("[api/ai/sparring/grade] failed", err);
-    const message = err instanceof Error ? err.message : "Something went wrong. Please try again in a moment.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong. Please try again in a moment." }, { status: 500 });
   }
 }

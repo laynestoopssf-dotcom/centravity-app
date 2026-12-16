@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appOrigins, sameOriginUrl } from "../../../actions/actionSafety";
 import {
   resolveBillingContext,
   createCheckoutSessionForAgency,
@@ -35,8 +36,9 @@ export async function POST(request: NextRequest) {
     }
 
     const defaults = resolveDefaultRedirectUrls();
-    const successUrl: string | undefined = body?.successUrl || defaults?.successUrl;
-    const cancelUrl: string | undefined = body?.cancelUrl || defaults?.cancelUrl;
+    const origins = [...appOrigins(), request.nextUrl.origin];
+    const successUrl = sameOriginUrl(body?.successUrl, origins, defaults?.successUrl);
+    const cancelUrl = sameOriginUrl(body?.cancelUrl, origins, defaults?.cancelUrl);
 
     if (!successUrl || !cancelUrl) {
       return NextResponse.json(
@@ -61,7 +63,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, url });
   } catch (err: unknown) {
     console.error("[api/stripe/checkout] failed", err);
-    const message = err instanceof Error ? err.message : "Unexpected error starting checkout.";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Couldn't start checkout. Please try again or contact support." }, { status: 500 });
   }
 }

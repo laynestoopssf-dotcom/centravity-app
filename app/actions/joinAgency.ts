@@ -2,6 +2,8 @@
 
 import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin";
 import type { JoinAgencyPayload, JoinAgencyResult } from "./joinAgency.types";
+import { isDemoAgency } from "../../utils/demoAgency";
+import { publicError } from "./actionSafety";
 
 // =============================================================================
 // Server Action: Join Existing Team (invite code)
@@ -63,7 +65,8 @@ export async function joinAgencyWithInviteCode(
       return { success: false, error: "Something went wrong validating that code. Please try again." };
     }
 
-    if (!agency) {
+    // The Demo Agency's id ships in the client bundle, so it can never work as an invite code.
+    if (!agency || isDemoAgency(agency.id as string)) {
       return {
         success: false,
         error: "That invite code doesn't match any agency. Double-check it with your agency admin.",
@@ -162,17 +165,14 @@ export async function joinAgencyWithInviteCode(
         .upsert(baseProfileFields, { onConflict: "id" });
 
       if (retryError) {
-        console.error("[joinAgency] profile upsert retry (no onboarding_completed) failed", retryError);
-        return { success: false, error: retryError.message || "Failed to link your account to that agency." };
+        return { success: false, error: publicError("joinAgency.upsertRetry", retryError, "Failed to link your account to that agency. Please try again.") };
       }
     } else if (profileError) {
-      console.error("[joinAgency] profile upsert failed", profileError);
-      return { success: false, error: profileError.message || "Failed to link your account to that agency." };
+      return { success: false, error: publicError("joinAgency.upsert", profileError, "Failed to link your account to that agency. Please try again.") };
     }
 
     return { success: true, agencyId: agency.id, agencyName: (agency.name as string) || "" };
   } catch (err: any) {
-    console.error("[joinAgency] unexpected error", err);
-    return { success: false, error: err?.message || "Unexpected server error." };
+    return { success: false, error: publicError("joinAgency", err, "Unexpected server error.") };
   }
 }

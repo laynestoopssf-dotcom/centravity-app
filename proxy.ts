@@ -105,13 +105,11 @@ export default async function proxy(request: NextRequest) {
     },
   });
 
-  // TEMPORARY DIAGNOSTIC LOGGING — every branch below logs a single
-  // "[MIDDLEWARE TRACE]" line with the full decision state at that point, so
-  // a persistent redirect loop shows up unambiguously in Vercel's function
-  // logs as a rapidly repeating pattern instead of us having to guess at it
-  // from client-side symptoms alone. Safe to strip once the live loop is
-  // confirmed fixed — it's on every request, so it's chatty by design.
+  // Redirect-loop diagnostics: every branch below can log one "[MIDDLEWARE TRACE]" line with its
+  // decision state (including the user id), so it's opt-in via PROXY_TRACE=1 rather than on every
+  // production request.
   const trace = (fields: Record<string, unknown>) => {
+    if (process.env.PROXY_TRACE !== "1") return;
     console.log("[MIDDLEWARE TRACE]", JSON.stringify({ path: pathname, ...fields }));
   };
 
