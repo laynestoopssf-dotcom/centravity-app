@@ -12,7 +12,8 @@ import AiSupportChat from "../../components/dashboard/AiSupportChat";
 import BetaCompleteModal from "../../components/dashboard/BetaCompleteModal";
 import AnnualPlanBanner from "../../components/dashboard/AnnualPlanBanner";
 import { requestSettingsSection, requestAnnualPlanYear } from "../../utils/settingsDeepLink";
-import { isBetaAccessLocked } from "../../utils/billing";
+import { billingGate, type AgencyBetaFields, type BillingGate } from "../../utils/billing";
+import { confirmCheckoutSession } from "../actions/billing";
 
 // =============================================================================
 // Persistent App Shell for everything under /dashboard.
@@ -87,11 +88,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // gating it on the heavier custom_roles-derived permissions fetch would
   // mean briefly flashing real dashboard content for a locked-out agency
   // while that fetch is still in flight.
-  const [betaLock, setBetaLock] = useState<{ checked: boolean; locked: boolean; isOwner: boolean }>({
+  const [betaLock, setBetaLock] = useState<{ checked: boolean; gate: BillingGate; isOwner: boolean; archived: boolean; officeCount: number }>({
     checked: false,
-    locked: false,
+    gate: { locked: false },
     isOwner: false,
+    archived: false,
+    officeCount: 1,
   });
+  // Return leg of Stripe Checkout (`?checkout=success&session_id=cs_...`): sync right away instead of waiting
+  // on the webhook, so a new trial never lands on the paywall it just paid through.
+  const [confirmingCheckout, setConfirmingCheckout] = useState(false);
+  const [gateRefresh, setGateRefresh] = useState(0);
   // Only ever applies the role-based default ONCE per mount of this layout —
   // this effect re-runs any time `isShellRoute` flips (e.g. Cockpit -> back
   // to /dashboard), and without this guard that would silently snap an owner
@@ -240,61 +247,88 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [isShellRoute, loadShellData]);
 
   // Re-checked on every navigation within /dashboard/* (pathname changes) —
-  // cheap (two single-row selects), and means switching from e.g. Cockpit
+  // cheap (a few single-row selects), and means switching from e.g. Cockpit
   // back to the main dashboard picks up a subscription that just synced in
   // via the Stripe webhook without needing a hard refresh.
   useEffect(() => {
     let mounted = true;
+    const unlocked = { checked: true, gate: { locked: false } as BillingGate, isOwner: false, archived: false, officeCount: 1 };
     (async () => {
       const { data: sessionData } = await supabase.auth.getSession();
       const user = sessionData.session?.user;
       if (!user?.id) {
-        if (mounted) setBetaLock({ checked: true, locked: false, isOwner: false });
+        if (mounted) setBetaLock(unlocked);
         return;
       }
 
       const { data: profileRow, error: profileError } = await supabase
         .from("profiles")
-        .select("role, agency_id")
+        .select("role, agency_id, is_archived")
         .eq("id", user.id)
         .maybeSingle();
 
-      if (profileError || !profileRow?.agency_id) {
-        if (profileError) console.error("[DashboardLayout] beta-lock profile fetch failed", profileError);
-        if (mounted) setBetaLock({ checked: true, locked: false, isOwner: false });
+      // Archived seat: never render the dashboard, end the session.
+      if (profileRow?.is_archived === true) {
+        if (mounted) setBetaLock({ ...unlocked, archived: true });
+        await supabase.auth.signOut({ scope: "local" });
         return;
       }
 
-      const { data: agencyRow, error: agencyError } = await supabase
-        .from("agencies")
-        .select("beta_expires_at, subscription_status")
-        .eq("id", profileRow.agency_id)
-        .maybeSingle();
+      if (profileError || !profileRow?.agency_id) {
+        if (profileError) console.error("[DashboardLayout] beta-lock profile fetch failed", profileError);
+        if (mounted) setBetaLock(unlocked);
+        return;
+      }
+
+      // cohort_tier arrives with migration 20261216020000; before it exists, fall back to the original columns.
+      const readGateRow = (columns: string) =>
+        supabase.from("agencies").select(columns).eq("id", profileRow.agency_id).maybeSingle<AgencyBetaFields>();
+      let { data: agencyRow, error: agencyError } = await readGateRow("beta_expires_at, subscription_status, cohort_tier");
+      if (agencyError) ({ data: agencyRow, error: agencyError } = await readGateRow("beta_expires_at, subscription_status"));
 
       if (agencyError) {
         console.error("[DashboardLayout] beta-lock agency fetch failed", agencyError);
-        if (mounted) setBetaLock({ checked: true, locked: false, isOwner: false });
+        if (mounted) setBetaLock(unlocked);
         return;
       }
 
-      if (mounted) {
-        setBetaLock({
-          checked: true,
-          locked: isBetaAccessLocked(agencyRow),
-          // Deliberately the same narrow, hardcoded 'owner' check as
-          // app/actions/stripeAdmin.ts's resolveBillingContext (no
-          // custom_roles override, no 'admin' inclusion) — this decides who
-          // sees a Subscribe button vs. an "ask your owner" message, and
-          // must match the server's own idea of who's actually allowed to
-          // start checkout.
-          isOwner: profileRow.role === "owner",
-        });
+      let gate = billingGate(agencyRow);
+      // Deliberately the same narrow, hardcoded 'owner' check as
+      // app/actions/stripeAdmin.ts's resolveBillingContext (no
+      // custom_roles override, no 'admin' inclusion) — this decides who
+      // sees a Subscribe button vs. an "ask your owner" message, and
+      // must match the server's own idea of who's actually allowed to
+      // start checkout.
+      const isOwner = profileRow.role === "owner";
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get("session_id");
+      if (gate.locked && isOwner && params.get("checkout") === "success" && sessionId && sessionData.session?.access_token) {
+        if (mounted) setConfirmingCheckout(true);
+        const confirmed = await confirmCheckoutSession({ accessToken: sessionData.session.access_token, sessionId });
+        if (confirmed.success) gate = billingGate({ ...agencyRow, subscription_status: confirmed.status ?? null });
+        if (mounted) setConfirmingCheckout(false);
       }
+
+      let officeCount = 1;
+      if (gate.locked && isOwner) {
+        const { count } = await supabase.from("offices").select("id", { count: "exact", head: true }).eq("agency_id", profileRow.agency_id);
+        officeCount = Math.max(count ?? 1, 1);
+      }
+
+      if (mounted) setBetaLock({ checked: true, gate, isOwner, archived: false, officeCount });
     })();
     return () => {
       mounted = false;
     };
-  }, [pathname]);
+  }, [pathname, gateRefresh]);
+
+  // A finished checkout normally arrives via the webhook within seconds: re-check a few times before settling.
+  useEffect(() => {
+    if (!betaLock.gate.locked || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("checkout") !== "success" || gateRefresh >= 3) return;
+    const timer = window.setTimeout(() => setGateRefresh((n) => n + 1), 3000);
+    return () => window.clearTimeout(timer);
+  }, [betaLock.gate.locked, gateRefresh]);
 
   // Re-resolve shell data on sign-out/sign-in so this doesn't keep showing a
   // stale agency/name (or the chrome at all) after app/dashboard/page.tsx's
@@ -332,10 +366,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Renders nothing extra while `checked` is still false (initial fetch in
   // flight) — same "don't flash a lockout state before we actually know"
   // principle as `!shellData` below.
-  if (betaLock.checked && betaLock.locked) {
+  if (betaLock.archived) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4">
+        <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-800/90 p-8 text-center shadow-2xl shadow-black/40">
+          <h1 className="text-xl font-bold text-white">Access Deactivated</h1>
+          <p className="mt-3 text-sm text-slate-300">Your agency account access has been deactivated. Contact your agency administrator.</p>
+          <a href="/" className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500">
+            Return to Sign In
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (confirmingCheckout || (betaLock.checked && betaLock.gate.locked)) {
     return (
       <DashboardShellContext.Provider value={contextValue}>
-        <BetaCompleteModal isOwner={betaLock.isOwner} />
+        <BetaCompleteModal
+          isOwner={betaLock.isOwner}
+          reason={betaLock.gate.locked ? betaLock.gate.reason : "subscribe"}
+          officeCount={betaLock.officeCount}
+          confirming={confirmingCheckout}
+        />
       </DashboardShellContext.Provider>
     );
   }

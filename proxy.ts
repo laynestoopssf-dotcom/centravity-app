@@ -203,7 +203,7 @@ export default async function proxy(request: NextRequest) {
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("role, onboarding_completed, onboarding_step, agency_id, office_id")
+      .select("role, onboarding_completed, onboarding_step, agency_id, office_id, is_archived")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -214,6 +214,14 @@ export default async function proxy(request: NextRequest) {
       console.error("[Proxy] profile lookup failed", profileError);
       trace({ hasSession: true, userId: user.id, hasProfile: null, profileError: profileError.message, redirectingTo: "(none — fail open)" });
       return response;
+    }
+
+    // Archived seat: end the session here (server-side) and land on the sign-in page's deactivation notice.
+    // app/dashboard/layout.tsx repeats the check client-side for a session that's already open.
+    if (profile?.is_archived === true) {
+      await supabase.auth.signOut({ scope: "local" });
+      trace({ hasSession: true, userId: user.id, archived: true, redirectingTo: "/?deactivated=1" });
+      return redirectTo("/?deactivated=1");
     }
 
     // NOTE: this intentionally does NOT check office_id — a producer with a

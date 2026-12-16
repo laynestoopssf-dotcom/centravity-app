@@ -1,7 +1,19 @@
 import "server-only";
 import Stripe from "stripe";
 import { supabaseAdmin } from "./supabaseAdmin";
-import { publicError } from "./actionSafety";
+import { publicError, sameOriginUrl } from "./actionSafety";
+import type { CheckoutResult, CheckoutRequestBody } from "./billing.types";
+import {
+  buildCheckoutSessionParams,
+  cohortAfterSubscription,
+  extraOfficeCount,
+  LIVE_SUBSCRIPTION_STATUSES,
+  missingPriceEnv,
+  normalizeInterval,
+  readPriceConfig,
+  rejectedClientPrices,
+  type CheckoutOffer,
+} from "../../utils/billingPlans";
 
 // =============================================================================
 // Shared Stripe billing core (server-only). Deliberately NOT marked
@@ -17,6 +29,12 @@ import { publicError } from "./actionSafety";
 // module load time means a missing STRIPE_SECRET_KEY throws before any
 // caller's own try/catch has started, crossing the Server Action/Route
 // Handler boundary uncaught.
+//
+// PRICING: every new Checkout Session is planned by utils/billingPlans.ts from
+// the agency's cohort and the atomic seat reservation
+// (public.reserve_beta2_checkout, migration 20261216020000). The Beta 1.0 $50
+// price is never offered to a new checkout; existing $50 subscriptions keep
+// syncing through syncSubscriptionToAgency below.
 // =============================================================================
 
 let cachedStripe: Stripe | null = null;
@@ -39,51 +57,17 @@ function getStripe(): Stripe {
   return cachedStripe;
 }
 
-// A Price id isn't a secret (Stripe's own Checkout.js embeds these
-// client-side all the time), so NEXT_PUBLIC_STRIPE_PRICE_ID is exactly as
-// safe to read here as a server-only var would be — this just matches
-// whatever name ended up configured in Vercel. STRIPE_PRICE_ID is checked
-// second purely for back-compat with anyone who set the server-only name
-// instead.
-export function getDefaultPriceId(): string {
-  const priceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID || process.env.STRIPE_PRICE_ID || "";
-  if (!priceId) {
-    throw new Error("Billing is misconfigured: missing NEXT_PUBLIC_STRIPE_PRICE_ID.");
-  }
-  return priceId;
-}
-
-// Beta-vs-standard price split for the Beta Conversion Gate
-// (app/api/stripe/create-checkout/route.ts, called from
-// components/dashboard/BetaCompleteModal.tsx). `agencies.is_beta_user` is
-// purely a pricing signal here — it does NOT gate access on its own; see
-// utils/billing.ts's isBetaAccessLocked for the actual lockout condition.
-// Kept as a hard error (not a silent fallback to getDefaultPriceId) so a
-// missing env var surfaces immediately as a loud checkout failure instead of
-// quietly charging every beta agency the standard rate.
-export function getPriceIdForAgency(isBetaUser: boolean): string {
-  const envVarName = isBetaUser ? "NEXT_PUBLIC_STRIPE_BETA_PRICE_ID" : "NEXT_PUBLIC_STRIPE_STANDARD_PRICE_ID";
-  const priceId = process.env[envVarName] || "";
-  if (!priceId) {
-    throw new Error(`Billing is misconfigured: missing ${envVarName}.`);
-  }
-  return priceId;
-}
+/** Seat hold length; always longer than the Checkout Session it guards. */
+export const CHECKOUT_HOLD_MINUTES = 35;
+/** Stripe's minimum Checkout Session lifetime is 30 minutes. */
+export const CHECKOUT_SESSION_SECONDS = 31 * 60;
 
 // Builds default Checkout redirect URLs from NEXT_PUBLIC_APP_URL when a
-// caller doesn't supply its own successUrl/cancelUrl — lets
-// createCheckoutSession be called with nothing but an accessToken (e.g. from
-// a future Settings/Billing button, or for a manual smoke test) without every
-// caller having to independently compute the deployment's own origin.
+// caller doesn't supply its own successUrl/cancelUrl. Settings is a tab
+// inside /dashboard (there is no /dashboard/settings route).
 export function resolveDefaultRedirectUrls(): { successUrl: string; cancelUrl: string } | null {
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
   if (!appUrl) return null;
-  // /dashboard/settings is not a real route — Settings is a tab rendered
-  // inside /dashboard itself (see components/SettingsTab.tsx), so redirect
-  // there instead. The `checkout` query param is inert today (nothing reads
-  // it yet) but is left in place for both the existing Settings/Billing flow
-  // and the new Beta Conversion Gate to build a "welcome back" toast on top
-  // of later without another redirect-URL change.
   return {
     successUrl: `${appUrl}/dashboard?checkout=success`,
     cancelUrl: `${appUrl}/dashboard?checkout=cancelled`,
@@ -97,7 +81,8 @@ export interface BillingContext {
   agencyId: string;
   agencyName: string;
   stripeCustomerId: string | null;
-  isBetaUser: boolean;
+  officeCount: number;
+  openCheckoutSessionId: string | null;
 }
 
 export type BillingContextResult = BillingContext | { ok: false; error: string };
@@ -105,9 +90,8 @@ export type BillingContextResult = BillingContext | { ok: false; error: string }
 // Re-derives the caller's identity + agency from their own session, mirroring
 // the same "never trust a client-supplied id" rule as onboarding.ts's
 // authenticateCaller/getCallerAgencyContext. Shared by both the Server Action
-// and the plain HTTP route so a client can never request a checkout session
-// (or, more importantly, a plan change) on behalf of an agency it doesn't
-// actually own.
+// and the plain HTTP routes so a client can never request a checkout session
+// (or a plan change) on behalf of an agency it doesn't actually own.
 export async function resolveBillingContext(
   accessToken: string | undefined
 ): Promise<BillingContextResult> {
@@ -121,7 +105,7 @@ export async function resolveBillingContext(
 
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("agency_id, role")
+    .select("agency_id, role, is_archived")
     .eq("id", authUser.user.id)
     .maybeSingle();
 
@@ -134,6 +118,10 @@ export async function resolveBillingContext(
     return { ok: false, error: "No agency found for this account yet — finish onboarding first." };
   }
 
+  if (profile.is_archived) {
+    return { ok: false, error: "Your agency account access has been deactivated." };
+  }
+
   // Billing is deliberately owner-only — a producer or manager hitting this
   // (e.g. by guessing the route) must never be able to change the agency's
   // subscription.
@@ -141,9 +129,10 @@ export async function resolveBillingContext(
     return { ok: false, error: "Only the agency owner can manage billing." };
   }
 
+  // "*" so Manage Billing keeps working on a database that predates checkout_session_id (20261216020000).
   const { data: agency, error: agencyError } = await supabaseAdmin
     .from("agencies")
-    .select("id, name, stripe_customer_id, is_beta_user")
+    .select("*")
     .eq("id", profile.agency_id)
     .maybeSingle();
 
@@ -152,6 +141,11 @@ export async function resolveBillingContext(
     return { ok: false, error: agencyError ? publicError("stripeAdmin", agencyError, "Could not load your agency.") : "Agency not found." };
   }
 
+  const { count: officeCount } = await supabaseAdmin
+    .from("offices")
+    .select("id", { count: "exact", head: true })
+    .eq("agency_id", agency.id);
+
   return {
     ok: true,
     ownerId: authUser.user.id,
@@ -159,7 +153,8 @@ export async function resolveBillingContext(
     agencyId: agency.id as string,
     agencyName: (agency.name as string) || "your agency",
     stripeCustomerId: (agency.stripe_customer_id as string) || null,
-    isBetaUser: Boolean(agency.is_beta_user),
+    officeCount: Math.max(officeCount ?? 1, 1),
+    openCheckoutSessionId: (agency.checkout_session_id as string) || null,
   };
 }
 
@@ -203,49 +198,220 @@ export async function ensureStripeCustomer({
   return customer.id;
 }
 
-export async function createCheckoutSessionForAgency({
-  agencyId,
-  agencyName,
-  email,
-  existingCustomerId,
-  priceId,
-  successUrl,
-  cancelUrl,
-}: {
-  agencyId: string;
-  agencyName: string;
-  email: string | null;
-  existingCustomerId: string | null;
-  priceId: string;
-  successUrl: string;
-  cancelUrl: string;
-}): Promise<{ url: string }> {
-  const stripe = getStripe();
-  const customerId = await ensureStripeCustomer({ agencyId, agencyName, email, existingCustomerId });
+const fail = (code: Extract<CheckoutResult, { success: false }>["code"], error: string, status: number) =>
+  ({ result: { success: false, code, error } as CheckoutResult, status });
 
-  const session = await stripe.checkout.sessions.create({
-    mode: "subscription",
-    customer: customerId,
-    line_items: [{ price: priceId, quantity: 1 }],
-    success_url: successUrl,
-    cancel_url: cancelUrl,
-    subscription_data: { metadata: { agency_id: agencyId } },
-    metadata: { agency_id: agencyId },
+/** Stripe substitutes {CHECKOUT_SESSION_ID} itself, so it must stay unencoded. */
+function withSessionId(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`;
+}
+
+async function releaseHold(agencyId: string) {
+  const { error } = await supabaseAdmin.rpc("release_beta2_checkout", { p_agency_id: agencyId, p_session_id: null });
+  if (error) console.error("[stripe] failed to release checkout hold", error);
+}
+
+/**
+ * Starts a Checkout Session for the caller's agency. Beta 2.0 seats are reserved atomically in the database
+ * before Stripe is called; the reservation is released if anything after it fails.
+ */
+export async function startAgencyCheckout(
+  context: BillingContext,
+  input: { billingInterval?: unknown; officeCount?: unknown; successUrl: string; cancelUrl: string }
+): Promise<{ result: CheckoutResult; status: number }> {
+  const { data: reservation, error: reserveError } = await supabaseAdmin.rpc("reserve_beta2_checkout", {
+    p_agency_id: context.agencyId,
+    p_hold_minutes: CHECKOUT_HOLD_MINUTES,
   });
-
-  if (!session.url) {
-    throw new Error("Stripe did not return a checkout URL.");
+  if (reserveError || !reservation) {
+    publicError("stripeAdmin", reserveError, "");
+    return fail("FAILED", "Couldn't start checkout. Please try again or contact support.", 500);
   }
 
-  return { url: session.url };
+  const r = reservation as { offer: string; trial_days: number; require_card_upfront: boolean };
+  if (r.offer === "full") {
+    return fail("COHORT_FULL", "All Beta 2.0 founding spots are claimed. Join the waitlist and we'll reach out when a spot opens.", 409);
+  }
+  if (r.offer === "legacy") {
+    return fail("LEGACY_PLAN", "Your plan is managed by Centravity. Use Manage Billing or contact support to make changes.", 409);
+  }
+  if (r.offer === "subscribed") {
+    return fail("ALREADY_SUBSCRIBED", "Your agency already has a subscription. Use Manage Billing to make changes.", 409);
+  }
+
+  const offer = r.offer as CheckoutOffer;
+  const interval = offer === "retail" ? "month" : normalizeInterval(input.billingInterval);
+  const requestedOffices = Number(input.officeCount);
+  const extraOffices = extraOfficeCount(Math.max(context.officeCount, Number.isFinite(requestedOffices) ? requestedOffices : 0));
+
+  const missing = missingPriceEnv(process.env, offer, interval, extraOffices);
+  if (missing.length || !process.env.STRIPE_SECRET_KEY) {
+    console.error("[stripe] checkout blocked, billing env not configured:", [...missing, ...(process.env.STRIPE_SECRET_KEY ? [] : ["STRIPE_SECRET_KEY"])].join(", "));
+    if (offer === "beta_2") await releaseHold(context.agencyId);
+    return fail("BILLING_NOT_CONFIGURED", "Billing isn't set up yet. Please contact support.", 503);
+  }
+
+  try {
+    const stripe = getStripe();
+    const customerId = await ensureStripeCustomer({
+      agencyId: context.agencyId,
+      agencyName: context.agencyName,
+      email: context.email,
+      existingCustomerId: context.stripeCustomerId,
+    });
+    const session = await stripe.checkout.sessions.create(
+      buildCheckoutSessionParams({
+        offer,
+        interval,
+        extraOffices,
+        trialDays: Number(r.trial_days) || 0,
+        requireCardUpfront: r.require_card_upfront !== false,
+        agencyId: context.agencyId,
+        customerId,
+        successUrl: withSessionId(input.successUrl),
+        cancelUrl: input.cancelUrl,
+        expiresAt: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_SECONDS,
+        prices: readPriceConfig(process.env),
+      })
+    );
+    if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+
+    if (offer === "beta_2") {
+      const { error } = await supabaseAdmin.from("agencies").update({ checkout_session_id: session.id }).eq("id", context.agencyId);
+      if (error) console.error("[stripe] failed to record checkout session on the seat hold", error);
+    }
+    // A second tab's older session must not be able to complete into a duplicate subscription.
+    if (context.openCheckoutSessionId && context.openCheckoutSessionId !== session.id) {
+      await stripe.checkout.sessions.expire(context.openCheckoutSessionId).catch(() => undefined);
+    }
+    return { result: { success: true, url: session.url, offer }, status: 200 };
+  } catch (err) {
+    if (offer === "beta_2") await releaseHold(context.agencyId);
+    publicError("stripeAdmin", err, "");
+    return fail("FAILED", "Couldn't start checkout. Please try again or contact support.", 500);
+  }
+}
+
+/** The whole checkout request path shared by the Server Action and both HTTP routes. */
+export async function handleCheckoutRequest(
+  body: CheckoutRequestBody | null,
+  origins: string[]
+): Promise<{ result: CheckoutResult; status: number }> {
+  const rejected = rejectedClientPrices(body, process.env);
+  if (rejected.length) {
+    console.warn("[stripe] rejected a client-supplied price override");
+    return fail("PRICE_NOT_ALLOWED", "That plan isn't available. Please refresh and try again.", 400);
+  }
+
+  const context = await resolveBillingContext(body?.accessToken);
+  if (!context.ok) return fail("UNAUTHORIZED", context.error, 401);
+
+  const defaults = resolveDefaultRedirectUrls();
+  const successUrl = sameOriginUrl(body?.successUrl, origins, defaults?.successUrl);
+  const cancelUrl = sameOriginUrl(body?.cancelUrl, origins, defaults?.cancelUrl);
+  if (!successUrl || !cancelUrl) {
+    return fail("BAD_REQUEST", "Missing successUrl/cancelUrl and NEXT_PUBLIC_APP_URL is not configured.", 400);
+  }
+
+  return startAgencyCheckout(context, {
+    billingInterval: body?.billingInterval,
+    officeCount: body?.officeCount,
+    successUrl,
+    cancelUrl,
+  });
 }
 
 // Shared by the webhook route to resolve which agencies row a given
-// customer.subscription.* event belongs to — every subscription this app
-// creates carries agency_id in its metadata (see createCheckoutSessionForAgency
-// above), so this never has to fall back to matching on customer id alone.
+// customer.subscription.* event belongs to. Subscriptions created by this app
+// carry agency_id in their metadata; older ones fall back to the customer id.
 export function agencyIdFromSubscription(subscription: Stripe.Subscription): string | null {
   return (subscription.metadata?.agency_id as string) || null;
+}
+
+const customerIdOf = (subscription: Stripe.Subscription): string | null =>
+  typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id ?? null;
+
+/**
+ * Copies the authoritative Subscription onto the agency. Idempotent: callers pass the subscription as it is
+ * right now (retrieved from Stripe), so replays and out-of-order deliveries all converge on the same row.
+ * Beta 1.0 / internal / VIP agencies keep their cohort; Beta 2.0 checkouts lock in beta_2.
+ */
+export async function syncSubscriptionToAgency(subscription: Stripe.Subscription): Promise<void> {
+  let agencyId = agencyIdFromSubscription(subscription);
+  const customerId = customerIdOf(subscription);
+  if (!agencyId && customerId) {
+    const { data } = await supabaseAdmin.from("agencies").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+    agencyId = (data?.id as string) || null;
+  }
+  if (!agencyId) {
+    console.error("[stripe:webhook] subscription has no agency_id metadata or known customer", subscription.id);
+    return;
+  }
+
+  const { data: agency, error: readError } = await supabaseAdmin.from("agencies").select("*").eq("id", agencyId).maybeSingle();
+  if (readError) throw readError;
+  if (!agency) {
+    console.error("[stripe:webhook] agency not found for subscription", subscription.id);
+    return;
+  }
+
+  const live = (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(subscription.status);
+  // An old, dead subscription must never overwrite the agency's current one.
+  if (agency.stripe_subscription_id && agency.stripe_subscription_id !== subscription.id && !live) return;
+
+  const priceIds = subscription.items.data.map((item) => item.price?.id).filter((id): id is string => Boolean(id));
+  const update: Record<string, unknown> = {
+    stripe_subscription_id: subscription.id,
+    subscription_status: subscription.status,
+    plan_id: priceIds[0] || null,
+  };
+
+  // Columns from migration 20261216020000; skipped until it's applied so renewals keep syncing.
+  if ("cohort_tier" in agency) {
+    const tier = cohortAfterSubscription(agency.cohort_tier as string, { metadata: subscription.metadata, priceIds }, process.env);
+    if (tier) update.cohort_tier = tier;
+    if (tier === "beta_2" && live && !agency.cohort_locked_at) update.cohort_locked_at = new Date().toISOString();
+    update.trial_ends_at = subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null;
+    if (live) {
+      update.checkout_reserved_until = null;
+      update.checkout_session_id = null;
+    }
+  }
+
+  const { error } = await supabaseAdmin.from("agencies").update(update).eq("id", agencyId);
+  if (error) throw error;
+}
+
+/** checkout.session.expired: frees the seat that session was holding (only if it's still that session's hold). */
+export async function releaseExpiredCheckout(session: Stripe.Checkout.Session): Promise<void> {
+  const agencyId = (session.metadata?.agency_id as string) || null;
+  const { error } = await supabaseAdmin.rpc("release_beta2_checkout", { p_agency_id: agencyId, p_session_id: session.id });
+  if (error) throw error;
+}
+
+export async function retrieveSubscription(id: string): Promise<Stripe.Subscription> {
+  return getStripe().subscriptions.retrieve(id);
+}
+
+/**
+ * Return leg of Checkout: syncs immediately so the owner isn't left on the paywall waiting for the webhook.
+ * The session must belong to the caller's own agency.
+ */
+export async function confirmAgencyCheckout(context: BillingContext, sessionId: string): Promise<string | null> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
+  if (session.metadata?.agency_id !== context.agencyId || !session.subscription) return null;
+  const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
+  const subscription = await retrieveSubscription(subscriptionId);
+  if (agencyIdFromSubscription(subscription) !== context.agencyId) return null;
+  await syncSubscriptionToAgency(subscription);
+  return subscription.status;
+}
+
+export async function createPortalSession(context: BillingContext, returnUrl: string): Promise<string | null> {
+  if (!context.stripeCustomerId) return null;
+  const session = await getStripe().billingPortal.sessions.create({ customer: context.stripeCustomerId, return_url: returnUrl });
+  return session.url;
 }
 
 export { getStripe };

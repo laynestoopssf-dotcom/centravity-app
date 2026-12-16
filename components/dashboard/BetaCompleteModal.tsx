@@ -3,72 +3,50 @@
 import { useState } from "react";
 import { CreditCard, Loader2, LogOut } from "lucide-react";
 import { supabase } from "../../utils/supabase";
+import type { BillingGate } from "../../utils/billing";
+import StartTrialPanel from "../billing/StartTrialPanel";
+import ManageBillingButton from "../billing/ManageBillingButton";
 
 // =============================================================================
-// Full-screen, non-dismissable "Beta Complete" paywall.
+// Full-screen, non-dismissable billing gate.
 // -----------------------------------------------------------------------------
 // Rendered from app/dashboard/layout.tsx in place of every other route this
 // layout wraps (sidebar, header, page content, AI chat widget — none of it)
-// the moment utils/billing.ts's isBetaAccessLocked returns true for the
-// signed-in user's agency. There is deliberately no close button and no
-// click-outside-to-dismiss: unlike every other modal in this app, this one's
-// entire purpose is to be un-skippable until the agency either subscribes or
-// signs out.
+// the moment utils/billing.ts's billingGate locks the signed-in user's agency.
+// There is deliberately no close button and no click-outside-to-dismiss.
 //
-// Only the agency OWNER can actually start a Stripe Checkout session — see
-// app/actions/stripeAdmin.ts's resolveBillingContext, which hard-rejects any
-// non-owner caller of /api/stripe/create-checkout — so a non-owner teammate
-// sees a "ask your owner" message instead of a Subscribe button they'd only
-// ever see fail.
+//   subscribe      new Beta 2.0 / Retail agency without a subscription: the
+//                  founding offer + "Start Free Trial" (or the waitlist when
+//                  every founding seat is claimed)
+//   payment_issue  past_due / unpaid / paused: Stripe Customer Portal
+//   beta_ended     a legacy beta agency whose beta date passed: billing is
+//                  handled by Centravity (the Beta 1.0 checkout is closed)
+//
+// Only the agency OWNER can start checkout or open the portal — see
+// app/actions/stripeAdmin.ts's resolveBillingContext — so teammates see an
+// "ask your owner" message instead.
 // =============================================================================
 
-export default function BetaCompleteModal({ isOwner }: { isOwner: boolean }) {
-  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+type LockedReason = Extract<BillingGate, { locked: true }>["reason"];
+
+const TITLES: Record<LockedReason, string> = {
+  subscribe: "Activate Your Centravity Account",
+  payment_issue: "Update Your Payment Method",
+  beta_ended: "Your Beta Access Has Ended",
+};
+
+export default function BetaCompleteModal({
+  isOwner,
+  reason = "beta_ended",
+  officeCount = 1,
+  confirming = false,
+}: {
+  isOwner: boolean;
+  reason?: LockedReason;
+  officeCount?: number;
+  confirming?: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
-
-  const handleSubscribe = async () => {
-    if (isStartingCheckout) return;
-    setIsStartingCheckout(true);
-    setError(null);
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const accessToken = session?.access_token;
-      if (!accessToken) {
-        setError("Your session expired — please refresh and sign in again.");
-        return;
-      }
-
-      const res = await fetch("/api/stripe/create-checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accessToken,
-          // Built from window.location.origin (not left to the server's
-          // NEXT_PUBLIC_APP_URL fallback) so this is correct on preview
-          // deployments too — mirrors components/SettingsTab.tsx's
-          // handleSubscribe.
-          successUrl: `${window.location.origin}/dashboard?checkout=success`,
-          cancelUrl: `${window.location.origin}/dashboard?checkout=cancelled`,
-        }),
-      });
-      const result = await res.json().catch(() => null);
-
-      if (!result?.success || !result?.url) {
-        setError(result?.error || "Failed to start checkout. Please try again.");
-        return;
-      }
-
-      // Full navigation to Stripe's own domain — not a Next.js route.
-      window.location.href = result.url;
-    } catch (err: unknown) {
-      console.error("[BetaCompleteModal] handleSubscribe failed", err);
-      setError(err instanceof Error ? err.message : "Failed to start checkout. Please try again.");
-    } finally {
-      setIsStartingCheckout(false);
-    }
-  };
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -77,41 +55,53 @@ export default function BetaCompleteModal({ isOwner }: { isOwner: boolean }) {
 
   return (
     <div className="fixed inset-0 z-[999] bg-gray-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-8 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-          <CreditCard size={26} />
-        </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 mb-2">Your Beta Access Has Ended</h2>
+      <div className="max-h-full max-w-md w-full overflow-y-auto rounded-2xl">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-8 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+            {confirming ? <Loader2 size={26} className="animate-spin" /> : <CreditCard size={26} />}
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 mb-2">{confirming ? "Finalizing Your Trial..." : TITLES[reason]}</h2>
 
-        {isOwner ? (
-          <>
+          {confirming ? (
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Confirming your subscription with Stripe. This only takes a few seconds.</p>
+          ) : !isOwner ? (
             <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
-              Thanks for being one of our beta partners! Subscribe now to keep your dashboard, pipeline, and
-              team exactly as you left them — nothing about your data changes.
+              {reason === "subscribe"
+                ? "Your agency's Centravity subscription hasn't been started yet. Ask your agency owner to start it to unlock the dashboard for the whole team."
+                : reason === "payment_issue"
+                ? "There's a problem with your agency's payment method. Ask your agency owner to update it to restore access for the whole team."
+                : "Your agency's beta access has ended. Ask your agency owner to contact Centravity to restore access for the whole team."}
             </p>
-            {error && <p className="text-sm text-red-600 dark:text-red-400 font-semibold mb-4">{error}</p>}
-            <button
-              onClick={handleSubscribe}
-              disabled={isStartingCheckout}
-              className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-bold transition-colors flex items-center justify-center gap-2 shadow-sm"
-            >
-              {isStartingCheckout ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
-              {isStartingCheckout ? "Redirecting to Checkout..." : "Subscribe Now"}
-            </button>
-          </>
-        ) : (
-          <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
-            Your agency&apos;s beta access has ended. Ask your agency owner to subscribe to restore access for
-            the whole team.
-          </p>
-        )}
+          ) : reason === "subscribe" ? (
+            <>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mb-5">
+                Your dashboard is ready. Start your subscription to unlock it for your whole team.
+              </p>
+              <StartTrialPanel officeCount={officeCount} />
+            </>
+          ) : reason === "payment_issue" ? (
+            <>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
+                Your last payment didn&apos;t go through (or your trial ended without a card on file). Update your payment
+                method to restore access — nothing about your data has changed.
+              </p>
+              {error && <p className="text-sm text-red-600 dark:text-red-400 font-semibold mb-4">{error}</p>}
+              <ManageBillingButton className="w-full" onError={setError} />
+            </>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
+              Thanks for being one of our beta partners! Your founding plan is managed by Centravity — contact
+              support to restore access. Nothing about your data has changed.
+            </p>
+          )}
 
-        <button
-          onClick={handleSignOut}
-          className="mt-4 w-full flex items-center justify-center gap-2 text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 transition-colors"
-        >
-          <LogOut size={14} /> Sign Out
-        </button>
+          <button
+            onClick={handleSignOut}
+            className="mt-4 w-full flex items-center justify-center gap-2 text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-slate-400 transition-colors"
+          >
+            <LogOut size={14} /> Sign Out
+          </button>
+        </div>
       </div>
     </div>
   );

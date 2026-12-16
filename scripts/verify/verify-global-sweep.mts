@@ -239,8 +239,11 @@ for (const f of ["app/api/ai/sparring/route.ts", "app/api/ai/sparring/grade/rout
   const s = src(f);
   ok(/await activeMember\(/.test(s) && (/status: 403/.test(s) || /isn't an active member/.test(s)), `${f}: requires an active agency member`);
 }
+const checkoutCore = src("app/actions/stripeAdmin.ts");
+const checkoutCoreBody = checkoutCore.slice(checkoutCore.indexOf("export async function handleCheckoutRequest"));
 for (const f of ["app/actions/billing.ts", "app/api/stripe/checkout/route.ts", "app/api/stripe/create-checkout/route.ts"]) {
-  ok(/sameOriginUrl\(/.test(src(f)), `${f}: success / cancel URLs pinned to the app's origin`);
+  ok(/sameOriginUrl\(/.test(src(f)) || (/handleCheckoutRequest\(/.test(src(f)) && /sameOriginUrl\(body\?\.successUrl/.test(checkoutCoreBody) && /sameOriginUrl\(body\?\.cancelUrl/.test(checkoutCoreBody)),
+    `${f}: success / cancel URLs pinned to the app's origin`);
 }
 const serverFiles = [...fs.readdirSync(`${APP}/app/actions`).map((f) => `app/actions/${f}`),
   ...["ai/sparring/route.ts", "ai/sparring/grade/route.ts", "ai/deal-autopsy/route.ts", "chat/route.ts", "cron/simulate-demo/route.ts", "stripe/checkout/route.ts", "stripe/create-checkout/route.ts", "stripe/webhook/route.ts"].map((f) => `app/api/${f}`)];

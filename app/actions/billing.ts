@@ -1,71 +1,70 @@
 "use server";
 
+import { createClient } from "@supabase/supabase-js";
 import {
+  confirmAgencyCheckout,
+  createPortalSession,
+  handleCheckoutRequest,
   resolveBillingContext,
-  createCheckoutSessionForAgency,
-  getPriceIdForAgency,
   resolveDefaultRedirectUrls,
 } from "./stripeAdmin";
-import { appOrigins, sameOriginUrl } from "./actionSafety";
+import { appOrigins, publicError, sameOriginUrl } from "./actionSafety";
+import { billingEnvDiagnostics } from "../../utils/billingPlans";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../utils/supabaseEnv";
+import type { BillingDiagnostics, CheckoutRequestBody, CheckoutResult, SimpleResult } from "./billing.types";
 
-export interface CreateCheckoutSessionPayload {
-  accessToken: string;
-  // Optional absolute URLs to send Stripe's own redirect to. If omitted,
-  // falls back to NEXT_PUBLIC_APP_URL (see resolveDefaultRedirectUrls) — pass
-  // these explicitly only when a caller wants Stripe to land the owner
-  // somewhere other than the default post-checkout Settings page (e.g. a
-  // client built from window.location.origin for a preview-deploy-accurate
-  // domain).
-  successUrl?: string;
-  cancelUrl?: string;
+// Called from the dashboard's Settings/Billing UI and the subscription gate when an owner starts their trial or
+// subscribes. Never touches the Stripe secret key from the client — this Server Action is the only thing that
+// does, same boundary as every other privileged action in this app. The offer (Beta 2.0 founding seat, Retail,
+// or the waitlist when the cohort is full) is decided server-side; see stripeAdmin.ts's startAgencyCheckout.
+export async function createCheckoutSession(payload: CheckoutRequestBody): Promise<CheckoutResult> {
+  try {
+    return (await handleCheckoutRequest(payload, appOrigins())).result;
+  } catch (err: unknown) {
+    console.error("[billing] createCheckoutSession failed", err);
+    return { success: false, code: "FAILED", error: "Couldn't start checkout. Please try again or contact support." };
+  }
 }
 
-export interface CreateCheckoutSessionResult {
-  success: boolean;
-  url?: string;
-  error?: string;
-}
-
-// Called from the dashboard's Settings/Billing UI when an owner clicks
-// "Subscribe" / "Upgrade". Never touches the Stripe secret key from the
-// client — this Server Action is the only thing that does, same boundary
-// as every other privileged action in this app.
-export async function createCheckoutSession(
-  payload: CreateCheckoutSessionPayload
-): Promise<CreateCheckoutSessionResult> {
+/** Return leg of Checkout (`?checkout=success&session_id=...`): syncs the subscription right away. */
+export async function confirmCheckoutSession(payload: { accessToken: string; sessionId: string }): Promise<SimpleResult> {
   try {
     const context = await resolveBillingContext(payload.accessToken);
     if (!context.ok) return { success: false, error: context.error };
-
-    const defaults = resolveDefaultRedirectUrls();
-    const origins = appOrigins();
-    const successUrl = sameOriginUrl(payload.successUrl, origins, defaults?.successUrl);
-    const cancelUrl = sameOriginUrl(payload.cancelUrl, origins, defaults?.cancelUrl);
-
-    if (!successUrl || !cancelUrl) {
-      return {
-        success: false,
-        error: "Missing redirect URLs and NEXT_PUBLIC_APP_URL is not configured.",
-      };
-    }
-
-    const { url } = await createCheckoutSessionForAgency({
-      agencyId: context.agencyId,
-      agencyName: context.agencyName,
-      email: context.email,
-      existingCustomerId: context.stripeCustomerId,
-      // Same beta-vs-standard pricing split as the Beta Conversion Gate's
-      // /api/stripe/create-checkout — the Settings/Billing "Subscribe"
-      // button and the paywall modal must never charge two different
-      // prices for the same agency depending on which UI they clicked.
-      priceId: getPriceIdForAgency(context.isBetaUser),
-      successUrl,
-      cancelUrl,
-    });
-
-    return { success: true, url };
+    const status = await confirmAgencyCheckout(context, String(payload.sessionId || ""));
+    return status ? { success: true, status } : { success: false, error: "That checkout session isn't complete yet." };
   } catch (err: unknown) {
-    console.error("[billing] createCheckoutSession failed", err);
-    return { success: false, error: "Couldn't start checkout. Please try again or contact support." };
+    return { success: false, error: publicError("billing", err, "Couldn't confirm your checkout yet. It can take a few seconds.") };
+  }
+}
+
+/** Stripe Customer Portal (update card, switch interval, cancel, invoices). Owner only. */
+export async function createBillingPortalSession(payload: { accessToken: string; returnUrl?: string }): Promise<SimpleResult> {
+  try {
+    const context = await resolveBillingContext(payload.accessToken);
+    if (!context.ok) return { success: false, error: context.error };
+    const fallback = resolveDefaultRedirectUrls()?.cancelUrl.replace("?checkout=cancelled", "");
+    const returnUrl = sameOriginUrl(payload.returnUrl, appOrigins(), fallback);
+    if (!returnUrl) return { success: false, error: "Missing return URL and NEXT_PUBLIC_APP_URL is not configured." };
+    const url = await createPortalSession(context, returnUrl);
+    return url ? { success: true, url } : { success: false, error: "No billing account yet. Start your subscription first." };
+  } catch (err: unknown) {
+    return { success: false, error: publicError("billing", err, "Couldn't open billing management. Please try again or contact support.") };
+  }
+}
+
+/** Which billing env vars are configured (names and booleans only). Super-admins only. */
+export async function getBillingDiagnostics(payload: { accessToken: string }): Promise<{ success: true; diagnostics: BillingDiagnostics } | { success: false; error: string }> {
+  try {
+    if (!payload.accessToken) return { success: false, error: "Unauthorized." };
+    const asCaller = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${payload.accessToken}` } },
+    });
+    const { data: isAdmin, error } = await asCaller.rpc("is_godmode_admin");
+    if (error || isAdmin !== true) return { success: false, error: "Super-admin only." };
+    return { success: true, diagnostics: billingEnvDiagnostics(process.env) };
+  } catch (err: unknown) {
+    return { success: false, error: publicError("billing", err, "Couldn't load billing diagnostics.") };
   }
 }

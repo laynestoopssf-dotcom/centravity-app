@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { supabase } from "../../utils/supabase";
 import { verifyWaitlistInvite } from "../actions/waitlist";
+import FoundingOfferCard from "../../components/billing/FoundingOfferCard";
+import { useBeta2Availability } from "../../components/billing/useBeta2Availability";
+import { currentOffer } from "../../utils/billingPlans";
 import PasswordInput from "../../components/ui/PasswordInput";
 
 // =============================================================================
@@ -44,6 +47,7 @@ function SignupCatcher() {
   const token = (searchParams.get("token") || "").trim();
 
   const [status, setStatus] = useState<CatcherStatus>("checking");
+  const availability = useBeta2Availability();
   const [invite, setInvite] = useState<VerifiedInvite | null>(null);
   const [inviteError, setInviteError] = useState("");
 
@@ -245,6 +249,13 @@ function SignupCatcher() {
             )}
           </button>
         </form>
+
+        {availability && currentOffer(availability) !== "waitlist" && (
+          <div className="mt-8">
+            <FoundingOfferCard availability={availability} interval="month" onDark />
+            <p className="mt-3 text-center text-xs text-slate-400">You&apos;ll start your subscription after setting up your agency.</p>
+          </div>
+        )}
       </div>
     </div>
   );

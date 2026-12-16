@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, agencyIdFromSubscription } from "../../../actions/stripeAdmin";
-import { supabaseAdmin } from "../../../actions/supabaseAdmin";
+import { getStripe, releaseExpiredCheckout, retrieveSubscription, syncSubscriptionToAgency } from "../../../actions/stripeAdmin";
 
 // =============================================================================
 // POST /api/stripe/webhook
@@ -28,34 +27,11 @@ import { supabaseAdmin } from "../../../actions/supabaseAdmin";
 
 export const runtime = "nodejs";
 
-// Keeps `agencies.stripe_subscription_id` / `subscription_status` / `plan_id`
-// in sync from whatever the current, authoritative Subscription object says —
-// the single source of truth both checkout.session.completed (after
-// retrieving the subscription it created) and customer.subscription.updated
-// funnel through, so there's no separate, potentially-drifting copy of this
-// sync logic per event type.
-async function syncSubscriptionToAgency(subscription: Stripe.Subscription) {
-  const agencyId = agencyIdFromSubscription(subscription);
-  if (!agencyId) {
-    console.error("[stripe:webhook] subscription has no agency_id metadata", subscription.id);
-    return;
-  }
-
-  const planId = subscription.items.data[0]?.price?.id || null;
-
-  const { error } = await supabaseAdmin
-    .from("agencies")
-    .update({
-      stripe_subscription_id: subscription.id,
-      subscription_status: subscription.status,
-      plan_id: planId,
-    })
-    .eq("id", agencyId);
-
-  if (error) {
-    console.error("[stripe:webhook] failed to sync subscription to agency", error);
-  }
-}
+// IDEMPOTENCY: every subscription event re-reads the Subscription from Stripe
+// and writes that current state (stripeAdmin.ts's syncSubscriptionToAgency),
+// so a retried, duplicated or out-of-order delivery always converges on the
+// same row. Beta 1.0 subscriptions keep their beta_1 cohort; Beta 2.0
+// checkouts lock in beta_2 and release their seat hold.
 
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
@@ -83,33 +59,24 @@ export async function POST(request: NextRequest) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode === "subscription" && session.subscription) {
-          const stripe = getStripe();
           const subscriptionId =
             typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-          await syncSubscriptionToAgency(subscription);
+          await syncSubscriptionToAgency(await retrieveSubscription(subscriptionId));
         }
+        break;
+      }
+
+      case "checkout.session.expired": {
+        await releaseExpiredCheckout(event.data.object as Stripe.Checkout.Session);
         break;
       }
 
       case "customer.subscription.created":
-      case "customer.subscription.updated": {
-        await syncSubscriptionToAgency(event.data.object as Stripe.Subscription);
-        break;
-      }
-
-      case "customer.subscription.deleted": {
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted":
+      case "customer.subscription.trial_will_end": {
         const subscription = event.data.object as Stripe.Subscription;
-        const agencyId = agencyIdFromSubscription(subscription);
-        if (agencyId) {
-          const { error } = await supabaseAdmin
-            .from("agencies")
-            .update({ subscription_status: "canceled" })
-            .eq("id", agencyId);
-          if (error) {
-            console.error("[stripe:webhook] failed to mark subscription canceled", error);
-          }
-        }
+        await syncSubscriptionToAgency(await retrieveSubscription(subscription.id));
         break;
       }
 

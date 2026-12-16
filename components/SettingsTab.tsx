@@ -4,7 +4,10 @@ import { supabase } from '../utils/supabase';
 import { isOwnerLevelRole } from '../utils/roles';
 import { peerLoggingAvailable } from '../utils/peerLogging';
 import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, type HealthSubType } from '../utils/commissionRates';
-import { createCheckoutSession } from '../app/actions/billing';
+import StartTrialPanel from './billing/StartTrialPanel';
+import ManageBillingButton from './billing/ManageBillingButton';
+import CohortControlCard from './settings/CohortControlCard';
+import { COHORT_LABELS, LIVE_SUBSCRIPTION_STATUSES, type CohortTier } from '../utils/billingPlans';
 import { createTeamInvite, resendTeamInviteEmail } from '../app/actions/teamInvites';
 import type { TeamInviteRole } from '../app/actions/teamInvites.types';
 import { CUSTOM_TARGET_METRICS, CUSTOM_TARGET_PERIODS, getMetricDef, type CustomTargetRow } from '../utils/customTargets';
@@ -175,7 +178,7 @@ export default function SettingsTab({
   const [newProductLine, setNewProductLine] = useState(""); 
   const [newProductParent, setNewProductParent] = useState("Auto"); 
   const [editingPlan, setEditingPlan] = useState<any>(null);
-  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets' | 'annual_plan' | 'ips'>(
+  const [activeSettingsSection, setActiveSettingsSection] = useState<'agency' | 'team' | 'locations' | 'compplans' | 'historical' | 'promotions' | 'roles' | 'commission_rates' | 'conversion_metrics' | 'billing' | 'corporate_targets' | 'annual_plan' | 'ips' | 'platform'>(
     // A one-shot request from outside (the Annual Plan banner) wins over `initialSection`.
     () => (peekSettingsSection() as any) || initialSection || 'agency'
   );
@@ -190,49 +193,23 @@ export default function SettingsTab({
   }, []);
   const [editingCustomTarget, setEditingCustomTarget] = useState<Partial<CustomTargetRow> | null>(null);
   const [customTargetPendingDelete, setCustomTargetPendingDelete] = useState<CustomTargetRow | null>(null);
-  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
-
   // Owner-only mirror of app/actions/stripeAdmin.ts's resolveBillingContext
   // check — this is a UI convenience (hides a button a manager could never
   // successfully use), not the actual security boundary, which is enforced
   // server-side regardless of what this renders.
   const canManageBilling = profile?.role === 'owner';
 
-  const handleSubscribe = async () => {
-    if (isStartingCheckout) return;
-    setIsStartingCheckout(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const accessToken = session?.access_token;
-      if (!accessToken) {
-        showToast('Your session expired — please refresh and try again.', 'error');
-        return;
-      }
-
-      const result = await createCheckoutSession({
-        accessToken,
-        // Built from window.location.origin (not left to the server's
-        // NEXT_PUBLIC_APP_URL fallback) so this is correct on preview
-        // deployments too, not just the canonical production domain.
-        successUrl: `${window.location.origin}/dashboard?checkout=success`,
-        cancelUrl: `${window.location.origin}/dashboard?checkout=cancelled`,
-      });
-
-      if (!result.success || !result.url) {
-        showToast(result.error || 'Failed to start checkout. Please try again.', 'error');
-        return;
-      }
-
-      // Full navigation to Stripe's own domain — not a Next.js route, so
-      // window.location.href (not router.push) is correct here.
-      window.location.href = result.url;
-    } catch (err: any) {
-      console.error('[billing] handleSubscribe failed', err);
-      showToast(err?.message || 'Failed to start checkout. Please try again.', 'error');
-    } finally {
-      setIsStartingCheckout(false);
-    }
-  };
+  // Platform Admin (Beta 2.0 cohort controls) is shown to super-admins only; every RPC behind it re-checks.
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    supabase.rpc('is_godmode_admin').then(({ data }) => {
+      if (active) setIsPlatformAdmin(data === true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [importMode, setImportMode] = useState<'ytd' | 'matrix' | 'csv'>('ytd');
   const [csvFile, setCsvFile] = useState<File | null>(null);
 
@@ -773,6 +750,9 @@ export default function SettingsTab({
         <button onClick={() => setActiveSettingsSection('ips')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'ips' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Briefcase size={16}/> IPS &amp; Securities</button>
         <button onClick={() => setActiveSettingsSection('locations')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'locations' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><MapPin size={16}/> Office Locations</button>
         <button onClick={() => setActiveSettingsSection('historical')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'historical' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><DownloadCloud size={16}/> Manage Historical Data</button>
+        {isPlatformAdmin && (
+          <button onClick={() => setActiveSettingsSection('platform')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'platform' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><Sparkles size={16}/> Platform Admin</button>
+        )}
         {canManageBilling && (
           <button onClick={() => setActiveSettingsSection('billing')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeSettingsSection === 'billing' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100'}`}><CreditCard size={16}/> Billing</button>
         )}
@@ -2931,6 +2911,13 @@ export default function SettingsTab({
         </div>
       )}
 
+      {/* --- SECTION: PLATFORM ADMIN (super-admin only) --- */}
+      {activeSettingsSection === 'platform' && isPlatformAdmin && (
+        <div className="space-y-6 animate-in fade-in duration-200 max-w-4xl">
+          <CohortControlCard showToast={showToast} />
+        </div>
+      )}
+
       {/* --- SECTION: BILLING & SUBSCRIPTION --- */}
       {activeSettingsSection === 'billing' && canManageBilling && (
         <div className="space-y-6 animate-in fade-in duration-200 max-w-3xl">
@@ -2944,50 +2931,69 @@ export default function SettingsTab({
             </div>
 
             <div className="p-6 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-2">Current Status</p>
-                  <SubscriptionStatusBadge status={agencySettings?.subscription_status} />
-                </div>
+              {(() => {
+                const status: string | null = agencySettings?.subscription_status ?? null;
+                const tier = agencySettings?.cohort_tier as CohortTier | undefined;
+                const hasLiveSubscription = (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(status || '');
+                const legacyTier = tier === 'internal' || tier === 'beta_1' || tier === 'vip_comp';
+                const trialEnds = status === 'trialing' && agencySettings?.trial_ends_at ? new Date(agencySettings.trial_ends_at) : null;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-end gap-6">
+                        <div>
+                          <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-2">Current Status</p>
+                          <SubscriptionStatusBadge status={status} />
+                        </div>
+                        {tier && (
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-2">Plan</p>
+                            <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{COHORT_LABELS[tier] ?? tier}</p>
+                          </div>
+                        )}
+                        {trialEnds && (
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-2">Free Trial Ends</p>
+                            <p className="text-sm font-bold text-blue-700 dark:text-blue-300">{trialEnds.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                          </div>
+                        )}
+                      </div>
+                      {(hasLiveSubscription || (legacyTier && agencySettings?.stripe_customer_id)) && (
+                        <ManageBillingButton onError={(message) => showToast(message, 'error')} />
+                      )}
+                    </div>
 
-                {(() => {
-                  const status = agencySettings?.subscription_status;
-                  const isActiveOrTrialing = status === 'active' || status === 'trialing';
-                  const label = isStartingCheckout
-                    ? 'Redirecting to Checkout...'
-                    : isActiveOrTrialing
-                    ? 'Subscription Active'
-                    : status === 'past_due' || status === 'unpaid' || status === 'incomplete'
-                    ? 'Update Payment'
-                    : 'Subscribe Now';
+                    {agencySettings?.plan_id && (
+                      <p className="text-xs text-gray-400 dark:text-slate-400">
+                        Price: <span className="font-mono text-gray-500 dark:text-slate-400">{agencySettings.plan_id}</span>
+                      </p>
+                    )}
 
-                  return (
-                    <button
-                      onClick={handleSubscribe}
-                      disabled={isStartingCheckout || isActiveOrTrialing}
-                      className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-bold transition-colors flex items-center gap-2 shadow-sm whitespace-nowrap"
-                    >
-                      {isStartingCheckout ? <RefreshCw size={18} className="animate-spin" /> : <CreditCard size={18} />}
-                      {label}
-                    </button>
-                  );
-                })()}
-              </div>
+                    {!hasLiveSubscription && !legacyTier && (
+                      <StartTrialPanel officeCount={Math.max(offices?.length || 1, 1)} />
+                    )}
 
-              {agencySettings?.plan_id && (
-                <p className="text-xs text-gray-400 dark:text-slate-400">
-                  Plan: <span className="font-mono text-gray-500 dark:text-slate-400">{agencySettings.plan_id}</span>
-                </p>
-              )}
+                    {!hasLiveSubscription && legacyTier && (
+                      <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
+                        <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                        <p className="text-sm text-blue-900 dark:text-blue-300">
+                          Your {COHORT_LABELS[tier!]} plan is managed by Centravity. Contact support for any billing changes.
+                        </p>
+                      </div>
+                    )}
 
-              <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
-                <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-                <p className="text-sm text-blue-900 dark:text-blue-300">
-                  Clicking Subscribe redirects you to a secure Stripe Checkout page. Your subscription status
-                  above updates automatically once payment completes — no need to refresh manually, though it
-                  may take a few seconds for Stripe&apos;s webhook to sync back.
-                </p>
-              </div>
+                    {hasLiveSubscription && (
+                      <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
+                        <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                        <p className="text-sm text-blue-900 dark:text-blue-300">
+                          Manage Billing opens Stripe&apos;s secure billing portal to update your card, switch monthly / annual,
+                          download invoices or cancel. Changes sync back here automatically within a few seconds.
+                        </p>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

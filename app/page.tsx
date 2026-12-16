@@ -6,6 +6,9 @@ import { supabase } from "../utils/supabase";
 import { joinAgencyWithInviteCode } from "./actions/joinAgency";
 import { joinWaitlist } from "./actions/waitlist";
 import PasswordInput from "../components/ui/PasswordInput";
+import FoundingOfferCard from "../components/billing/FoundingOfferCard";
+import { useBeta2Availability } from "../components/billing/useBeta2Availability";
+import { currentOffer } from "../utils/billingPlans";
 
 // =============================================================================
 // "/" — standard login / signup page ONLY.
@@ -35,6 +38,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [forgotSent, setForgotSent] = useState(false);
+  // Set by proxy.ts / app/dashboard/layout.tsx after signing out an archived seat (`/?deactivated=1`).
+  const [deactivated, setDeactivated] = useState(false);
+  const availability = useBeta2Availability();
+  const signupOffer = currentOffer(availability);
   // New-agency registration is paused — the "Create Agency" tab (still shown
   // so existing users know the option exists) is replaced with a simple
   // waitlist capture instead of the real signup form. See handleJoinWaitlist
@@ -63,6 +70,17 @@ export default function LoginPage() {
     const stuckTimer = setTimeout(() => {
       if (mounted) setCheckingSession(false);
     }, 4000);
+
+    if (new URLSearchParams(window.location.search).get("deactivated") === "1") {
+      setDeactivated(true);
+      clearTimeout(stuckTimer);
+      supabase.auth.signOut({ scope: "local" }).finally(() => {
+        if (mounted) setCheckingSession(false);
+      });
+      return () => {
+        mounted = false;
+      };
+    }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!mounted) return;
@@ -300,6 +318,12 @@ export default function LoginPage() {
         </div>
         )}
 
+        {deactivated && (
+          <div role="alert" className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Your agency account access has been deactivated. Contact your agency administrator.
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -469,14 +493,26 @@ export default function LoginPage() {
             </div>
           ) : (
             <div>
-              <div className="mb-6 text-center">
-                <h2 className="text-lg font-bold text-white">
-                  Centravity is currently at capacity for new agencies.
-                </h2>
-                <p className="mt-2 text-sm text-slate-400">
-                  Join the waitlist and we&apos;ll email you the moment a spot opens up.
-                </p>
-              </div>
+              {availability && signupOffer !== "waitlist" ? (
+                <div className="mb-6 space-y-4">
+                  <div className="text-center">
+                    <h2 className="text-lg font-bold text-white">
+                      {signupOffer === "beta_2" ? "Claim a Beta 2.0 founding spot" : "Bring Centravity to your agency"}
+                    </h2>
+                    <p className="mt-2 text-sm text-slate-400">Request your invite and we&apos;ll email your signup link.</p>
+                  </div>
+                  <FoundingOfferCard availability={availability} interval="month" onDark />
+                </div>
+              ) : (
+                <div className="mb-6 text-center">
+                  <h2 className="text-lg font-bold text-white">
+                    Centravity is currently at capacity for new agencies.
+                  </h2>
+                  <p className="mt-2 text-sm text-slate-400">
+                    Join the waitlist and we&apos;ll email you the moment a spot opens up.
+                  </p>
+                </div>
+              )}
 
               {waitlistError && (
                 <div
