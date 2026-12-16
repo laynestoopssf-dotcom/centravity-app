@@ -5,6 +5,7 @@ import { isOwnerLevelRole } from '../utils/roles';
 import { peerLoggingAvailable } from '../utils/peerLogging';
 import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, type HealthSubType } from '../utils/commissionRates';
 import StartTrialPanel from './billing/StartTrialPanel';
+import Beta1ConvertPanel from './billing/Beta1ConvertPanel';
 import ManageBillingButton from './billing/ManageBillingButton';
 import CohortControlCard from './settings/CohortControlCard';
 import { COHORT_LABELS, LIVE_SUBSCRIPTION_STATUSES, type CohortTier } from '../utils/billingPlans';
@@ -2973,7 +2974,11 @@ export default function SettingsTab({
                       <StartTrialPanel officeCount={Math.max(offices?.length || 1, 1)} />
                     )}
 
-                    {!hasLiveSubscription && legacyTier && (
+                    {!hasLiveSubscription && tier === 'beta_1' && (
+                      <Beta1ConvertPanel officeCount={Math.max(offices?.length || 1, 1)} betaExpiresAt={agencySettings?.beta_expires_at ?? null} />
+                    )}
+
+                    {!hasLiveSubscription && legacyTier && tier !== 'beta_1' && (
                       <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
                         <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                         <p className="text-sm text-blue-900 dark:text-blue-300">

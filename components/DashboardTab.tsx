@@ -270,6 +270,7 @@ export default function DashboardTab({
   // card; falls back to this one profile's own commissionData.total when a
   // single producer is selected (or teamCommissions hasn't resolved yet) so
   // the card never silently shows $0 for someone with real numbers.
+  // Earned only (issued + bonuses): Pending Commission is never part of this month's earnings.
   // Owner/admin production skews a "team" average - it's tracked in its own Owner Production
   // bucket instead (estimatedOwnerCommission just below, with matching splits in
   // CommissionTab.tsx and the roster/leaderboards in app/dashboard/page.tsx) rather than being
@@ -292,21 +293,21 @@ export default function DashboardTab({
       return Object.entries(teamCommissions).reduce((sum: number, [memberId, m]: [string, any]) => {
         const member = (team || []).find((t: any) => t.id === memberId);
         if (member && isOwnerLevelRole(member.role)) return sum;
-        return sum + (Number(m?.total) || 0);
+        return sum + (Number(m?.earnedTotal) || 0);
       }, 0);
     }
-    return isOwnerLevelRole(fallbackTargetRole) ? 0 : (Number(commissionData?.total) || 0);
+    return isOwnerLevelRole(fallbackTargetRole) ? 0 : (Number(commissionData?.earnedTotal) || 0);
   }, [teamCommissions, commissionData, team, profile, selectedProducer, fallbackTargetRole]);
 
   const estimatedOwnerCommission = useMemo(() => {
     if (teamCommissions) {
       return Object.entries(teamCommissions).reduce((sum: number, [memberId, m]: [string, any]) => {
         const member = (team || []).find((t: any) => t.id === memberId);
-        if (member && isOwnerLevelRole(member.role)) return sum + (Number(m?.total) || 0);
+        if (member && isOwnerLevelRole(member.role)) return sum + (Number(m?.earnedTotal) || 0);
         return sum;
       }, 0);
     }
-    return isOwnerLevelRole(fallbackTargetRole) ? (Number(commissionData?.total) || 0) : 0;
+    return isOwnerLevelRole(fallbackTargetRole) ? (Number(commissionData?.earnedTotal) || 0) : 0;
   }, [teamCommissions, commissionData, team, profile, selectedProducer, fallbackTargetRole]);
 
   // Production Roster: groups the selected date window's bound/issued policies by team member,

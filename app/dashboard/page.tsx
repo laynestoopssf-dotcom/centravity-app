@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../utils/supabase";
 import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
-import { activeTierLabel, calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
+import { activeTierLabel, calculateCommission, filterCommissionFeed, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
 import { customTargetProgressFrom, enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
 import { parseImportedDate, resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
@@ -233,7 +233,8 @@ export default function Home() {
   const [archivedTeam, setArchivedTeam] = useState<Profile[]>([]);
   const [teamInvites, setTeamInvites] = useState<any[]>([]);
   // monthPolicies = PRODUCTION feed for the viewed month (dated by bound_at - when the work happened).
-  // commissionPolicies = COMMISSION feed (status 'issued' AND issued_at in the viewed month). They are
+  // commissionPolicies = COMMISSION feed (status 'issued' AND issued_at in the viewed month, plus
+  // every still-'bound' policy for Pending Commission - see isCommissionPending). They are
   // deliberately separate: a policy bound in August and issued in September is August production
   // and September commission. Never feed one into the other's math.
   const [monthPolicies, setMonthPolicies] = useState<any[]>([]);
@@ -702,13 +703,13 @@ export default function Home() {
       return q;
     };
     // PRODUCTION vs. COMMISSION feeds are separate queries - see the note above setMonthPolicies.
+    // The commission feed is every policy issued in the viewed month (Earned) plus every policy
+    // still awaiting issue (Pending - issued_at is NULL until issue, so it can't be date-filtered).
     const loadIssued = () => {
       let q = supabase.from('policies')
         .select(DASHBOARD_ISSUED_POLICY_COLUMNS)
         .eq('agency_id', agencyId)
-        .eq('status', 'issued')
-        .gte('issued_at', firstDayOfMonth.toISOString())
-        .lt('issued_at', nextMonthStart.toISOString())
+        .or(`status.eq.bound,and(status.eq.issued,issued_at.gte."${firstDayOfMonth.toISOString()}",issued_at.lt."${nextMonthStart.toISOString()}")`)
         .limit(100000);
       if (officeMemberIds) q = q.in('user_id', officeMemberIds);
       return q;
@@ -768,14 +769,15 @@ export default function Home() {
     //     teamCommissions, CommissionTab's statement). A policy is on a month's statement only if
     //     status = 'issued' AND issued_at falls in that month. bound_at / logged_at never decide
     //     commission eligibility - see isCommissionEligible in utils/commissionMath.ts, which the
-    //     engine also re-applies itself. Fetched with its own query (not carved out of `policies`
+    //     engine also re-applies itself. Still-'bound' rows ride along for Pending Commission only
+    //     (isCommissionPending) and never reach the statement or the payout totals. Fetched with its own query (not carved out of `policies`
     //     above) so a policy bound long ago but issued this month is never missed by the
     //     logged_at-based production fetch window.
     const productionAnchorDate = (p: { bound_at?: string | null; written_at?: string | null; logged_at: string }) =>
       p.bound_at || p.written_at || p.logged_at;
     // A failed load keeps the last good rows on screen instead of replacing them with nothing.
     if (!policiesError) setMonthPolicies(policies?.filter(p => isSameMonth(new Date(productionAnchorDate(p)), targetDate)) || []);
-    if (!issuedError) setCommissionPolicies(filterCommissionEligiblePolicies(issuedRows || [], targetDate));
+    if (!issuedError) setCommissionPolicies(filterCommissionFeed(issuedRows || [], targetDate));
 
     if (!bonusesError) {
       let validBonuses = fetchedBonuses?.filter(b => isSameMonth(new Date(b.logged_at), targetDate)) || [];
@@ -3238,11 +3240,11 @@ export default function Home() {
     const manualBonusTotal = manualBonuses.reduce((acc, curr) => acc + Number(curr.amount), 0);
 
     if (!activeProfile?.comp_plan_id || compPlans.length === 0) {
-      return { total: manualBonusTotal, issuedComm: 0, pipelineComm: 0, bonusTotal: manualBonusTotal, isLocked: false, planName: null, thresholds: null, flatBonuses: [], acceleratorBreakdown: {}, appliedBumps: {} };
+      return { total: manualBonusTotal, earnedTotal: manualBonusTotal, issuedComm: 0, pipelineComm: 0, pendingApps: 0, pendingPremium: 0, pendingExcludedApps: 0, bonusTotal: manualBonusTotal, isLocked: false, planName: null, thresholds: null, flatBonuses: [], acceleratorBreakdown: {}, appliedBumps: {} };
     }
     
     const plan = compPlans.find(p => p.id === activeProfile.comp_plan_id);
-    if (!plan) return { total: manualBonusTotal, issuedComm: 0, pipelineComm: 0, bonusTotal: manualBonusTotal, isLocked: false, planName: null, thresholds: null, flatBonuses: [], acceleratorBreakdown: {}, appliedBumps: {} };
+    if (!plan) return { total: manualBonusTotal, earnedTotal: manualBonusTotal, issuedComm: 0, pipelineComm: 0, pendingApps: 0, pendingPremium: 0, pendingExcludedApps: 0, bonusTotal: manualBonusTotal, isLocked: false, planName: null, thresholds: null, flatBonuses: [], acceleratorBreakdown: {}, appliedBumps: {} };
 
     // Real math (retroactive tiers, additive stacking, renewal exclusion, Financial Services =
     // Life+Health) lives in utils/commissionMath.ts - shared with the teamCommissions loop below so
@@ -3306,13 +3308,13 @@ export default function Home() {
       const manualBonusTotal = mBonuses.reduce((acc, curr) => acc + Number(curr.amount), 0);
 
       if (!member.comp_plan_id || compPlans.length === 0) {
-          result[member.id] = { total: manualBonusTotal, issuedComm: 0, pipelineComm: 0, bonusTotal: manualBonusTotal, isLocked: false };
+          result[member.id] = { total: manualBonusTotal, earnedTotal: manualBonusTotal, issuedComm: 0, pipelineComm: 0, pendingApps: 0, pendingPremium: 0, pendingExcludedApps: 0, bonusTotal: manualBonusTotal, isLocked: false };
           return;
       }
 
       const plan = compPlans.find(p => p.id === member.comp_plan_id);
       if (!plan) {
-          result[member.id] = { total: manualBonusTotal, issuedComm: 0, pipelineComm: 0, bonusTotal: manualBonusTotal, isLocked: false };
+          result[member.id] = { total: manualBonusTotal, earnedTotal: manualBonusTotal, issuedComm: 0, pipelineComm: 0, pendingApps: 0, pendingPremium: 0, pendingExcludedApps: 0, bonusTotal: manualBonusTotal, isLocked: false };
           return;
       }
 

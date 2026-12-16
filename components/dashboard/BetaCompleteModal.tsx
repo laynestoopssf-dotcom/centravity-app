@@ -5,6 +5,7 @@ import { CreditCard, Loader2, LogOut } from "lucide-react";
 import { supabase } from "../../utils/supabase";
 import type { BillingGate } from "../../utils/billing";
 import StartTrialPanel from "../billing/StartTrialPanel";
+import Beta1ConvertPanel from "../billing/Beta1ConvertPanel";
 import ManageBillingButton from "../billing/ManageBillingButton";
 
 // =============================================================================
@@ -19,8 +20,9 @@ import ManageBillingButton from "../billing/ManageBillingButton";
 //                  founding offer + "Start Free Trial" (or the waitlist when
 //                  every founding seat is claimed)
 //   payment_issue  past_due / unpaid / paused: Stripe Customer Portal
-//   beta_ended     a legacy beta agency whose beta date passed: billing is
-//                  handled by Centravity (the Beta 1.0 checkout is closed)
+//   beta_ended     a legacy beta agency whose beta date passed: a Beta 1.0
+//                  (beta_1) owner can start their $50/mo plan; internal /
+//                  VIP agencies are handled by Centravity
 //
 // Only the agency OWNER can start checkout or open the portal — see
 // app/actions/stripeAdmin.ts's resolveBillingContext — so teammates see an
@@ -39,11 +41,13 @@ export default function BetaCompleteModal({
   isOwner,
   reason = "beta_ended",
   officeCount = 1,
+  cohortTier = null,
   confirming = false,
 }: {
   isOwner: boolean;
   reason?: LockedReason;
   officeCount?: number;
+  cohortTier?: string | null;
   confirming?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +91,14 @@ export default function BetaCompleteModal({
               </p>
               {error && <p className="text-sm text-red-600 dark:text-red-400 font-semibold mb-4">{error}</p>}
               <ManageBillingButton className="w-full" onError={setError} />
+            </>
+          ) : cohortTier === "beta_1" ? (
+            <>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mb-5">
+                Thanks for being one of our beta partners! Start your founding plan to unlock the dashboard for your
+                whole team — nothing about your data has changed.
+              </p>
+              <Beta1ConvertPanel officeCount={officeCount} />
             </>
           ) : (
             <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">

@@ -33,7 +33,8 @@ import {
 // PRICING: every new Checkout Session is planned by utils/billingPlans.ts from
 // the agency's cohort and the atomic seat reservation
 // (public.reserve_beta2_checkout, migration 20261216020000). The Beta 1.0 $50
-// price is never offered to a new checkout; existing $50 subscriptions keep
+// price is only ever offered to an agency whose stored cohort_tier is beta_1
+// (checked in the database and again here); existing $50 subscriptions keep
 // syncing through syncSubscriptionToAgency below.
 // =============================================================================
 
@@ -83,6 +84,8 @@ export interface BillingContext {
   stripeCustomerId: string | null;
   officeCount: number;
   openCheckoutSessionId: string | null;
+  cohortTier: string | null;
+  betaExpiresAt: string | null;
 }
 
 export type BillingContextResult = BillingContext | { ok: false; error: string };
@@ -155,6 +158,8 @@ export async function resolveBillingContext(
     stripeCustomerId: (agency.stripe_customer_id as string) || null,
     officeCount: Math.max(officeCount ?? 1, 1),
     openCheckoutSessionId: (agency.checkout_session_id as string) || null,
+    cohortTier: (agency.cohort_tier as string) || null,
+    betaExpiresAt: (agency.beta_expires_at as string) || null,
   };
 }
 
@@ -206,6 +211,12 @@ function withSessionId(url: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`;
 }
 
+/** Stripe needs a trial_end at least 48 hours out; a beta window ending sooner (or never set) bills right away. */
+export function beta1TrialEnd(betaExpiresAt: string | null, now = Date.now()): number | null {
+  const ends = betaExpiresAt ? Date.parse(betaExpiresAt) : NaN;
+  return Number.isFinite(ends) && ends > now + 48 * 3600 * 1000 ? Math.floor(ends / 1000) : null;
+}
+
 async function releaseHold(agencyId: string) {
   const { error } = await supabaseAdmin.rpc("release_beta2_checkout", { p_agency_id: agencyId, p_session_id: null });
   if (error) console.error("[stripe] failed to release checkout hold", error);
@@ -232,7 +243,7 @@ export async function startAgencyCheckout(
   if (r.offer === "full") {
     return fail("COHORT_FULL", "All Beta 2.0 founding spots are claimed. Join the waitlist and we'll reach out when a spot opens.", 409);
   }
-  if (r.offer === "legacy") {
+  if (r.offer === "legacy" || (r.offer === "beta_1" && context.cohortTier !== "beta_1")) {
     return fail("LEGACY_PLAN", "Your plan is managed by Centravity. Use Manage Billing or contact support to make changes.", 409);
   }
   if (r.offer === "subscribed") {
@@ -240,7 +251,7 @@ export async function startAgencyCheckout(
   }
 
   const offer = r.offer as CheckoutOffer;
-  const interval = offer === "retail" ? "month" : normalizeInterval(input.billingInterval);
+  const interval = offer === "beta_2" ? normalizeInterval(input.billingInterval) : "month";
   const requestedOffices = Number(input.officeCount);
   const extraOffices = extraOfficeCount(Math.max(context.officeCount, Number.isFinite(requestedOffices) ? requestedOffices : 0));
 
@@ -271,12 +282,13 @@ export async function startAgencyCheckout(
         successUrl: withSessionId(input.successUrl),
         cancelUrl: input.cancelUrl,
         expiresAt: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_SECONDS,
+        trialEnd: offer === "beta_1" ? beta1TrialEnd(context.betaExpiresAt) : null,
         prices: readPriceConfig(process.env),
       })
     );
     if (!session.url) throw new Error("Stripe did not return a checkout URL.");
 
-    if (offer === "beta_2") {
+    if (offer === "beta_2" || offer === "beta_1") {
       const { error } = await supabaseAdmin.from("agencies").update({ checkout_session_id: session.id }).eq("id", context.agencyId);
       if (error) console.error("[stripe] failed to record checkout session on the seat hold", error);
     }

@@ -46,6 +46,10 @@ export interface CommissionPolicyRow {
    * production dates and deliberately play no part in commission.)
    */
   issued_at?: string | null;
+  /** Production dates - read only by isCommissionPending, never by earned commission. */
+  bound_at?: string | null;
+  written_at?: string | null;
+  logged_at?: string | null;
 }
 
 /**
@@ -72,6 +76,56 @@ export function filterCommissionEligiblePolicies<T extends CommissionPolicyRow>(
   targetMonth: Date
 ): T[] {
   return (policies || []).filter((p) => isCommissionEligible(p, targetMonth));
+}
+
+/** Pending Commission only looks back this far: older unissued binds are counted as excluded, not priced. */
+export const PENDING_MAX_AGE_DAYS = 90;
+
+/** What "90 days" is measured back from: now while viewing the current (or a future) month, else that month's last instant. */
+export function pendingReferenceDate(targetMonth: Date, asOf: Date = new Date()): Date {
+  const monthEnd = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 1);
+  return asOf < monthEnd ? asOf : new Date(monthEnd.getTime() - 1);
+}
+
+/**
+ * PENDING COMMISSION - a policy still awaiting issue: status 'bound', with a production date (bound_at, else
+ * written_at, else logged_at) on or before the end of `targetMonth`. issued_at is never consulted (it's NULL
+ * until issue), so a bind from an earlier month keeps showing as Pending in later months until it issues.
+ * 'pending' when its latest activity (the later of logged_at / bound_at) is within PENDING_MAX_AGE_DAYS of
+ * pendingReferenceDate; 'stale' when older (counted as excluded, never priced); undated rows stay 'pending'.
+ * Pending is priced but never paid: it's excluded from the itemized statement, Total Estimated Payout and every
+ * unlock/tier metric.
+ */
+export function commissionPendingState(
+  pol: Pick<CommissionPolicyRow, "status" | "bound_at" | "written_at" | "logged_at">,
+  targetMonth: Date,
+  asOf: Date = new Date()
+): "pending" | "stale" | null {
+  if (pol.status !== "bound") return null;
+  const produced = new Date(pol.bound_at || pol.written_at || pol.logged_at || "");
+  if (!Number.isNaN(produced.getTime()) && produced >= new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 1)) return null;
+  const activity = [pol.logged_at, pol.bound_at].map((d) => (d ? Date.parse(d) : NaN)).filter((t) => Number.isFinite(t));
+  if (activity.length === 0) return "pending";
+  const cutoff = new Date(pendingReferenceDate(targetMonth, asOf));
+  cutoff.setDate(cutoff.getDate() - PENDING_MAX_AGE_DAYS);
+  return Math.max(...activity) >= cutoff.getTime() ? "pending" : "stale";
+}
+
+export function isCommissionPending(
+  pol: Pick<CommissionPolicyRow, "status" | "bound_at" | "written_at" | "logged_at">,
+  targetMonth: Date,
+  asOf: Date = new Date()
+): boolean {
+  return commissionPendingState(pol, targetMonth, asOf) === "pending";
+}
+
+/** The full commission feed for a month: rows issued in it (Earned) plus every still-bound row (Pending or stale). */
+export function filterCommissionFeed<T extends CommissionPolicyRow>(
+  policies: T[] | null | undefined,
+  targetMonth: Date,
+  asOf: Date = new Date()
+): T[] {
+  return (policies || []).filter((p) => isCommissionEligible(p, targetMonth) || commissionPendingState(p, targetMonth, asOf) !== null);
 }
 
 export interface AcceleratorRule {
@@ -394,9 +448,17 @@ const sumLineTotals = (premTotals: CommissionLineTotals, appTotals: CommissionLi
 };
 
 export interface CommissionResult {
+  /** Potential: issuedComm + pipelineComm + bonusTotal. Never a payroll figure - see earnedTotal. */
   total: number;
+  /** What payroll pays this month: issuedComm + bonusTotal. */
+  earnedTotal: number;
   issuedComm: number;
+  /** Pending Commission: every still-bound policy (isCommissionPending) at this month's rates. */
   pipelineComm: number;
+  pendingApps: number;
+  pendingPremium: number;
+  /** Still-bound policies older than PENDING_MAX_AGE_DAYS: left out of pipelineComm, only counted. */
+  pendingExcludedApps: number;
   bonusTotal: number;
   isLocked: boolean;
   thresholds: Record<string, unknown>;
@@ -418,7 +480,7 @@ export interface CalculateCommissionParams {
    * Candidate policy rows (any/all producers - filtered by userId below). NOT assumed to be
    * pre-filtered: calculateCommission itself applies isCommissionEligible against `commissionMonth`,
    * so the engine can never pay on a policy that isn't issued in the statement month no matter what
-   * the caller hands it.
+   * the caller hands it. Rows passing isCommissionPending are priced into pipelineComm only.
    */
   policies: CommissionPolicyRow[] | null | undefined;
   /** The statement month being calculated (any Date inside it). */
@@ -427,6 +489,8 @@ export interface CalculateCommissionParams {
   rules: CompPlanRules | null | undefined;
   manualBonusTotal: number;
   getParentLine: (line: string) => string;
+  /** "Now" for the Pending age cutoff (defaults to the real now). */
+  asOf?: Date;
 }
 
 /** The full commission engine for one producer for one month, applying all four agency rules. */
@@ -437,6 +501,7 @@ export function calculateCommission({
   rules,
   manualBonusTotal,
   getParentLine,
+  asOf = new Date(),
 }: CalculateCommissionParams): CommissionResult {
   const safeRules = rules || {};
   const baseRates = safeRules.base_rates || safeRules.baseRates || {};
@@ -458,15 +523,27 @@ export function calculateCommission({
   const { bumps, flatBonusTotal, acceleratorBreakdown } = resolveAccelerators(accelerators, metrics);
   const rates = resolveRates(baseRates, bumps);
 
+  // Pending rows are bucketed separately so they can never move a tier, an accelerator or the
+  // unlock check. They're priced at the rates the producer has already earned this month, and not
+  // zeroed while the month is locked: they pay when they issue, by which point they count too.
+  const pendingState = (p: CommissionPolicyRow) => commissionPendingState(p, commissionMonth, asOf);
+  const pending = aggregateCommissionMetrics((policies || []).filter((p) => pendingState(p) === "pending"), userId, getParentLine);
+  const stale = aggregateCommissionMetrics((policies || []).filter((p) => pendingState(p) === "stale"), userId, getParentLine);
+
   const issuedComm = isLocked ? 0 : sumLineTotals(metrics.issuedPremLOB, metrics.issuedAppsLOB, rates);
-  const pipelineComm = isLocked ? 0 : sumLineTotals(metrics.pipelinePremLOB, metrics.pipelineAppsLOB, rates);
+  const pipelineComm = sumLineTotals(pending.pipelinePremLOB, pending.pipelineAppsLOB, rates);
   const earnedRuleBonuses = isLocked ? 0 : flatBonusTotal;
+  const bonusTotal = manualBonusTotal + earnedRuleBonuses;
 
   return {
-    total: issuedComm + pipelineComm + manualBonusTotal + earnedRuleBonuses,
+    total: issuedComm + pipelineComm + bonusTotal,
+    earnedTotal: issuedComm + bonusTotal,
     issuedComm,
     pipelineComm,
-    bonusTotal: manualBonusTotal + earnedRuleBonuses,
+    pendingApps: pending.monthTotalApps,
+    pendingPremium: pending.monthPotentialPremium,
+    pendingExcludedApps: stale.monthTotalApps,
+    bonusTotal,
     isLocked,
     thresholds,
     rates,
@@ -475,9 +552,9 @@ export function calculateCommission({
     flatBonuses,
     acceleratorBreakdown,
     issuedPremLOB: metrics.issuedPremLOB,
-    pipelinePremLOB: metrics.pipelinePremLOB,
+    pipelinePremLOB: pending.pipelinePremLOB,
     issuedAppsLOB: metrics.issuedAppsLOB,
-    pipelineAppsLOB: metrics.pipelineAppsLOB,
+    pipelineAppsLOB: pending.pipelineAppsLOB,
     metrics,
   };
 }

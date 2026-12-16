@@ -2,9 +2,10 @@
 -- Beta 2.0 cohorts, founding-seat cap and Stripe trial billing. Forward-only and idempotent.
 --
 --   * agencies.cohort_tier: internal | beta_1 | beta_2 | retail | vip_comp (default beta_2 for new agencies).
---     Backfilled ONCE, the first time the column is added: the Demo Agency and the Stoops agency are internal,
---     every other agency that already exists is a grandfathered Beta 1.0 founder (beta_1). Neither tier ever
---     counts against the Beta 2.0 seat cap.
+--     Backfilled ONCE, the first time the column is added: the Demo Agency and the two Stoops agencies (Stoops
+--     Insurance & Financial Services Inc. and the "Stoops Agency" test account) are internal, every other agency
+--     that already exists is a grandfathered Beta 1.0 founder (beta_1). Neither tier ever counts against the
+--     Beta 2.0 seat cap. beta_1 owners (and only they) may self-serve the $50/mo Beta 1.0 checkout.
 --   * agencies.checkout_reserved_until / checkout_session_id: a 35-minute seat hold taken while a Beta 2.0
 --     Checkout Session is open (the Stripe session itself expires after 31 minutes, so a hold always outlives the
 --     session it guards). Released on checkout.session.completed / .expired or simply by lapsing.
@@ -31,7 +32,7 @@ begin
     update public.agencies
        set cohort_tier = 'internal'
      where id = 'a523642c-4a0a-479a-b2eb-e37864b9626f'::uuid
-        or btrim(name) = 'Stoops Insurance & Financial Services Inc.';
+        or btrim(name) in ('Stoops Insurance & Financial Services Inc.', 'Stoops Agency');
   end if;
 end $$;
 
@@ -158,8 +159,8 @@ grant execute on function public.get_beta2_availability() to anon, authenticated
 
 -- -----------------------------------------------------------------------------
 -- Checkout reservation (service_role only - called by the server when it creates a Checkout Session).
--- offer: beta_2 (seat held) | retail | full | legacy (internal / beta_1 / vip_comp: no self-serve checkout)
---        | subscribed (already has a live subscription)
+-- offer: beta_2 (seat held) | retail | full | beta_1 (a beta_1 agency's own $50/mo plan, no seat involved)
+--        | legacy (internal / vip_comp: no self-serve checkout) | subscribed (already has a live subscription)
 -- -----------------------------------------------------------------------------
 create or replace function public.reserve_beta2_checkout(p_agency_id uuid, p_hold_minutes integer default 35)
 returns jsonb
@@ -189,10 +190,12 @@ begin
 
   v_claimed := public.beta2_claimed_seats(p_agency_id);
 
-  if v_tier in ('internal', 'beta_1', 'vip_comp') then
+  if v_tier in ('internal', 'vip_comp') then
     v_offer := 'legacy';
   elsif coalesce(v_status, '') in ('trialing', 'active', 'past_due', 'unpaid', 'paused', 'incomplete') then
     v_offer := 'subscribed';
+  elsif v_tier = 'beta_1' then
+    v_offer := 'beta_1';
   elsif s.active_cohort = 'retail' then
     v_offer := 'retail';
   elsif v_claimed < s.beta_2_cap then

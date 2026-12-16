@@ -88,12 +88,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // gating it on the heavier custom_roles-derived permissions fetch would
   // mean briefly flashing real dashboard content for a locked-out agency
   // while that fetch is still in flight.
-  const [betaLock, setBetaLock] = useState<{ checked: boolean; gate: BillingGate; isOwner: boolean; archived: boolean; officeCount: number }>({
+  const [betaLock, setBetaLock] = useState<{ checked: boolean; gate: BillingGate; isOwner: boolean; archived: boolean; officeCount: number; cohortTier: string | null }>({
     checked: false,
     gate: { locked: false },
     isOwner: false,
     archived: false,
     officeCount: 1,
+    cohortTier: null,
   });
   // Return leg of Stripe Checkout (`?checkout=success&session_id=cs_...`): sync right away instead of waiting
   // on the webhook, so a new trial never lands on the paywall it just paid through.
@@ -252,7 +253,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // via the Stripe webhook without needing a hard refresh.
   useEffect(() => {
     let mounted = true;
-    const unlocked = { checked: true, gate: { locked: false } as BillingGate, isOwner: false, archived: false, officeCount: 1 };
+    const unlocked = { checked: true, gate: { locked: false } as BillingGate, isOwner: false, archived: false, officeCount: 1, cohortTier: null };
     (async () => {
       const { data: sessionData } = await supabase.auth.getSession();
       const user = sessionData.session?.user;
@@ -315,7 +316,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         officeCount = Math.max(count ?? 1, 1);
       }
 
-      if (mounted) setBetaLock({ checked: true, gate, isOwner, archived: false, officeCount });
+      if (mounted) setBetaLock({ checked: true, gate, isOwner, archived: false, officeCount, cohortTier: agencyRow?.cohort_tier ?? null });
     })();
     return () => {
       mounted = false;
@@ -387,6 +388,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           isOwner={betaLock.isOwner}
           reason={betaLock.gate.locked ? betaLock.gate.reason : "subscribe"}
           officeCount={betaLock.officeCount}
+          cohortTier={betaLock.cohortTier}
           confirming={confirmingCheckout}
         />
       </DashboardShellContext.Provider>

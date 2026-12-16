@@ -4,11 +4,12 @@ import type Stripe from "stripe";
 
 export type CohortTier = "internal" | "beta_1" | "beta_2" | "retail" | "vip_comp";
 export type BillingInterval = "month" | "year";
-export type CheckoutOffer = "beta_2" | "retail";
+/** beta_1 is only ever chosen by the server, from a database-verified cohort_tier = 'beta_1'. */
+export type CheckoutOffer = "beta_2" | "retail" | "beta_1";
 
 export const COHORT_TIERS: readonly CohortTier[] = ["internal", "beta_1", "beta_2", "retail", "vip_comp"];
 
-/** Tiers that never self-serve a new Checkout Session (their billing is managed by Centravity). */
+/** Tiers the Beta 2.0 / Retail offer never applies to; their cohort is never changed by a subscription. */
 export const LEGACY_TIERS: readonly CohortTier[] = ["internal", "beta_1", "vip_comp"];
 
 export const COHORT_LABELS: Record<CohortTier, string> = {
@@ -29,6 +30,9 @@ export const OFFER_DISPLAY = {
   officeAnnual: 390,
 } as const;
 
+/** Beta 1.0 founders' plan. Kept out of OFFER_DISPLAY, which the public /api/cohort-status serves. */
+export const BETA1_MONTHLY_DISPLAY = 50;
+
 export const PRICE_ENV = {
   beta2Monthly: "STRIPE_PRICE_BETA2_MONTHLY",
   beta2Annual: "STRIPE_PRICE_BETA2_ANNUAL",
@@ -36,9 +40,10 @@ export const PRICE_ENV = {
   officeAnnual: "STRIPE_PRICE_OFFICE_ADDON_ANNUAL",
   retailMonthly: "STRIPE_PRICE_RETAIL_MONTHLY",
   retailSetup: "STRIPE_PRICE_RETAIL_SETUP",
+  beta1Monthly: "STRIPE_PRICE_BETA1_MONTHLY",
 } as const;
 
-/** Beta 1.0 ($50) and the pre-cohort standard price: recognized on existing subscriptions, never sold again. */
+/** Pre-cohort price env vars: recognized on existing subscriptions, never used for a new checkout. */
 export const LEGACY_PRICE_ENV = ["NEXT_PUBLIC_STRIPE_BETA_PRICE_ID", "NEXT_PUBLIC_STRIPE_STANDARD_PRICE_ID", "NEXT_PUBLIC_STRIPE_PRICE_ID", "STRIPE_PRICE_ID"] as const;
 
 type Env = Record<string, string | undefined>;
@@ -55,10 +60,14 @@ export function legacyPriceIds(env: Env): string[] {
   return LEGACY_PRICE_ENV.map((name) => (env[name] || "").trim()).filter(Boolean);
 }
 
-/** Every Price id a new Checkout Session may contain. Legacy ids are excluded even if they're also set here. */
+/**
+ * Every Price id a client payload may name without being rejected. Legacy ids and the Beta 1.0 $50 price are
+ * excluded even if they're also set here: the $50 price is only ever chosen server-side for a beta_1 agency.
+ */
 export function checkoutPriceAllowlist(env: Env): Set<string> {
-  const legacy = new Set(legacyPriceIds(env));
-  return new Set(Object.values(readPriceConfig(env)).filter((id) => id && !legacy.has(id)));
+  const config = readPriceConfig(env);
+  const blocked = new Set([...legacyPriceIds(env), config.beta1Monthly].filter(Boolean));
+  return new Set(Object.values(config).filter((id) => id && !blocked.has(id)));
 }
 
 export function normalizeInterval(value: unknown): BillingInterval {
@@ -74,8 +83,10 @@ export function extraOfficeCount(officeCount: unknown): number {
 
 export function linePriceKeys(offer: CheckoutOffer, interval: BillingInterval, extraOffices: number): PriceKey[] {
   const keys: PriceKey[] =
-    offer === "beta_2" ? [interval === "year" ? "beta2Annual" : "beta2Monthly"] : ["retailMonthly", "retailSetup"];
-  const officeInterval: BillingInterval = offer === "retail" ? "month" : interval;
+    offer === "beta_2" ? [interval === "year" ? "beta2Annual" : "beta2Monthly"]
+    : offer === "beta_1" ? ["beta1Monthly"]
+    : ["retailMonthly", "retailSetup"];
+  const officeInterval: BillingInterval = offer === "beta_2" ? interval : "month";
   if (extraOffices > 0) keys.push(officeInterval === "year" ? "officeAnnual" : "officeMonthly");
   return keys;
 }
@@ -85,7 +96,7 @@ export function missingPriceEnv(env: Env, offer: CheckoutOffer, interval: Billin
   const config = readPriceConfig(env);
   const legacy = new Set(legacyPriceIds(env));
   return linePriceKeys(offer, interval, extraOffices)
-    .filter((key) => !config[key] || legacy.has(config[key]))
+    .filter((key) => !config[key] || (key !== "beta1Monthly" && legacy.has(config[key])))
     .map((key) => PRICE_ENV[key]);
 }
 
@@ -99,7 +110,7 @@ export function billingEnvDiagnostics(env: Env) {
     prices: (Object.keys(PRICE_ENV) as PriceKey[]).map((key) => ({
       env: PRICE_ENV[key],
       configured: Boolean(config[key]),
-      reusesLegacyPrice: Boolean(config[key]) && legacy.has(config[key]),
+      reusesLegacyPrice: key !== "beta1Monthly" && Boolean(config[key]) && legacy.has(config[key]),
     })),
   };
 }
@@ -140,6 +151,8 @@ export interface CheckoutPlanInput {
   cancelUrl: string;
   /** Unix seconds. Stripe requires 30 min - 24 h from now. */
   expiresAt: number;
+  /** beta_1 only: unix seconds of a still-running beta window, so the first charge waits until it ends. */
+  trialEnd?: number | null;
   prices: PriceConfig;
 }
 
@@ -168,6 +181,10 @@ export function buildCheckoutSessionParams(p: CheckoutPlanInput): Stripe.Checkou
       params.payment_method_collection = "if_required";
       params.subscription_data!.trial_settings = { end_behavior: { missing_payment_method: "pause" } };
     }
+  }
+  if (p.offer === "beta_1") {
+    params.payment_method_collection = "always";
+    if (p.trialEnd) params.subscription_data!.trial_end = p.trialEnd;
   }
   return params;
 }

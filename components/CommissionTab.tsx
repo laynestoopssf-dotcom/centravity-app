@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Wallet, CheckCircle2, Lock, Plus, Trash2, Clock, CalendarDays, TrendingUp, Users, ArrowRightCircle, Sparkles, Target, ClipboardList, X, Gift } from 'lucide-react';
 import { resolveParentLine, resolveLifeSubType, resolveHealthSubType } from '../utils/productLines';
 import { isManagerLevelRole, isOwnerLevelRole } from '../utils/roles';
-import { isCommissionEligible, policyCommissionAmount, issuedCommissionByGroup, commissionRateLineFor, rateForLine, formatCommissionRate } from '../utils/commissionMath';
+import { PENDING_MAX_AGE_DAYS, isCommissionEligible, policyCommissionAmount, issuedCommissionByGroup, commissionRateLineFor, rateForLine, formatCommissionRate } from '../utils/commissionMath';
 import { resolveIpsLicensing, type RepPayout } from '../utils/ipsCommissionMath';
 import DownloadPdfButton from './ui/DownloadPdfButton';
 import { encryptIdentifierForAgency, decryptIdentifier } from '../utils/e2ee';
@@ -161,6 +161,9 @@ export default function CommissionTab({
   const baseSalary = Number(activeProfile?.monthly_base_salary || 0);
   const earnedCash = commissionData.issuedComm + commissionData.bonusTotal;
   const pipelineCash = commissionData.pipelineComm;
+  const pendingLabel = (apps: number) => `${apps.toLocaleString()} ${apps === 1 ? 'Policy' : 'Policies'} Awaiting Issue`;
+  const pendingExcludedNote = (count: number) =>
+    count > 0 ? <p className="text-[11px] font-medium text-gray-500 dark:text-slate-400 mt-0.5">+ {count.toLocaleString()} older (&gt;{PENDING_MAX_AGE_DAYS}d) excluded</p> : null;
   const totalExpected = baseSalary + earnedCash + pipelineCash;
 
   // Helper to map a product to its parent line to calculate its exact payout rate
@@ -274,6 +277,8 @@ export default function CommissionTab({
   const totalTeamBase = producerTeam.reduce((sum: number, m: any) => sum + Number(m.monthly_base_salary || 0), 0);
   const totalTeamIssued = teamCommissions ? producerTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.issuedComm || 0), 0) : 0;
   const totalTeamPipeline = teamCommissions ? producerTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.pipelineComm || 0), 0) : 0;
+  const totalTeamPendingApps = teamCommissions ? producerTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.pendingApps || 0), 0) : 0;
+  const totalTeamPendingExcluded = teamCommissions ? producerTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.pendingExcludedApps || 0), 0) : 0;
   const totalTeamBonuses = teamCommissions ? producerTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.bonusTotal || 0), 0) : 0;
   
   const agencySecuredComm = totalTeamIssued + totalTeamBonuses;
@@ -434,7 +439,8 @@ export default function CommissionTab({
             <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-100 dark:border-slate-800 border-l-4 border-l-blue-400 p-6">
               <p className="text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Pending Commission</p>
               <p className="text-3xl font-black text-blue-600">${totalTeamPipeline.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</p>
-              <p className="text-xs font-bold text-gray-400 dark:text-slate-400 mt-1">Awaiting Underwriting Issue</p>
+              <p className="text-xs font-bold text-gray-400 dark:text-slate-400 mt-1">{pendingLabel(totalTeamPendingApps)}</p>
+              {pendingExcludedNote(totalTeamPendingExcluded)}
             </div>
             <div className="bg-[#111827] rounded-xl shadow-lg border border-gray-800 border-l-4 border-l-purple-500 p-6">
               <p className="text-xs font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Total Expected Payroll</p>
@@ -583,7 +589,8 @@ export default function CommissionTab({
             <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-100 dark:border-slate-800 border-l-4 border-l-blue-400 p-5 flex flex-col justify-center text-center">
               <p className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Pipeline (Unissued)</p>
               <p className="text-3xl font-black text-blue-600">${pipelineCash.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</p>
-              <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mt-1">Pending Underwriting</p>
+              <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mt-1">{pendingLabel(commissionData.pendingApps || 0)}</p>
+              {pendingExcludedNote(commissionData.pendingExcludedApps || 0)}
             </div>
             <div className="bg-[#111827] rounded-xl shadow-lg border border-gray-800 border-l-4 border-l-purple-500 p-5 flex flex-col justify-center text-center">
               <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-1">Total Expected</p>

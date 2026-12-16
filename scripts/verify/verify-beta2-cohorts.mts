@@ -43,6 +43,7 @@ const ENV = {
   STRIPE_PRICE_BETA2_MONTHLY: PRICE.B2M, STRIPE_PRICE_BETA2_ANNUAL: PRICE.B2Y,
   STRIPE_PRICE_OFFICE_ADDON_MONTHLY: PRICE.OFFM, STRIPE_PRICE_OFFICE_ADDON_ANNUAL: PRICE.OFFY,
   STRIPE_PRICE_RETAIL_MONTHLY: PRICE.RETM, STRIPE_PRICE_RETAIL_SETUP: PRICE.RETS,
+  STRIPE_PRICE_BETA1_MONTHLY: PRICE.BETA1,
 };
 Object.assign(process.env, ENV, { STRIPE_SECRET_KEY: "sk_test_harness", NEXT_PUBLIC_APP_URL: "https://app.centravity.test" });
 
@@ -61,6 +62,9 @@ eq([plans.rejectedClientPrices({ priceId: PRICE.BETA1 }, ENV), plans.rejectedCli
   [[PRICE.BETA1], [PRICE.BETA1], [PRICE.STANDARD_OLD], ["(unrecognized price payload)"]], "client price overrides outside the allowlist are rejected (priceId, line_items, price, plan)");
 eq([plans.rejectedClientPrices({ accessToken: "t" }, ENV), plans.rejectedClientPrices({ priceId: null }, ENV), plans.rejectedClientPrices({ priceId: PRICE.B2M }, ENV), plans.rejectedClientPrices(null, ENV)],
   [[], [], [], []], "no price fields / null / an allowlisted id -> nothing rejected (the server still decides)");
+ok(!plans.checkoutPriceAllowlist({ ...ENV, STRIPE_PRICE_BETA1_MONTHLY: "price_b1_new" }).has("price_b1_new"), "STRIPE_PRICE_BETA1_MONTHLY is never client-nameable, even when it's a new id");
+eq([plans.missingPriceEnv(ENV, "beta_1", "month", 1), plans.missingPriceEnv({ ...ENV, STRIPE_PRICE_BETA1_MONTHLY: "" }, "beta_1", "month", 0)], [[], ["STRIPE_PRICE_BETA1_MONTHLY"]],
+  "beta_1 checkout may reuse the existing $50 price id; without STRIPE_PRICE_BETA1_MONTHLY it reports not configured");
 eq(plans.missingPriceEnv({}, "beta_2", "year", 2), ["STRIPE_PRICE_BETA2_ANNUAL", "STRIPE_PRICE_OFFICE_ADDON_ANNUAL"], "missing env diagnostics list names only");
 eq([1, 2, 4, 0, -3, NaN, "3", 1000].map(plans.extraOfficeCount), [0, 1, 3, 0, 0, 0, 2, 99], "extraOffices = max(0, officeCount - 1), clamped");
 
@@ -74,13 +78,24 @@ eq([b2y.line_items, b2y.payment_method_collection, b2y.subscription_data.trial_s
 const ret = plans.buildCheckoutSessionParams({ ...base, offer: "retail", interval: "month", extraOffices: 1, trialDays: 60, requireCardUpfront: true });
 eq([ret.line_items, ret.subscription_data.trial_period_days, ret.payment_method_collection, ret.subscription_data.metadata.cohort_tier],
   [[{ price: PRICE.RETM, quantity: 1 }, { price: PRICE.RETS, quantity: 1 }, { price: PRICE.OFFM, quantity: 1 }], undefined, undefined, "retail"], "Retail: $129/mo + $199 setup (+ office add-on), no trial, cohort retail");
-ok([b2, b2y, ret].every((p: any) => p.line_items.every((l: any) => allow.has(l.price))), "every planned line item is in the allowlist");
+ok([b2, b2y, ret].every((p: any) => p.line_items.every((l: any) => allow.has(l.price))), "every Beta 2.0 / Retail line item is in the allowlist");
+const b1 = plans.buildCheckoutSessionParams({ ...base, offer: "beta_1", interval: "year", extraOffices: 2, trialDays: 60, requireCardUpfront: false, trialEnd: 1900000000 });
+eq([b1.line_items, b1.payment_method_collection, b1.subscription_data.trial_end, b1.subscription_data.trial_period_days, b1.subscription_data.trial_settings, b1.subscription_data.metadata],
+  [[{ price: PRICE.BETA1, quantity: 1 }, { price: PRICE.OFFM, quantity: 2 }], "always", 1900000000, undefined, undefined, { agency_id: "A", cohort_tier: "beta_1" }],
+  "Beta 1.0: $50/mo + monthly office add-ons (never annual), card required, first charge at the beta end, no Beta 2.0 trial");
+eq(plans.buildCheckoutSessionParams({ ...base, offer: "beta_1", interval: "month", extraOffices: 0, trialDays: 60, requireCardUpfront: true }).subscription_data.trial_end, undefined, "...and bills immediately when no trial end is given");
+const sa0 = (await import(`${APP}/app/actions/stripeAdmin.ts`)).beta1TrialEnd;
+const NOW = Date.parse("2026-12-16T12:00:00Z");
+eq([sa0("2027-01-15T12:00:00Z", NOW), sa0("2026-12-17T12:00:00Z", NOW), sa0("2026-12-01T00:00:00Z", NOW), sa0(null, NOW), sa0("garbage", NOW)],
+  [Date.parse("2027-01-15T12:00:00Z") / 1000, null, null, null, null], "trial_end = beta_expires_at only when it's > 48h out (Stripe's minimum); ended / never set / invalid -> bill now");
 
 const cohort = (tier: string | null, meta: any, prices: string[]) => plans.cohortAfterSubscription(tier, { metadata: meta, priceIds: prices }, ENV);
 eq([cohort("beta_1", {}, [PRICE.BETA1]), cohort("beta_1", { cohort_tier: "beta_2" }, [PRICE.B2M]), cohort("internal", { cohort_tier: "retail" }, [PRICE.RETM]), cohort("vip_comp", {}, [PRICE.B2M])],
   ["beta_1", "beta_1", "internal", "vip_comp"], "webhook keeps beta_1 / internal / vip_comp no matter what the subscription says");
 eq([cohort("beta_2", { cohort_tier: "beta_2" }, [PRICE.B2M]), cohort("beta_2", { cohort_tier: "retail" }, [PRICE.RETM]), cohort("beta_2", {}, [PRICE.B2Y]), cohort("retail", {}, [PRICE.RETM])],
   ["beta_2", "retail", "beta_2", "retail"], "Beta 2.0 / Retail checkouts lock their cohort (metadata, else price)");
+eq([cohort("beta_2", { cohort_tier: "beta_1" }, [PRICE.BETA1]), cohort("retail", { cohort_tier: "beta_1" }, [PRICE.BETA1]), cohort(null, { cohort_tier: "beta_1" }, [PRICE.BETA1]), cohort("beta_1", { cohort_tier: "beta_1" }, [PRICE.BETA1, PRICE.OFFM])],
+  ["beta_2", "retail", null, "beta_1"], "beta_1 metadata / the $50 price can never move anyone into beta_1; a beta_1 checkout keeps beta_1");
 
 const gate = (a: any) => JSON.stringify(billing.billingGate(a));
 const past = new Date(Date.now() - 86400000).toISOString();
@@ -103,7 +118,7 @@ const liveGuard = PHASE3.slice(PHASE3.indexOf("create or replace function public
   PHASE3.indexOf("for each row execute function public.guard_agencies_sensitive_columns();") + "for each row execute function public.guard_agencies_sensitive_columns();".length);
 const { PHASE3_DEPS_SQL } = await import("./phase3-prelude.mts");
 
-const DEMO = "a523642c-4a0a-479a-b2eb-e37864b9626f", STOOPS = "50000000-0000-0000-0000-000000000001";
+const DEMO = "a523642c-4a0a-479a-b2eb-e37864b9626f", STOOPS = "50000000-0000-0000-0000-000000000001", STOOPS_AGENCY = "50000000-0000-0000-0000-000000000002";
 const LEGACY = [1, 2, 3, 4].map((i) => `5100000${i}-0000-0000-0000-000000000000`);
 const NEW = Array.from({ length: 24 }, (_, i) => `6${String(i + 1).padStart(7, "0")}-0000-0000-0000-000000000000`);
 const VIP = "71000000-0000-0000-0000-000000000001", LATE = "72000000-0000-0000-0000-000000000001";
@@ -123,7 +138,7 @@ await db.exec(PHASE3_DEPS_SQL);
 await db.exec(`create function public.user_is_agency_owner_admin(uuid) returns boolean language sql as $$ select false $$;\n${liveGuard}`);
 await db.exec(`
   insert into public.agencies(id, name, created_at) values
-    ('${STOOPS}', 'Stoops Insurance & Financial Services Inc.', '2026-07-22'), ('${DEMO}', 'Centravity Demo Agency', '2026-08-27'),
+    ('${STOOPS}', 'Stoops Insurance & Financial Services Inc.', '2026-07-22'), ('${STOOPS_AGENCY}', 'Stoops Agency ', '2026-07-20'), ('${DEMO}', 'Centravity Demo Agency', '2026-08-27'),
     ${LEGACY.map((id, i) => `('${id}', 'Legacy Founder ${i + 1}', '2026-09-0${i + 1}')`).join(", ")};
   update public.agencies set is_beta_user = true where id in ('${LEGACY[1]}', '${LEGACY[2]}', '${LEGACY[3]}');
 `);
@@ -137,7 +152,7 @@ const snapshot = async () => (await db.query<{ s: string }>(`select string_agg(x
 
 await db.exec("begin;\n" + M + "\ncommit;");
 const t1 = await tiers();
-eq([t1[DEMO], t1[STOOPS]], ["internal", "internal"], "backfill: the Demo Agency and Stoops are internal");
+eq([t1[DEMO], t1[STOOPS], t1[STOOPS_AGENCY]], ["internal", "internal", "internal"], "backfill: the Demo Agency, Stoops Insurance & Financial Services Inc. and \"Stoops Agency\" are internal");
 eq(LEGACY.map((id) => t1[id]), ["beta_1", "beta_1", "beta_1", "beta_1"], "backfill: the 4 pre-existing real agencies are beta_1 (incl. one without is_beta_user)");
 await db.exec(`insert into public.agencies(id, name) values ('${LATE}', 'Signed Up Between Runs')`);
 const snap1 = await snapshot();
@@ -188,6 +203,7 @@ async function as(role: "anon" | "authenticated" | "service_role", uid: string |
 }
 const avail = async () => as("anon", null, `select public.get_beta2_availability()`);
 const reserve = async (agency: string) => as("service_role", null, `select public.reserve_beta2_checkout($1, 35)`, [agency]);
+const holdOf0 = async (agency: string) => (await db.query<any>(`select checkout_reserved_until is not null held from public.agencies where id = $1`, [agency])).rows[0].held;
 const setStatus = (ids: string[], status: string | null) => db.exec(`update public.agencies set subscription_status = ${status === null ? "null" : `'${status}'`}, checkout_reserved_until = null where id in (${ids.map((i) => `'${i}'`).join(",")})`);
 
 const a0 = await avail();
@@ -228,8 +244,17 @@ await setStatus([NEW[0]], "trialing");
 await setStatus([NEW[1]], "past_due");
 eq((await avail()).claimed, 19, "past_due still holds its seat (subscription alive)");
 
-eq([(await reserve(LEGACY[0])).offer, (await reserve(DEMO)).offer, (await reserve(VIP)).offer, (await reserve(NEW[2])).offer],
-  ["legacy", "legacy", "legacy", "subscribed"], "beta_1 / internal / vip_comp never self-serve checkout; a trialing agency is 'subscribed'");
+await setStatus([LEGACY[2]], null);
+const claimedPreB1 = (await avail()).claimed;
+eq([(await reserve(LEGACY[2])).offer, (await reserve(LEGACY[0])).offer, (await reserve(STOOPS_AGENCY)).offer, (await reserve(DEMO)).offer, (await reserve(VIP)).offer, (await reserve(NEW[2])).offer],
+  ["beta_1", "subscribed", "legacy", "legacy", "legacy", "subscribed"], "an unsubscribed beta_1 agency gets its own beta_1 offer; a paying one is 'subscribed'; internal / vip_comp never self-serve");
+await setStatus([VIP], null);
+eq((await reserve(VIP)).offer, "legacy", "an unsubscribed vip_comp agency is never offered a checkout");
+await setStatus([VIP], "active");
+eq([(await holdOf0(LEGACY[2])), (await avail()).claimed], [false, claimedPreB1], "the beta_1 offer takes no Beta 2.0 seat and leaves no hold");
+await db.exec(`update public.agencies set cohort_tier = 'retail' where id = '${NEW[22]}'`);
+eq((await reserve(NEW[22])).offer, "beta_2", "a retail-tier agency follows the active cohort, never beta_1");
+await db.exec(`update public.agencies set cohort_tier = 'beta_2', checkout_reserved_until = null where id = '${NEW[22]}'`);
 
 const fnDef = (await db.query<any>(`select pg_get_functiondef('public.reserve_beta2_checkout(uuid,integer)'::regprocedure) d`)).rows[0].d as string;
 ok(/from public\.platform_cohort_settings where id = 1 for update;/.test(fnDef) && fnDef.indexOf("for update") < fnDef.indexOf("beta2_claimed_seats("),
@@ -255,7 +280,7 @@ eq(anonDenied, Array(4).fill("E:42501"), "anon: same, only get_beta2_availabilit
 eq((await db.query<any>(`select beta_2_cap from public.platform_cohort_settings`)).rows[0].beta_2_cap, 20, "nothing changed");
 
 const ov = await as("authenticated", GODMODE, `select public.admin_get_cohort_overview()`);
-eq([ov.claimed, ov.counts.beta_1, ov.counts.vip_comp, ov.counts.internal, ov.agencies.length], [19, 4, 1, 2, 31], "super-admin overview: 19 claimed, 4 beta_1, 1 VIP, 2 internal, every agency listed");
+eq([ov.claimed, ov.counts.beta_1, ov.counts.vip_comp, ov.counts.internal, ov.agencies.length], [19, 4, 1, 3, 32], "super-admin overview: 19 claimed, 4 beta_1, 1 VIP, 3 internal, every agency listed");
 eq([await as("authenticated", GODMODE, `select public.admin_update_cohort_settings(p_trial_days => 9999)`), await as("authenticated", GODMODE, `select public.admin_update_cohort_settings(p_overflow_behavior => 'free')`)],
   ["E:22023", "E:22023"], "super-admin input is validated (22023)");
 const vip = await as("authenticated", GODMODE, `select public.admin_set_agency_cohort($1, 'vip_comp')`, [NEW[3]]);
@@ -279,6 +304,10 @@ eq([await as("authenticated", OWN, `update public.agencies set name = 'Renamed' 
   await as("authenticated", OWN, `update public.agencies set trial_ends_at = now() + interval '1 year' where id = $1`, [NEW[4]]),
   await as("authenticated", OWN, `update public.agencies set subscription_status = 'active' where id = $1`, [NEW[4]])],
   [1, "E:42501", "E:42501", "E:42501", "E:42501"], "an owner can rename their agency but can't touch cohort, seat hold, trial or subscription fields");
+eq(await as("authenticated", OWN, `update public.agencies set cohort_tier = 'beta_1' where id = $1`, [NEW[4]]), "E:42501", "a beta_2 owner can't promote themselves to beta_1");
+const LATE3 = "73000000-0000-0000-0000-000000000002";
+await as("authenticated", OWN, `insert into public.agencies(id, name, cohort_tier) values ($1, 'Sneaky Founder', 'beta_1')`, [LATE3]);
+eq((await db.query<any>(`select cohort_tier from public.agencies where id = $1`, [LATE3])).rows[0].cohort_tier, "beta_2", "a new signup claiming beta_1 on INSERT is normalized to beta_2");
 const LATE2 = "73000000-0000-0000-0000-000000000001";
 await as("authenticated", OWN, `insert into public.agencies(id, name, cohort_tier, subscription_status, checkout_reserved_until) values ($1, 'Sneaky', 'vip_comp', 'active', now() + interval '1 year')`, [LATE2]);
 eq((await db.query<any>(`select cohort_tier, subscription_status, checkout_reserved_until from public.agencies where id = $1`, [LATE2])).rows[0],
@@ -358,8 +387,10 @@ for (const p of beta1Payloads) beta1Results.push(await req(NEW[23], p));
 eq(beta1Results.map((r) => [r.status, r.result.code]), Array(4).fill([400, "PRICE_NOT_ALLOWED"]), "Beta 1.0 $50 (and old standard) payloads are rejected with 400 PRICE_NOT_ALLOWED");
 eq([stripeCalls.create.length - before.creates, rpcCalls.length - before.rpcs, (await holdOf(NEW[23])).held], [0, 0, false], "...before any seat is reserved or Stripe is called");
 const legacyTry = await req(LEGACY[1]);
-eq([legacyTry.status, legacyTry.result.code], [409, "LEGACY_PLAN"], "a Beta 1.0 agency's owner can't open any new checkout (no $50, no re-pricing)");
-ok(stripeCalls.create.every((p) => p.line_items.every((l: any) => l.price !== PRICE.BETA1)), "no Checkout Session ever contains the $50 price");
+eq([legacyTry.status, legacyTry.result.code], [409, "ALREADY_SUBSCRIBED"], "a Beta 1.0 agency already paying $50 can't open a second checkout");
+const internalTry = await req(STOOPS_AGENCY);
+eq([internalTry.status, internalTry.result.code], [409, "LEGACY_PLAN"], "an internal agency (\"Stoops Agency\") can't open a checkout");
+eq(stripeCalls.create.length - before.creates, 0, "...no Stripe call for either");
 
 const ok23 = await req(NEW[23], { billingInterval: "year", officeCount: 1 });
 const p23 = stripeCalls.create.at(-1);
@@ -436,12 +467,58 @@ eq(await sa.confirmAgencyCheckout(ctx, "javascript:alert(1)"), null, "malformed 
 eq([await sa.createPortalSession(ctx, "https://app.centravity.test/dashboard"), await sa.createPortalSession(await sa.resolveBillingContext(owner(NEW[21])), "https://app.centravity.test/dashboard")],
   ["https://billing.stripe.test/cus_1", null], "Manage Billing opens the portal for the agency's own customer; none without one");
 
+console.log("\nBeta 1.0 self-checkout ($50/mo, beta_1 owners only)");
+const B1 = LEGACY[2];
+await db.exec(`insert into public.offices(agency_id, name) values ('${B1}', 'Second'); update public.agencies set beta_expires_at = null where id = '${B1}'`);
+const seatsBeforeB1 = (await avail()).claimed, createsBeforeB1 = stripeCalls.create.length;
+const b1Named = await req(B1, { priceId: PRICE.BETA1 });
+eq([b1Named.status, b1Named.result.code, stripeCalls.create.length - createsBeforeB1], [400, "PRICE_NOT_ALLOWED", 0], "even a beta_1 owner can't name the $50 price - the server picks it");
+const b1Start = await req(B1, { billingInterval: "year", officeCount: 1 });
+const pB1 = stripeCalls.create.at(-1);
+eq([b1Start.status, b1Start.result.offer, pB1.line_items, pB1.payment_method_collection, pB1.subscription_data.trial_end, pB1.subscription_data.trial_period_days, pB1.subscription_data.metadata],
+  [200, "beta_1", [{ price: PRICE.BETA1, quantity: 1 }, { price: PRICE.OFFM, quantity: 1 }], "always", undefined, undefined, { agency_id: B1, cohort_tier: "beta_1" }],
+  "beta_1 owner: $50/mo + 1 x $39/mo office (real office count, monthly even when 'year' is sent), card required, billed now");
+eq([await holdOf(B1), (await avail()).claimed], [{ held: false, checkout_session_id: "cs_" + stripeCalls.create.length }, seatsBeforeB1], "records its session id (so a second tab's session is expired) but takes no Beta 2.0 seat");
+const betaEnds = new Date(Date.now() + 30 * 86400000);
+await db.exec(`update public.agencies set beta_expires_at = '${betaEnds.toISOString()}' where id = '${B1}'`);
+eq([(await req(B1)).result.success, stripeCalls.create.at(-1).subscription_data.trial_end, stripeCalls.expire.at(-1)], [true, Math.floor(betaEnds.getTime() / 1000), "cs_" + (stripeCalls.create.length - 1)],
+  "beta still running: the first $50 charge waits until beta_expires_at; the previous open session is expired");
+await db.exec(`update public.agencies set beta_expires_at = null where id = '${B1}'`);
+
+const origRpc = (globalThis as any).__admin.rpc;
+(globalThis as any).__admin.rpc = async () => ({ data: { offer: "beta_1", trial_days: 60, require_card_upfront: true }, error: null });
+const createsBeforeForge = stripeCalls.create.length;
+await setStatus([NEW[7]], null);
+const forged = [await req(NEW[7]), await req(STOOPS_AGENCY), await req(VIP)];
+(globalThis as any).__admin.rpc = origRpc;
+await setStatus([NEW[7]], "active");
+eq([forged.map((r) => r.result.code), stripeCalls.create.length - createsBeforeForge], [["LEGACY_PLAN", "LEGACY_PLAN", "LEGACY_PLAN"], 0],
+  "defense in depth: even if the RPC said beta_1, a beta_2 / internal / vip_comp agency gets 409 and Stripe is never called");
+const tierOf = async (id: string) => (await db.query<any>(`select cohort_tier from public.agencies where id = $1`, [id])).rows[0].cohort_tier;
+const withB1 = stripeCalls.create.filter((p) => p.line_items.some((l: any) => l.price === PRICE.BETA1));
+ok(withB1.length === 2 && (await Promise.all(withB1.map((p) => tierOf(p.metadata.agency_id)))).every((t) => t === "beta_1") && withB1.every((p) => p.metadata.cohort_tier === "beta_1"),
+  "across every checkout in this suite, only beta_1 agencies' sessions ever contain the $50 price");
+
+await sa.syncSubscriptionToAgency({ id: "sub_b1", status: "active", customer: "cus_b1", trial_end: null, metadata: { agency_id: B1, cohort_tier: "beta_1" }, items: { data: [{ price: { id: PRICE.BETA1 } }, { price: { id: PRICE.OFFM } }] } });
+eq(await row(B1), { cohort_tier: "beta_1", subscription_status: "active", plan_id: PRICE.BETA1, stripe_subscription_id: "sub_b1", held: false, checkout_session_id: null, has_trial: false, locked: false },
+  "webhook: the $50 subscription goes active, the agency stays beta_1, and no Beta 2.0 seat is used");
+eq((await avail()).claimed, seatsBeforeB1, "seat count unchanged");
+await sa.syncSubscriptionToAgency({ id: "sub_sneak", status: "active", customer: "cus_sneak", trial_end: null, metadata: { agency_id: NEW[7], cohort_tier: "beta_1" }, items: { data: [{ price: { id: PRICE.BETA1 } }] } });
+eq(await tierOf(NEW[7]), "beta_2", "a beta_1-tagged subscription on a beta_2 agency never re-tiers it");
+
+const panel = src("components/billing/Beta1ConvertPanel.tsx");
+const panelCall = panel.match(/createCheckoutSession\(\{([\s\S]*?)\}\);/)?.[1] ?? "";
+eq([...panelCall.matchAll(/^\s*(\w+)[:,]/gm)].map((m) => m[1]), ["accessToken", "officeCount", "successUrl", "cancelUrl"],
+  "the Beta 1.0 panel sends no price or interval - the server decides");
+ok(/!hasLiveSubscription && tier === 'beta_1' && \(\s*<Beta1ConvertPanel/.test(src("components/SettingsTab.tsx")) && /cohortTier === "beta_1"/.test(src("components/dashboard/BetaCompleteModal.tsx")),
+  "Settings -> Billing and the beta-complete screen show the $50 panel only for cohort_tier beta_1");
+
 const webhook = src("app/api/stripe/webhook/route.ts");
 eq(["checkout.session.completed", "checkout.session.expired", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.trial_will_end"].filter((e) => !webhook.includes(`"${e}"`)), [],
   "webhook handles completed, expired, subscription updated / deleted / trial_will_end");
 ok(/syncSubscriptionToAgency\(await retrieveSubscription\(subscription\.id\)\)/.test(webhook), "subscription events re-read the live subscription (idempotent under retries / reordering)");
-const repo = ["app/actions/billing.ts", "app/actions/stripeAdmin.ts", "app/api/stripe/checkout/route.ts", "app/api/stripe/create-checkout/route.ts", "app/actions/onboarding.ts", "components/SettingsTab.tsx", "components/dashboard/BetaCompleteModal.tsx"];
-eq(repo.filter((f) => /getPriceIdForAgency|getDefaultPriceId|NEXT_PUBLIC_STRIPE_BETA_PRICE_ID|is_beta_user/.test(src(f))), [], "no checkout path can select the Beta 1.0 price any more");
+const repo = ["app/actions/billing.ts", "app/actions/stripeAdmin.ts", "app/api/stripe/checkout/route.ts", "app/api/stripe/create-checkout/route.ts", "app/actions/onboarding.ts", "components/SettingsTab.tsx", "components/dashboard/BetaCompleteModal.tsx", "components/billing/Beta1ConvertPanel.tsx"];
+eq(repo.filter((f) => /getPriceIdForAgency|getDefaultPriceId|NEXT_PUBLIC_STRIPE_BETA_PRICE_ID|is_beta_user/.test(src(f))), [], "no checkout path picks the $50 price from the legacy env var or is_beta_user (only cohort_tier = beta_1)");
 ok(["app/actions/billing.ts", "app/api/stripe/checkout/route.ts", "app/api/stripe/create-checkout/route.ts"].every((f) => /handleCheckoutRequest\(/.test(src(f))), "Server Action and both HTTP routes share handleCheckoutRequest");
 
 // ===================================================================================================
