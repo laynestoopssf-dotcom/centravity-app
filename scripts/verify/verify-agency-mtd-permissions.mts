@@ -146,7 +146,8 @@ await db.exec(`
     vc_min_fs_comm numeric default 0, vc_max_fs_comm numeric default 10000);
   create table public.profiles(id uuid primary key, agency_id uuid references public.agencies(id), office_id uuid, role text, is_archived boolean default false, first_name text, last_name text, monthly_target_bound integer default 0, monthly_base_salary numeric default 0);
   create table public.policies(id uuid primary key default gen_random_uuid(), agency_id uuid, user_id uuid, office_id uuid, product_line text not null, status text, premium_amount numeric,
-    payment_cycle text not null default 'monthly', issued_at timestamptz, written_at timestamptz, bound_at timestamptz, is_renewal boolean default false, notes text, logged_at timestamptz default now());
+    payment_cycle text not null default 'monthly', issued_at timestamptz, written_at timestamptz, bound_at timestamptz, is_renewal boolean default false, notes text, logged_at timestamptz default now(),
+    contact_method text);
   create table public.activities(id uuid primary key default gen_random_uuid(), agency_id uuid, user_id uuid, office_id uuid, activity_type text, communication_method text,
     pivoted_to_line text, client_identifier_hash text, client_identifier_ciphertext text, client_identifier_iv text, notes text, logged_at timestamptz default now());
   create function public.get_my_agency_id() returns uuid language sql security definer as $$ select agency_id from public.profiles where id = auth.uid(); $$;
@@ -234,6 +235,7 @@ function clientAs(uid: string | null, role = "authenticated") {
         gte(c: string, v: unknown) { req.filters.push([">=", c, v]); return b; },
         lte(c: string, v: unknown) { req.filters.push(["<=", c, v]); return b; },
         limit(n: number) { req.limit = n; return b; },
+        maybeSingle() { return run().then((r) => ({ data: r.data?.[0] ?? null, error: r.error })); },
         then(res: any, rej: any) { return run().then(res, rej); },
       };
       return b;
@@ -349,6 +351,56 @@ ok(bOwn!.policies.data!.length === 80 && bOwn!.policies.data!.every((r: any) => 
 console.log("\nFeed window");
 const w = feed.agencyFeedWindow("2027-01");
 eq([w.activitiesFrom.getFullYear(), w.activitiesFrom.getMonth(), w.policiesFrom.getFullYear(), w.to.getMonth(), w.to.getDate()], [2026, 11, 2027, 0, 31], "January 2027: activities from Dec 1 2026, policies from Jan 1 2027, through Jan 31");
+
+// ---------------------------------------------------------------------------------------------------
+console.log("\nOwner production visibility (agencies.owner_visible_on_leaderboards) for a non-manager producer");
+{
+  const vis = await import(`${APP}/utils/ownerVisibility.ts`);
+  const rank = await import(`${APP}/utils/teamPremiumRank.ts`);
+  const team = (await db.query<any>(`select id, office_id, role, first_name, last_name, is_archived from public.profiles where agency_id = $1`, [A])).rows;
+  const roleOf = (id: string) => team.find((m: any) => m.id === id)?.role;
+  // The tabs' owner split: owner-level rows go to the Owner callout, filtered by the flag.
+  const ownerRowsFor = (t: ReturnType<typeof tally>, settings: any, viewerRole: string) =>
+    vis.visibleOwnerRows(Object.entries(t.byMember).filter(([id]) => roleOf(id) === "owner").map(([id, r]) => ({ id, ...(r as any) })), settings, viewerRole);
+  const readFlag = async (uid: string) => (await clientAs(uid).from("agencies").select("owner_visible_on_leaderboards").eq("id", A).maybeSingle()).data;
+  const rankFor = (policies: any[], settings: any, viewer: { id: string; role: string }) =>
+    rank.buildTeamPremiumRank({ policies, team, year: 2026, officeId: "all", getParentLine: (l: string) => LINE_PARENT[l] ?? l, lines: [...rank.RANK_PARENT_LINES], viewer, settings });
+
+  for (const on of [false, true]) {
+    await db.exec(`update public.agencies set owner_visible_on_leaderboards = ${on} where id = '${A}'`);
+    const prodSettings = await readFlag(U.prodA1);
+    eq(prodSettings?.owner_visible_on_leaderboards, on, `flag ${on ? "ON" : "OFF"}: the producer's throttled re-read sees it under RLS`);
+    const prodOwner = ownerRowsFor(prodT, prodSettings, "producer");
+    const ownerOwn = ownerRowsFor(ownerT, await readFlag(U.ownerA), "owner");
+    ok(ownerOwn.length === 1 && ownerOwn[0].mBound > 0, `flag ${on ? "ON" : "OFF"}: the Owner always sees their own row`, `${ownerOwn[0]?.mBound} apps`);
+    if (on) eq(prodOwner, ownerOwn, "flag ON: the producer's Owner row is byte-identical to the Owner's own view (apps, premium, touches, quotes, lines)");
+    else eq(prodOwner, [], "flag OFF: no Owner row for the producer");
+    const prodRank = rankFor(prodFeed!.policies.data!, prodSettings, { id: U.prodA1, role: "producer" });
+    const ownerRank = rankFor(ownerFeed!.policies.data!, { owner_visible_on_leaderboards: on }, { id: U.ownerA, role: "owner" });
+    eq(prodRank.rows.some((r: any) => r.isOwner), on, `flag ${on ? "ON" : "OFF"}: Team Performance premium rank ${on ? "includes" : "excludes"} the Owner row for the producer`);
+    if (on) eq(prodRank.total, ownerRank.total, "flag ON: the producer's rank Team Total equals the Owner's");
+    else ok(prodRank.total.premium < ownerRank.total.premium, "flag OFF: the producer's rank Team Total leaves the Owner's premium out");
+  }
+  await db.exec(`update public.agencies set owner_visible_on_leaderboards = false where id = '${A}'`);
+
+  const src = (f: string) => fs.readFileSync(`${APP}/components/${f}`, "utf8");
+  const agencyTab = src("AgencyOverviewTab.tsx"), weeklyTab = src("WeeklyRankTab.tsx"), dashTab = src("DashboardTab.tsx"), summit = src("dashboard/SummitPack.tsx");
+  ok(/canSeeOwnerProduction\(agencySettings, profile\?\.role\)/.test(agencyTab) && /owners: visibleOwnerRows\(agencyOverviewData\.ownerRows, agencySettings, profile\?\.role\)/.test(agencyTab),
+    "Agency MTD: Owner section and PDF owners use the shared rule");
+  ok(/\[\.\.\.agencyOverviewData\.leaderboard, \.\.\.\(agencyOverviewData\.ownerRows \|\| \[\]\)\]/.test(agencyTab), "Agency MTD: the line mix sums the Owner's apps too (matches the agency totals)");
+  ok((weeklyTab.match(/canSeeOwnerProduction\(agencySettings, profile\?\.role\)/g) ?? []).length === 2 && !/owner_visible_on_leaderboards \|\|/.test(weeklyTab), "Weekly Rank: table + PDF use the shared rule");
+  ok(/visibleOwnerRows\(productionRoster\.filter/.test(dashTab), "Scoreboard Owner Production callout honors the flag");
+  ok(/const ownerVisible = agencySettings\?\.owner_visible_on_leaderboards === true;/.test(summit), "Summit Pack: Owner joins the race only when the flag is ON (same bar for every viewer)");
+  ok(/const OWNER_ROW_TABS = new Set\(\['agency', 'weekly', 'dashboard', 'performance'\]\);/.test(page) && /OWNER_FLAG_REREAD_MS = 60_000/.test(page)
+    && /if \(ownerFlagReadAtRef\.current === 0\) \{ ownerFlagReadAtRef\.current = Date\.now\(\); return; \}/.test(page)
+    && /select\('owner_visible_on_leaderboards'\)\.eq\('id', agencyId\)\.maybeSingle\(\)/.test(page),
+    "page re-reads only the flag column, at most once a minute, on tabs that show the Owner (boot read counts as the first)");
+  const rt = between(page, "realtimeRefreshRef.current = () => {", "// REAL-TIME BIND LISTENER");
+  ok(/if \(agencyScope === null \|\| Date\.now\(\) - agencyFeedLoadedAtRef\.current < 10_000\) return;/.test(rt)
+    && /if \(AGENCY_FEED_TABS\.has\(activeTabRef\.current\)\) fetchAgencyOverview\(profile\.agency_id, overviewMonth\);\s*else agencyFeedStaleRef\.current = true;/.test(rt),
+    "a teammate's / the Owner's bind refreshes the agency feed through the existing spaced Realtime path (open tab) or marks it stale");
+  ok(!/refreshAgencyOverview/.test(rt), "...without adding a refreshAgencyOverview() call site");
+}
 
 // ---------------------------------------------------------------------------------------------------
 console.log("\nPage wiring (app/dashboard/page.tsx)");

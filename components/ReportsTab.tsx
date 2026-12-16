@@ -3,6 +3,7 @@ import { FileBarChart, Printer, Calendar, ArrowUp, ArrowDown, ArrowUpDown, Users
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { useReactToPrint } from 'react-to-print';
 import { supabase } from '../utils/supabase';
+import ContactMethodCard from './reports/ContactMethodCard';
 import { resolveParentLine } from '../utils/productLines';
 
 const DATE_PRESETS = ['Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Q1', 'Q2', 'Q3', 'Q4', 'YTD'] as const;
@@ -109,7 +110,7 @@ const makeEmptyLines = (): Record<ParentLine, { apps: number; premium: number }>
   Health: { apps: 0, premium: 0 }, Commercial: { apps: 0, premium: 0 },
 });
 
-export default function ReportsTab({ team, profile, agencySettings }: any) {
+export default function ReportsTab({ team, profile, agencySettings, officeFilter, officeLabel }: any) {
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
   const [reportView, setReportView] = useState<ReportView>('overview');
   const [activePreset, setActivePreset] = useState<DatePreset | 'custom'>('This Month');
@@ -558,6 +559,17 @@ export default function ReportsTab({ team, profile, agencySettings }: any) {
           </div>
         </div>
       </div>
+
+      {profile?.agency_id && (
+        <ContactMethodCard
+          agencyId={profile.agency_id}
+          startDate={startDate}
+          endDate={endDate}
+          userId={selectedUserId}
+          officeId={officeFilter || 'all'}
+          officeLabel={officeLabel || 'All Locations'}
+        />
+      )}
 
       {/* PRINT-ONLY PDF TEMPLATE — targeted by react-to-print; never shown on screen */}
       <div ref={printRef} className="hidden print:block text-black bg-white dark:bg-slate-900 p-8">

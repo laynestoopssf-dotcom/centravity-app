@@ -2,7 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Wallet, CheckCircle2, Lock, Plus, Trash2, Clock, CalendarDays, TrendingUp, Users, ArrowRightCircle, Sparkles, Target, ClipboardList, X, Gift } from 'lucide-react';
 import { resolveParentLine, resolveLifeSubType, resolveHealthSubType } from '../utils/productLines';
 import { isManagerLevelRole, isOwnerLevelRole } from '../utils/roles';
-import { isCommissionEligible } from '../utils/commissionMath';
+import { isCommissionEligible, policyCommissionAmount, issuedCommissionByGroup, commissionRateLineFor, rateForLine, formatCommissionRate } from '../utils/commissionMath';
+import { resolveIpsLicensing, type RepPayout } from '../utils/ipsCommissionMath';
+import DownloadPdfButton from './ui/DownloadPdfButton';
 import { encryptIdentifierForAgency, decryptIdentifier } from '../utils/e2ee';
 import IdentifierChip from './ui/IdentifierChip';
 import ProfileAvatar from './ui/ProfileAvatar';
@@ -62,8 +64,9 @@ export default function CommissionTab({
   addManualBonus, deleteManualBonus, 
   commissionMonth, setCommissionMonth, 
   team, selectedProducer, setSelectedProducer, teamCommissions,
-  commissionPolicies, agencySettings
+  commissionPolicies, agencySettings, officeId = 'all', officeLabel = 'All Locations', offices
 }: any) {
+  const [ipsPayouts, setIpsPayouts] = useState<Map<string, RepPayout> | null>(null);
   
   const [newBonusName, setNewBonusName] = useState("");
   const [newBonusAmount, setNewBonusAmount] = useState("");
@@ -254,25 +257,10 @@ export default function CommissionTab({
     return base;
   }, [userPolicies]);
 
-  const calculatePolicyCommission = (pol: any) => {
-    if (commissionData.isLocked) return 0;
-    const parentLine = getParentLine(pol.product_line);
-    // Granular Life Commissions: a Life policy's exact payout depends on whether it's Term or
-    // Whole - resolve that from the policy's own product_line rather than reading the blended
-    // `rates.life` average, so this dollar figure always matches the real per-line breakdown.
-    if (parentLine === 'Life') {
-      const subLine = resolveLifeSubType(pol.product_line) === 'whole' ? 'WholeLife' : 'TermLife';
-      const rate = getRateForLine(subLine);
-      return isLifeSubLineFlat(subLine) ? rate : (Number(pol.premium_amount) * (rate / 100));
-    }
-    if (parentLine === 'Health') {
-      const subLine = resolveHealthSubType(pol.product_line) === 'medicare' ? 'HealthMedicare' : 'HealthBase';
-      const rate = getRateForLine(subLine);
-      return isHealthSubLineFlat(subLine) ? rate : (Number(pol.premium_amount) * (rate / 100));
-    }
-    const rate = getRateForLine(parentLine);
-    return isLineFlat(parentLine) ? rate : (Number(pol.premium_amount) * (rate / 100));
-  };
+  // Term/Whole Life and Health Base/Medicare resolve to their own sub-line rate; renewals pay $0
+  // (engine Rule 3), so the rows below always sum to commissionData.issuedComm.
+  const calculatePolicyCommission = (pol: any) => policyCommissionAmount(pol, commissionData?.rates, getParentLine, commissionData?.isLocked);
+  const statementTotal = userPolicies.reduce((sum: number, pol: any) => sum + Math.round(calculatePolicyCommission(pol) * 100), 0) / 100;
 
   // --- TEAM OVERVIEW CALCS ---
   // Owner/admin production is real payroll and still needs to be tracked - it's just no longer
@@ -299,6 +287,72 @@ export default function CommissionTab({
   const ownerPipeline = teamCommissions ? leadershipTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.pipelineComm || 0), 0) : 0;
   const ownerBonuses = teamCommissions ? leadershipTeam.reduce((sum: number, m: any) => sum + (teamCommissions[m.id]?.bonusTotal || 0), 0) : 0;
   const ownerExpectedTotal = ownerBase + ownerIssued + ownerBonuses + ownerPipeline;
+
+  // --- PDF EXPORTS ---
+  const ipsEnabled = resolveIpsLicensing(agencySettings).enabled;
+  const payrollReady = !!teamCommissions && (!ipsEnabled || ipsPayouts !== null);
+  const issuedRowsFor = (memberId: string) =>
+    (commissionPolicies || []).filter((p: any) => p.user_id === memberId && isCommissionEligible(p, viewedMonth));
+
+  const exportTeamPayroll = async () => {
+    const { downloadTeamPayrollPdf } = await import('../utils/executivePdfExport');
+    const inOffice = team.filter((m: any) => m.role !== 'bookkeeper' && (officeId === 'all' || m.office_id === officeId));
+    const toRow = (m: any) => {
+      const result = teamCommissions?.[m.id] || {};
+      const split = issuedCommissionByGroup(result);
+      const issued = issuedRowsFor(m.id);
+      return {
+        name: `${m.first_name} ${m.last_name}`,
+        issuedApps: issued.length,
+        issuedPremium: issued.reduce((sum: number, p: any) => sum + (Number(p.premium_amount) || 0), 0),
+        pncComm: split.pnc,
+        lifeComm: split.lifeHealth,
+        ipsComm: ipsPayouts?.get(m.id)?.payout || 0,
+        adjustments: result.bonusTotal || 0,
+        isLocked: Boolean(result.isLocked),
+      };
+    };
+    return downloadTeamPayrollPdf({
+      agencyName: agencySettings?.name || 'Agency',
+      location: officeLabel,
+      month: commissionMonth,
+      ipsEnabled,
+      producers: inOffice.filter((m: any) => !isOwnerLevelRole(m.role)).map(toRow),
+      owners: inOffice.filter((m: any) => isOwnerLevelRole(m.role)).map(toRow),
+    });
+  };
+
+  const statementRateLabel = (pol: any) => {
+    const line = commissionRateLineFor(pol.product_line, getParentLine);
+    if (pol.is_renewal) return 'Renewal';
+    if (!line || !commissionData?.rates) return '-';
+    const { rate, rateType } = rateForLine(commissionData.rates, line);
+    return formatCommissionRate(rate, rateType);
+  };
+
+  const exportStatement = async () => {
+    const { downloadCommissionStatementPdf } = await import('../utils/executivePdfExport');
+    return downloadCommissionStatementPdf({
+      agencyName: agencySettings?.name || 'Agency',
+      producerName: `${activeProfile?.first_name || ''} ${activeProfile?.last_name || ''}`.trim(),
+      location: (offices || []).find((o: any) => o.id === activeProfile?.office_id)?.name || officeLabel,
+      month: commissionMonth,
+      planName: commissionData?.planName || null,
+      tierLabel: commissionData?.tierLabel || 'Base schedule',
+      isLocked: Boolean(commissionData?.isLocked),
+      rows: userPolicies.map((pol: any) => ({
+        issuedAt: pol.issued_at,
+        policyId: pol.id,
+        productLine: pol.product_line,
+        status: pol.status,
+        premium: Number(pol.premium_amount) || 0,
+        rateLabel: statementRateLabel(pol),
+        payout: calculatePolicyCommission(pol),
+      })),
+      bonusTotal: commissionData?.bonusTotal || 0,
+      pipelineComm: commissionData?.pipelineComm || 0,
+    });
+  };
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
@@ -360,6 +414,15 @@ export default function CommissionTab({
            MANAGER VIEW: AGENCY PAYROLL OVERVIEW (TILE GRID)
         ========================================= */
         <div className="space-y-6 animate-in fade-in duration-300">
+
+          <div className="flex justify-end">
+            <DownloadPdfButton
+              label="Download Team Payroll PDF"
+              title="Download a 1-page landscape payroll summary for this month and location"
+              onExport={exportTeamPayroll}
+              disabled={!payrollReady}
+            />
+          </div>
           
           {/* TOP AGENCY MACRO CARDS */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -396,7 +459,7 @@ export default function CommissionTab({
             </div>
           )}
 
-          <IpsCommissionsPanel mode="team" profile={profile} team={team} agencySettings={agencySettings} commissionMonth={commissionMonth} />
+          <IpsCommissionsPanel mode="team" profile={profile} team={team} agencySettings={agencySettings} commissionMonth={commissionMonth} onPayouts={setIpsPayouts} />
 
           {/* INDIVIDUAL PRODUCER TILES — owner/admin excluded (see Owner Production callout above) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -729,12 +792,25 @@ export default function CommissionTab({
 
           {/* ITEMIZED COMMISSION STATEMENT TABLE */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mt-6">
-             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center gap-3">
-               <div className="p-2 bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg"><ClipboardList size={20}/></div>
-               <div>
-                 <h3 className="font-bold text-gray-900 dark:text-slate-100 text-lg tracking-tight">Itemized Commission Statement</h3>
-                 <p className="text-xs text-gray-500 dark:text-slate-400">A transparent breakdown of exactly which customers are contributing to this check.</p>
+             <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex flex-col md:flex-row md:items-center gap-4">
+               <div className="flex items-center gap-3 flex-1">
+                 <div className="p-2 bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg"><ClipboardList size={20}/></div>
+                 <div>
+                   <h3 className="font-bold text-gray-900 dark:text-slate-100 text-lg tracking-tight">Itemized Commission Statement</h3>
+                   <p className="text-xs text-gray-500 dark:text-slate-400">A transparent breakdown of exactly which customers are contributing to this check.</p>
+                 </div>
                </div>
+               <div className="text-left md:text-right">
+                 <p className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Total Estimated Payout</p>
+                 <p className={`text-2xl font-black ${commissionData.isLocked ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'}`}>
+                   {commissionData.isLocked ? 'Locked' : `$${statementTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                 </p>
+               </div>
+               <DownloadPdfButton
+                 label="Download Statement PDF"
+                 title="Download this producer's itemized commission statement"
+                 onExport={exportStatement}
+               />
              </div>
              
              <div className="overflow-x-auto">
@@ -792,13 +868,29 @@ export default function CommissionTab({
                            {commissionData.isLocked ? (
                              <span className="text-red-400 flex items-center justify-end gap-1"><Lock size={12}/> Locked</span>
                            ) : (
-                             <span className="text-emerald-600">{`+$${comm.toLocaleString(undefined, {minimumFractionDigits: 2})}`}</span>
+                             <span className="text-emerald-600">{`+$${comm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}</span>
                            )}
                          </td>
                        </tr>
                      );
                    })}
                  </tbody>
+                 {userPolicies.length > 0 && (
+                   <tfoot>
+                     <tr className="bg-gray-50 dark:bg-slate-800 border-t-2 border-gray-300 dark:border-slate-600">
+                       <td colSpan={4} className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 uppercase tracking-wider">Total Estimated Payout</td>
+                       <td className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 text-right">${userPolicies.reduce((sum: number, pol: any) => sum + (Number(pol.premium_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                       <td className="p-4" />
+                       <td className="p-4 text-sm font-black text-right">
+                         {commissionData.isLocked ? (
+                           <span className="text-red-600 dark:text-red-400 inline-flex items-center justify-end gap-1"><Lock size={12}/> Locked</span>
+                         ) : (
+                           <span className="text-emerald-700 dark:text-emerald-300">{`$${statementTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</span>
+                         )}
+                       </td>
+                     </tr>
+                   </tfoot>
+                 )}
                </table>
              </div>
           </div>

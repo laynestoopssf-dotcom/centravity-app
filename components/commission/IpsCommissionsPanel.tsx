@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Briefcase, Loader2, Pencil, X } from "lucide-react";
 import InfoTooltip from "../ui/InfoTooltip";
 import FormattedNumberInput from "../ui/FormattedNumberInput";
@@ -72,6 +72,7 @@ export default function IpsCommissionsPanel({
   member,
   agencySettings,
   commissionMonth,
+  onPayouts,
 }: {
   /** "team": payroll overview (payroll viewers). "member": one person's statement. */
   mode: "team" | "member";
@@ -80,6 +81,8 @@ export default function IpsCommissionsPanel({
   member?: any;
   agencySettings: any;
   commissionMonth: string;
+  /** Receives the computed payouts once the IPS feed has loaded (and on every recompute). */
+  onPayouts?: (payouts: Map<string, RepPayout>) => void;
 }) {
   const licensing = useMemo(() => resolveIpsLicensing(agencySettings), [agencySettings]);
   const config = useMemo(() => normalizeIpsCommissionConfig(agencySettings?.ips_commission_config), [agencySettings]);
@@ -113,6 +116,13 @@ export default function IpsCommissionsPanel({
     }
     return out;
   }, [feed, mode, members, member, licensing, config, year, month]);
+
+  const onPayoutsRef = useRef(onPayouts);
+  onPayoutsRef.current = onPayouts;
+  useEffect(() => {
+    if (!relevant) onPayoutsRef.current?.(new Map());
+    else if (feed) onPayoutsRef.current?.(payouts);
+  }, [relevant, feed, payouts]);
 
   if (!relevant) return null;
 

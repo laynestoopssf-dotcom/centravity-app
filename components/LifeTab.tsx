@@ -3,7 +3,9 @@ import { HeartPulse, CheckCircle2, Clock, FileText, Target, TrendingUp, DollarSi
 import IdentifierChip from './ui/IdentifierChip';
 import ProfileAvatar from './ui/ProfileAvatar';
 import OriginSelect from './ui/OriginSelect';
+import ContactMethodPills from './ui/ContactMethodPills';
 import type { QuoteOrigin } from '../utils/quoteOrigin';
+import { normalizeContactMethod, type ContactMethod } from '../utils/contactMethod';
 
 export default function LifeTab({ 
   lifeOverviewData, team, updatePolicyStatus, 
@@ -13,8 +15,11 @@ export default function LifeTab({
   // LogActivityModal, so the same required Origin is collected inline). Declared before the early
   // return so hook order never changes.
   const [originByPolicy, setOriginByPolicy] = useState<Record<string, QuoteOrigin | ''>>({});
+  // Only holds a policy once its pills are tapped; otherwise the quote's own contact_method carries forward.
+  const [contactByPolicy, setContactByPolicy] = useState<Record<string, ContactMethod | null>>({});
 
   if (!lifeOverviewData) return null;
+  const contactOverride = (id: string) => (id in contactByPolicy ? contactByPolicy[id] : undefined);
 
   const { totals, leaderboard, pendingPipeline } = lifeOverviewData;
 
@@ -166,15 +171,22 @@ export default function LifeTab({
                         value={originByPolicy[pol.id] || ''}
                         onChange={(v) => setOriginByPolicy(prev => ({ ...prev, [pol.id]: v }))}
                       />
+                      <ContactMethodPills
+                        inline
+                        className="mt-2"
+                        value={pol.id in contactByPolicy ? contactByPolicy[pol.id] : normalizeContactMethod(pol.contact_method)}
+                        onChange={(v) => setContactByPolicy(prev => ({ ...prev, [pol.id]: v }))}
+                        hint={!(pol.id in contactByPolicy) && pol.contact_method ? 'from the quote' : null}
+                      />
                     </div>
                   )}
                   <div className="flex gap-2">
                     {pol.status === 'quoted' && (
-                      <button onClick={() => updatePolicyStatus(pol.id, 'bound', undefined, undefined, originByPolicy[pol.id])} disabled={!originByPolicy[pol.id]} title={!originByPolicy[pol.id] ? 'Select an Origin first' : undefined} className="flex-1 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-md transition-colors uppercase tracking-wider">
+                      <button onClick={() => updatePolicyStatus(pol.id, 'bound', undefined, undefined, originByPolicy[pol.id], contactOverride(pol.id))} disabled={!originByPolicy[pol.id]} title={!originByPolicy[pol.id] ? 'Select an Origin first' : undefined} className="flex-1 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-md transition-colors uppercase tracking-wider">
                         Mark Bound
                       </button>
                     )}
-                    <button onClick={() => updatePolicyStatus(pol.id, 'issued', undefined, undefined, pol.status === 'quoted' ? originByPolicy[pol.id] : undefined)} disabled={pol.status === 'quoted' && !originByPolicy[pol.id]} title={pol.status === 'quoted' && !originByPolicy[pol.id] ? 'Select an Origin first' : undefined} className="flex-1 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-md transition-colors uppercase tracking-wider">
+                    <button onClick={() => updatePolicyStatus(pol.id, 'issued', undefined, undefined, pol.status === 'quoted' ? originByPolicy[pol.id] : undefined, pol.status === 'quoted' ? contactOverride(pol.id) : undefined)} disabled={pol.status === 'quoted' && !originByPolicy[pol.id]} title={pol.status === 'quoted' && !originByPolicy[pol.id] ? 'Select an Origin first' : undefined} className="flex-1 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-md transition-colors uppercase tracking-wider">
                       Mark Issued
                     </button>
                   </div>

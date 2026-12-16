@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Trophy, PhoneCall, FileText, ShieldCheck, Calendar, Users, Shuffle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import ProfileAvatar from "./ui/ProfileAvatar";
 import DownloadPdfButton from "./ui/DownloadPdfButton";
-import { isOwnerLevelRole } from "../utils/roles";
+import { canSeeOwnerProduction } from "../utils/ownerVisibility";
 
 type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes";
 const FUNNEL_COLUMNS: { key: FunnelKey; label: string; title: string; tone: string }[] = [
@@ -197,7 +197,7 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
     });
     const ordered: any[] = funnelSortTouched ? funnelRows.map((r: any) => r.member) : primaryRank;
     const funnelLabel = funnelSort.key === "name" ? "Producer name" : FUNNEL_COLUMNS.find(c => c.key === funnelSort.key)?.label;
-    const showOwners = agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role);
+    const showOwners = canSeeOwnerProduction(agencySettings, profile?.role);
     const sumTarget = (k: string) => touchesRank.reduce((s: number, m: any) => s + (Number(m[k]) || 0), 0);
     await downloadWeeklyRankPdf({
       agencyName: agencySettings?.name || "Agency",
@@ -247,7 +247,7 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
           weekly numbers never get mixed into a ranked list the rest of the team is compared
           against. Visibility to non-owner viewers is gated by agencies.owner_visible_on_leaderboards
           - the owner/admin themselves can always see this section regardless of that toggle. */}
-      {weeklyOverviewData?.ownerRows?.length > 0 && (agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role)) && (
+      {weeklyOverviewData?.ownerRows?.length > 0 && canSeeOwnerProduction(agencySettings, profile?.role) && (
         <div className="bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-2xl p-5">
           <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
           <div className="flex flex-wrap gap-4">

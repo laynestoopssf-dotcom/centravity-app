@@ -1,4 +1,5 @@
-// 1-page vector Executive Sheets for Weekly Rank and Agency MTD.
+// Vector Executive Sheets: 1-page Weekly Rank, Agency MTD and Team Payroll, plus the per-producer
+// Commission Statement (1 page up to ONE_PAGE_ROW_LIMIT rows, then continued onto page 2+).
 //
 // jspdf + jspdf-autotable are loaded with import() inside renderExecutivePdf, and the report tabs
 // import() this module from their Download PDF click handler, so neither library nor this file is
@@ -56,7 +57,12 @@ export type KpiCard = { label: string; value: string; sub: string; accent: Accen
 export type SheetColumn = { key: string; label: string; align: Align; width: number; strong?: boolean; secondary?: boolean };
 export type SheetGroup = { label: string; span: number; accent?: Accent };
 export type ExecutiveSheet = {
-  kind: "weekly-rank" | "agency-mtd";
+  kind: "weekly-rank" | "agency-mtd" | "team-payroll" | "commission-statement";
+  /**
+   * Above ONE_PAGE_ROW_LIMIT rows, render at a fixed readable size and continue onto page 2+
+   * (header and column heads repeat) instead of shrinking to one page.
+   */
+  paginate?: boolean;
   title: string;
   subtitle: string;
   period: string;
@@ -90,6 +96,10 @@ export function pdfSafe(input: string): string {
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const fmtInt = (v: number) => Math.round(num(v)).toLocaleString("en-US");
 export const fmtUsd = (v: number) => `${num(v) < 0 ? "-" : ""}$${Math.abs(Math.round(num(v))).toLocaleString("en-US")}`;
+export const fmtUsd2 = (v: number) =>
+  `${num(v) < 0 ? "-" : ""}$${Math.abs(num(v)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Whole cents, so a footer sums exactly what its rows display. */
+const cents = (v: number) => Math.round(num(v) * 100);
 export const fmtUsdCompact = (v: number) => {
   const n = Math.abs(num(v));
   const sign = num(v) < 0 ? "-" : "";
@@ -408,6 +418,224 @@ export function buildAgencyMtdSheet(input: AgencyMtdExportInput): ExecutiveSheet
 }
 
 // ---------------------------------------------------------------------------------------------
+// Team Commissions: payroll + per-producer statement
+// ---------------------------------------------------------------------------------------------
+const monthLabelFor = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+};
+
+export type PayrollRow = {
+  name: string;
+  issuedApps: number;
+  issuedPremium: number;
+  /** Auto + Fire + Commercial issued commission. */
+  pncComm: number;
+  /** Life + Health issued commission. */
+  lifeComm: number;
+  /** IPS & Securities payout (0 when the agency has no IPS licensing). */
+  ipsComm: number;
+  /** Spiffs, manual bonuses and earned flat plan bonuses. */
+  adjustments: number;
+  isLocked: boolean;
+};
+export type TeamPayrollExportInput = {
+  agencyName: string;
+  location: string;
+  /** YYYY-MM */
+  month: string;
+  ipsEnabled: boolean;
+  producers: PayrollRow[];
+  /** Owner/admin production: listed under the table, never in TOTAL TEAM PAYROLL. */
+  owners?: PayrollRow[];
+  generatedAt?: Date;
+};
+
+/** Total Estimated Payout for one payroll row, in cents (issued commission + IPS + adjustments). */
+export const payrollPayoutCents = (r: PayrollRow) => cents(r.pncComm) + cents(r.lifeComm) + cents(r.ipsComm) + cents(r.adjustments);
+
+export function buildTeamPayrollSheet(input: TeamPayrollExportInput): ExecutiveSheet {
+  const generatedAt = input.generatedAt ?? new Date();
+  const agencyName = pdfSafe(input.agencyName || "Agency");
+  const location = pdfSafe(input.location || "All Locations");
+  const ips = input.ipsEnabled;
+
+  const producers = [...input.producers].sort((a, b) => payrollPayoutCents(b) - payrollPayoutCents(a) || a.name.localeCompare(b.name));
+  const sum = { apps: 0, premium: 0, pnc: 0, life: 0, ips: 0, adj: 0, payout: 0, unlocked: 0 };
+  const rows = producers.map((p) => {
+    const payout = payrollPayoutCents(p);
+    sum.apps += num(p.issuedApps); sum.premium += cents(p.issuedPremium); sum.pnc += cents(p.pncComm); sum.life += cents(p.lifeComm);
+    sum.ips += cents(p.ipsComm); sum.adj += cents(p.adjustments); sum.payout += payout;
+    if (!p.isLocked) sum.unlocked++;
+    return {
+      name: pdfSafe(p.name),
+      status: p.isLocked ? "Locked" : "Unlocked",
+      apps: fmtInt(p.issuedApps),
+      premium: fmtUsd2(cents(p.issuedPremium) / 100),
+      pnc: fmtUsd2(cents(p.pncComm) / 100),
+      life: fmtUsd2(cents(p.lifeComm) / 100),
+      ...(ips ? { ips: fmtUsd2(cents(p.ipsComm) / 100) } : {}),
+      adj: fmtUsd2(cents(p.adjustments) / 100),
+      payout: fmtUsd2(payout / 100),
+    };
+  });
+
+  const kpis: KpiCard[] = [
+    { label: "Total Team Payroll (Est.)", value: fmtUsd2(sum.payout / 100), accent: "teal", sub: "Issued commission + adjustments" },
+    { label: "Issued Premium", value: fmtUsd(sum.premium / 100), accent: "teal", sub: `${fmtInt(sum.apps)} issued apps` },
+    { label: "P&C Commission", value: fmtUsd2(sum.pnc / 100), accent: "blue", sub: "Auto, Fire, Commercial" },
+    { label: "Life & Health Commission", value: fmtUsd2(sum.life / 100), accent: "blue", sub: "Term, Whole, Health, Medicare" },
+    ips
+      ? { label: "IPS & Securities", value: fmtUsd2(sum.ips / 100), accent: "blue", sub: "Registered Reps' payouts" }
+      : { label: "Adjustments / Bonuses", value: fmtUsd2(sum.adj / 100), accent: "blue", sub: "Spiffs and plan bonuses" },
+    { label: "Producers Unlocked", value: `${fmtInt(sum.unlocked)} / ${fmtInt(producers.length)}`, accent: "teal", sub: "Met plan minimums this month" },
+  ];
+
+  const notes = ["Estimated payroll for policies ISSUED this month at each producer's current comp plan and tier; base salary and unissued pipeline are excluded."];
+  const owners = input.owners ?? [];
+  if (owners.length) {
+    notes.push(`Owner production (tracked separately, not in TOTAL TEAM PAYROLL): ${owners.map((o) =>
+      `${pdfSafe(o.name)} - ${fmtInt(o.issuedApps)} issued apps, ${fmtUsd(o.issuedPremium)} premium, ${fmtUsd2(payrollPayoutCents(o) / 100)} est.`).join("; ")}`);
+  }
+
+  const commSpan = ips ? 4 : 3;
+  return {
+    kind: "team-payroll",
+    title: "Team Commissions - Payroll Summary",
+    subtitle: `${agencyName} \u00B7 ${location}`,
+    period: pdfSafe(monthLabelFor(input.month)),
+    generatedLabel: formatGeneratedAt(generatedAt),
+    agencyName,
+    kpis,
+    groups: [
+      { label: "", span: 2 },
+      { label: "Issued This Month", span: 2, accent: "teal" },
+      { label: "Commission & Adjustments", span: commSpan, accent: "blue" },
+      { label: "Payout", span: 1, accent: "teal" },
+    ],
+    columns: [
+      { key: "name", label: "Producer", align: "left", width: 16 },
+      { key: "status", label: "Status", align: "center", width: 6, secondary: true },
+      { key: "apps", label: "Issued Apps", align: "right", width: 6 },
+      { key: "premium", label: "Issued Premium", align: "right", width: 9 },
+      { key: "pnc", label: "P&C Comm", align: "right", width: 8 },
+      { key: "life", label: "Life/Health Comm", align: "right", width: 8 },
+      ...(ips ? [{ key: "ips", label: "IPS/Securities Comm", align: "right" as const, width: 8 }] : []),
+      { key: "adj", label: "Adjustments/Bonuses", align: "right", width: 8 },
+      { key: "payout", label: "Total Est. Payout", align: "right", width: 10, strong: true },
+    ],
+    rows,
+    total: {
+      name: "TOTAL TEAM PAYROLL", status: "", apps: fmtInt(sum.apps), premium: fmtUsd2(sum.premium / 100),
+      pnc: fmtUsd2(sum.pnc / 100), life: fmtUsd2(sum.life / 100), ...(ips ? { ips: fmtUsd2(sum.ips / 100) } : {}),
+      adj: fmtUsd2(sum.adj / 100), payout: fmtUsd2(sum.payout / 100),
+    },
+    emptyMessage: "No producers in this location for this month.",
+    notes,
+    fileName: `Team-Commissions_${fileSlug(location)}_${input.month}.pdf`,
+  };
+}
+
+export type StatementRow = {
+  issuedAt: Date | string;
+  policyId: string;
+  productLine: string;
+  status: string;
+  premium: number;
+  /** As shown on the Itemized Statement, e.g. "12.5%" or "$25/app". */
+  rateLabel: string;
+  payout: number;
+};
+export type CommissionStatementExportInput = {
+  agencyName: string;
+  producerName: string;
+  location: string;
+  /** YYYY-MM */
+  month: string;
+  planName: string | null;
+  tierLabel: string;
+  isLocked: boolean;
+  rows: StatementRow[];
+  bonusTotal: number;
+  pipelineComm: number;
+  generatedAt?: Date;
+};
+
+/** Rows that still fit one page; past this the statement continues onto page 2+. */
+export const ONE_PAGE_ROW_LIMIT = 22;
+
+/** Non-identifying policy reference: client identifiers stay click-to-reveal in the app. */
+export const policyRef = (id: string) => `#${String(id || "").replace(/-/g, "").slice(-6).toUpperCase()}`;
+
+export function buildCommissionStatementSheet(input: CommissionStatementExportInput): ExecutiveSheet {
+  const generatedAt = input.generatedAt ?? new Date();
+  const agencyName = pdfSafe(input.agencyName || "Agency");
+  const location = pdfSafe(input.location || "All Locations");
+  const producer = pdfSafe(input.producerName || "Producer");
+  const tier = pdfSafe(input.planName ? `${input.planName} \u00B7 ${input.tierLabel}` : input.tierLabel);
+
+  let premium = 0, payout = 0;
+  const rows = input.rows.map((r) => {
+    const c = input.isLocked ? 0 : cents(r.payout);
+    premium += cents(r.premium);
+    payout += c;
+    return {
+      date: asDate(r.issuedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      ref: policyRef(r.policyId),
+      name: pdfSafe(r.productLine),
+      status: pdfSafe(r.status).toUpperCase(),
+      premium: fmtUsd2(cents(r.premium) / 100),
+      rate: pdfSafe(r.rateLabel),
+      payout: input.isLocked ? "Locked" : fmtUsd2(c / 100),
+    };
+  });
+
+  const bonus = cents(input.bonusTotal);
+  const kpis: KpiCard[] = [
+    { label: "Total Estimated Payout", value: fmtUsd2(payout / 100), accent: "teal", sub: "Issued commission this month" },
+    { label: "Issued Policies", value: fmtInt(rows.length), accent: "teal", sub: `${fmtUsd(premium / 100)} issued premium` },
+    { label: "Spiffs / Bonuses", value: fmtUsd2(bonus / 100), accent: "blue", sub: "Claimed spiffs and plan bonuses" },
+    { label: "Pipeline (Unissued)", value: fmtUsd2(input.pipelineComm), accent: "blue", sub: "Pays in the month it issues" },
+    { label: "Commission Status", value: input.isLocked ? "Locked" : "Unlocked", accent: input.isLocked ? "blue" : "teal", sub: input.isLocked ? "Plan minimums not yet met" : "All plan minimums met" },
+  ];
+
+  return {
+    kind: "commission-statement",
+    paginate: true,
+    title: `Commission Statement - ${producer}`,
+    subtitle: `${agencyName} \u00B7 ${location} \u00B7 Active Tier: ${tier}`,
+    period: pdfSafe(monthLabelFor(input.month)),
+    generatedLabel: formatGeneratedAt(generatedAt),
+    agencyName,
+    kpis,
+    groups: [
+      { label: "Policy", span: 4, accent: "blue" },
+      { label: "Commission", span: 3, accent: "teal" },
+    ],
+    columns: [
+      { key: "date", label: "Issued", align: "left", width: 7 },
+      { key: "ref", label: "Policy Ref", align: "left", width: 6, secondary: true },
+      { key: "name", label: "Product Line", align: "left", width: 16 },
+      { key: "status", label: "Status", align: "center", width: 5 },
+      { key: "premium", label: "Premium", align: "right", width: 8 },
+      { key: "rate", label: "Rate", align: "right", width: 5 },
+      { key: "payout", label: "Est. Payout", align: "right", width: 8, strong: true },
+    ],
+    rows,
+    total: {
+      date: "", ref: "", name: "TOTAL ESTIMATED PAYOUT", status: `${fmtInt(rows.length)} ${rows.length === 1 ? "policy" : "policies"}`,
+      premium: fmtUsd2(premium / 100), rate: "", payout: fmtUsd2(payout / 100),
+    },
+    emptyMessage: "No policies issued this month yet. Commission is paid in the month a policy is issued.",
+    notes: [
+      "Estimated based on the current schedule & tier upon policy issue. Spiffs/bonuses and unissued pipeline are shown above, not in the table total.",
+      "Policy Ref is the last 6 characters of the policy id; client identifiers are never printed.",
+    ],
+    fileName: `Commission-Statement_${fileSlug(producer)}_${input.month}.pdf`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Rendering (lazy-loads jspdf + jspdf-autotable)
 // ---------------------------------------------------------------------------------------------
 export type RenderedPdf = {
@@ -514,7 +742,8 @@ const headFontSize = (tier: FitTier) => round2(tier.fontSize - 1);
 
 // Every non-name column is at least as wide as its widest header / value / TEAM TOTAL so figures are
 // never ellipsized; spare width is shared by the configured weights, and only the Producer column
-// may give up width (names ellipsize). `overflow` > 0 means even that was not enough at this size.
+// may give up width (names ellipsize), never below its footer label (e.g. TOTAL TEAM PAYROLL).
+// `overflow` > 0 means even that was not enough at this size.
 function columnWidths(doc: JsPdfDoc, sheet: ExecutiveSheet, tier: FitTier): { widths: number[]; overflow: number } {
   const hPad = horizontalPadding(tier);
   const measure = (text: string, size: number, bold: boolean) => {
@@ -537,7 +766,8 @@ function columnWidths(doc: JsPdfDoc, sheet: ExecutiveSheet, tier: FitTier): { wi
     const totalWeight = sheet.columns.reduce((s, c) => s + c.width, 0);
     return { widths: need.map((w, i) => w + (spare * sheet.columns[i].width) / totalWeight), overflow: 0 };
   }
-  const nameWidth = Math.max(MIN_NAME_WIDTH, CONTENT_WIDTH - fixed);
+  const totalLabelNeed = measure(sheet.total.name ?? "", tier.fontSize, true) + hPad * 2 + 1;
+  const nameWidth = Math.max(MIN_NAME_WIDTH, totalLabelNeed, CONTENT_WIDTH - fixed);
   spare = CONTENT_WIDTH - fixed - nameWidth;
   return { widths: need.map((w, i) => (i === nameIdx ? nameWidth : w)), overflow: Math.max(0, -spare) };
 }
@@ -630,6 +860,7 @@ function tableOptions(doc: JsPdfDoc, sheet: ExecutiveSheet, tier: FitTier, botto
 }
 
 const tableHeight = (table: Table) => [...table.head, ...table.body, ...table.foot].reduce((s, r) => s + r.height, 0);
+const PAGINATED_TIER: FitTier = { fontSize: 8.5, cellPadding: 4 };
 
 export async function renderExecutivePdf(sheet: ExecutiveSheet): Promise<RenderedPdf> {
   const { jsPDF, createTable, drawTable } = await loadPdfLibraries();
@@ -642,10 +873,11 @@ export async function renderExecutivePdf(sheet: ExecutiveSheet): Promise<Rendere
     if (data.pageNumber > 1) drawHeader(data.doc as JsPdfDoc, sheet, true);
   };
 
-  let tier = fitTierFor(sheet.rows.length);
+  const paginated = Boolean(sheet.paginate) && sheet.rows.length > ONE_PAGE_ROW_LIMIT;
+  let tier = paginated ? PAGINATED_TIER : fitTierFor(sheet.rows.length);
   const tooBig = (t: Table, ft: FitTier) => tableHeight(t) > available || columnWidths(doc, sheet, ft).overflow > 0;
   let table = createTable(doc, tableOptions(doc, sheet, tier, notesHeight, onNewPage));
-  while (tooBig(table, tier) && (tier.fontSize > MIN_FONT || tier.cellPadding > MIN_PADDING)) {
+  while (!paginated && tooBig(table, tier) && (tier.fontSize > MIN_FONT || tier.cellPadding > MIN_PADDING)) {
     tier = { fontSize: round2(Math.max(MIN_FONT, tier.fontSize - 0.25)), cellPadding: round2(Math.max(MIN_PADDING, tier.cellPadding - 0.25)) };
     table = createTable(doc, tableOptions(doc, sheet, tier, notesHeight, onNewPage));
   }
@@ -688,6 +920,18 @@ export async function downloadWeeklyRankPdf(input: WeeklyRankExportInput) {
 
 export async function downloadAgencyMtdPdf(input: AgencyMtdExportInput) {
   const rendered = await renderExecutivePdf(buildAgencyMtdSheet(input));
+  rendered.doc.save(rendered.fileName);
+  return rendered;
+}
+
+export async function downloadTeamPayrollPdf(input: TeamPayrollExportInput) {
+  const rendered = await renderExecutivePdf(buildTeamPayrollSheet(input));
+  rendered.doc.save(rendered.fileName);
+  return rendered;
+}
+
+export async function downloadCommissionStatementPdf(input: CommissionStatementExportInput) {
+  const rendered = await renderExecutivePdf(buildCommissionStatementSheet(input));
   rendered.doc.save(rendered.fileName);
   return rendered;
 }

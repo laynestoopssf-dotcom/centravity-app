@@ -194,13 +194,13 @@ const tryQ = async (q: string, params: unknown[] = []) => {
   try { return { rows: (await db.query<Record<string, any>>(q, params)).rows, err: null as null | { code?: string; message: string } }; }
   catch (e: any) { return { rows: [] as Record<string, any>[], err: { code: e.code, message: e.message } }; }
 };
-const one = async <T = any>(q: string, params: unknown[] = []) => (await db.query<any>(q, params)).rows[0] as T;
+const one = async <T = any,>(q: string, params: unknown[] = []) => (await db.query<any>(q, params)).rows[0] as T;
 const code = (r: { err: null | { code?: string } }) => r.err?.code ?? "ok";
 
 const realFingerprint = () => one<{ f: string }>(`
   select md5(string_agg(x, '|' order by x)) f from (
     select 'a' || to_jsonb(t)::text x from public.activities t where agency_id = $1
-    union all select 'p' || to_jsonb(t)::text from public.policies t where agency_id = $1
+    union all select 'p' || (to_jsonb(t) - 'contact_method')::text from public.policies t where agency_id = $1
     union all select 'g' || to_jsonb(t)::text from public.agencies t where id = $1
     union all select 'o' || to_jsonb(t)::text from public.offices t where agency_id = $1
     union all select 'u' || to_jsonb(t)::text from public.profiles t where agency_id = $1
@@ -442,6 +442,64 @@ eq(await realFingerprint(), realBefore, "real agency still untouched after the d
 const cron = fs.readFileSync(`${APP}/app/api/cron/simulate-demo/route.ts`, "utf8");
 ok(/rpc\("demo_refresh_run"/.test(cron) && !/generateDayOfProduction|\.from\("activities"\)\.insert|\.from\("policies"\)\.insert/.test(cron),
   "daily cron calls demo_refresh_run instead of inserting its own random rows");
+
+// ---------------------------------------------------------------------------------------------------
+console.log("\nMigration 20261216000000 (policies.contact_method + demo distribution)");
+{
+  const M_CM = read("20261216000000_rapsheet_contact_method_and_demo.sql");
+  const realBeforeCm = await realFingerprint();
+  await db.exec("begin;\n" + M_CM + "\ncommit;");
+  const snapCm = await snapshot();
+  const cmState = () => one<{ f: string }>(`select md5(string_agg(id::text || ':' || coalesce(contact_method, '-'), ',' order by id)) f from public.policies`).then((r) => r.f);
+  const stateCm = await cmState();
+  await db.exec("begin;\n" + M_CM + "\ncommit;");
+  ok(snapCm === (await snapshot()), "applies twice; column, CHECK, functions and grants identical after the 2nd pass");
+  eq(await cmState(), stateCm, "2nd apply changes no row's contact_method");
+  ok(/policies\.policies_contact_method_check CHECK \(\(\(contact_method IS NULL\) OR \(contact_method = ANY \(ARRAY\['phone'::text, 'text'::text, 'email'::text, 'other'::text\]\)\)\)\)/.test(snapCm),
+    "CHECK constraint allows exactly NULL / phone / text / email / other");
+
+  const probe = (v: string | null) => tryQ(`insert into public.policies(agency_id, user_id, office_id, product_line, status, premium_amount, payment_cycle, contact_method)
+    values ($1, $2, $3, 'Auto', 'quoted', 1, 'monthly', $4) returning id`, [DEMO, U.graysen, OFF_DEMO, v]);
+  const results: string[] = [];
+  for (const v of [null, "phone", "text", "email", "other", "fax", "Phone", ""]) results.push(code(await probe(v)));
+  eq(results, ["ok", "ok", "ok", "ok", "ok", "23514", "23514", "23514"], "NULL and the 4 methods insert; 'fax', 'Phone' and '' are rejected (23514)");
+  await db.exec(`delete from public.policies where agency_id = '${DEMO}' and premium_amount = 1 and product_line = 'Auto' and status = 'quoted'`);
+
+  eq(await realFingerprint(), realBeforeCm, "real agency rows byte-identical (apart from the new, NULL column)");
+  eq((await one(`select count(*) filter (where contact_method is not null)::int n from public.policies where agency_id = $1`, [REAL])).n, 0, "no real-agency row was stamped");
+
+  const dist = (await db.query<any>(`select contact_method m, count(*)::int n from public.policies
+    where agency_id = $1 and status in ('quoted','bound','issued','not_taken') and coalesce(written_at, logged_at) >= now() - interval '120 days'
+    group by 1 order by 2 desc`, [DEMO])).rows;
+  const total = dist.reduce((s, r) => s + r.n, 0);
+  const share = (m: string | null) => (dist.find((r) => r.m === m)?.n ?? 0) / Math.max(1, total);
+  console.log(`  demo last 120 days: ${dist.map((r) => `${r.m ?? "null"} ${r.n}`).join(", ")}`);
+  eq(share(null), 0, "every recent demo quote/bind has a contact method");
+  ok(dist[0]?.m === "phone" && share("phone") > 0.45 && share("phone") < 0.75 && share("text") > 0.1 && share("email") > 0.05 && share("other") > 0.02,
+    "realistic mix: phone leads (45-75%), then text, email, other all present", dist.map((r) => `${r.m}=${(share(r.m) * 100).toFixed(0)}%`).join(" "));
+  const byOrigin = await one(`select
+      avg((contact_method = 'text')::int) filter (where quote_origin = 'text') text_from_text,
+      avg((contact_method = 'text')::int) filter (where quote_origin = 'call') text_from_call
+    from public.policies where agency_id = $1 and contact_method is not null`, [DEMO]);
+  ok(Number(byOrigin.text_from_text) > 0.6 && Number(byOrigin.text_from_call) < 0.25, "texted leads are mostly worked by text; called leads mostly by phone", JSON.stringify(byOrigin));
+  const older = await one(`select count(*) filter (where contact_method is null)::int n from public.policies
+    where agency_id = $1 and coalesce(written_at, logged_at) < now() - interval '130 days'`, [DEMO]);
+  ok(older.n > 0, "older demo history stays untracked (demonstrates the Reports 'untracked rows' note)", `${older.n} rows`);
+  eq((await one(`select public.demo_contact_method('k1', 'call') a, public.demo_contact_method('k1', 'call') b`)).a,
+    (await one(`select public.demo_contact_method('k1', 'call') a`)).a, "demo_contact_method is deterministic per key");
+
+  const DAY2 = "2026-11-25";
+  await db.exec(`delete from public.policies where agency_id = '${DEMO}' and (coalesce(bound_at, logged_at) at time zone 'America/Los_Angeles')::date = '${DAY2}';
+    delete from public.activities where agency_id = '${DEMO}' and (logged_at at time zone 'America/Los_Angeles')::date = '${DAY2}';`);
+  await db.exec(`update public.demo_agency_registry set generated_through = '${DAY2}'::date - 1`);
+  await run(at(`${DAY2} 17:00`));
+  const gen = await one(`select count(*)::int n, count(*) filter (where contact_method is null)::int nulls from public.policies
+    where agency_id = $1 and (coalesce(bound_at, logged_at) at time zone 'America/Los_Angeles')::date = $2::date`, [DEMO, DAY2]);
+  ok(gen.n > 0 && gen.nulls === 0, "newly generated demo quotes/binds (demo_put_policy) carry a contact method", JSON.stringify(gen));
+  await db.exec(`update public.demo_agency_registry set generated_through = (now() at time zone timezone)::date`);
+  eq(code(await as(U.realManager, () => tryQ(`select public.demo_contact_method('x', 'call')`))), "42501", "authenticated cannot EXECUTE demo_contact_method");
+  eq(await realFingerprint(), realBeforeCm, "real agency still untouched after a post-migration demo run");
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

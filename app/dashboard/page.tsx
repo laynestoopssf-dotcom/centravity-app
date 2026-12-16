@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../utils/supabase";
 import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
-import { calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
+import { activeTierLabel, calculateCommission, filterCommissionEligiblePolicies, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
 import { enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
 import { resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
@@ -12,6 +12,9 @@ import { generateCoachingInsight as generateCoachingInsightAction } from "../act
 import type { CoachingInsightPayload } from "../actions/coaching.types";
 import QuickActionsBar from "../../components/dashboard/QuickActionsBar";
 import LogActivityModal, { type LoggingType } from "../../components/dashboard/LogActivityModal";
+import BindCommissionPopup from "../../components/dashboard/BindCommissionPopup";
+import { loadBindCommissionEstimate, type BindEstimateResult } from "../../utils/bindCommissionEstimate";
+import { contactPayload, writeWithContactFallback, type ContactMethod } from "../../utils/contactMethod";
 import { PivotModal, AskForReviewModal } from "../../components/dashboard/PivotReviewModals";
 import { isLoggerMessage, isLoggerDataChangedMessage } from "../../utils/loggerBridge";
 import { canLogForOthers, memberName, peerRecipients } from "../../utils/peerLogging";
@@ -84,6 +87,9 @@ const REALTIME_REFRESH_SPACING_MS = 30_000;
 
 // Tabs rendered from fetchAgencyOverview's agency-wide feed.
 const AGENCY_FEED_TABS = new Set(['agency', 'weekly', 'life']);
+// Tabs that render the Owner's row (subject to agencies.owner_visible_on_leaderboards).
+const OWNER_ROW_TABS = new Set(['agency', 'weekly', 'dashboard', 'performance']);
+const OWNER_FLAG_REREAD_MS = 60_000;
 
 const DEFAULT_PRODUCT_LINES = [
   {name: 'Auto', parent: 'Auto'}, {name: 'Fire', parent: 'Fire'}, 
@@ -388,10 +394,16 @@ export default function Home() {
   // Teammates' writes refresh the Scoreboard quietly; latest closure so the listener never resubscribes.
   const realtimeRefreshRef = useRef<() => void>(() => {});
   const agencyFeedStaleRef = useRef(false);
+  const agencyFeedLoadedAtRef = useRef(0);
   realtimeRefreshRef.current = () => {
+    if (!profile) return;
     const last = dashboardLoadCacheRef.current;
-    if (last && Date.now() - last.at < 5000) return;
-    if (profile) fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
+    if (!(last && Date.now() - last.at < 5000)) fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
+    // A teammate's (or the Owner's) bind also moves Agency MTD / Weekly Rank / Life: reload that feed
+    // only while one of its tabs is open, otherwise mark it stale for the next visit.
+    if (agencyScope === null || Date.now() - agencyFeedLoadedAtRef.current < 10_000) return;
+    if (AGENCY_FEED_TABS.has(activeTabRef.current)) fetchAgencyOverview(profile.agency_id, overviewMonth);
+    else agencyFeedStaleRef.current = true;
   };
 
   // REAL-TIME BIND LISTENER
@@ -1273,7 +1285,7 @@ export default function Home() {
     if (policiesError) console.error('[Agency Overview] policies fetch failed', policiesError);
     else setAgencyPolicies(policies || []);
     if (activitiesError || policiesError) showToast('Failed to load agency data — Agency MTD and Weekly Rank may be incomplete.', 'error');
-    else { setAgencyOverviewLoaded(true); agencyFeedStaleRef.current = false; }
+    else { setAgencyOverviewLoaded(true); agencyFeedStaleRef.current = false; agencyFeedLoadedAtRef.current = Date.now(); }
   };
 
   // After a write. Granted non-manager roles (whose own one-tap logging is the busiest write path)
@@ -2432,7 +2444,9 @@ export default function Home() {
   // boundOrigin ('call' | 'text' | 'inbound_other') is how this deal closed - passed by the quick
   // quoted -> bound/issued paths (Pipeline inline row, Life tab), which skip LogActivityModal, so
   // bound_origin is captured here exactly like the modal's own Bound submit does.
-  const updatePolicyStatus = async (policyId: string, newStatus: string, finalPremium?: number, notes?: string, boundOrigin?: string) => {
+  // contactMethod: the one-tap override on a quote -> bound conversion. Omitted = the quote's own
+  // saved contact_method stays on the row (carry-forward).
+  const updatePolicyStatus = async (policyId: string, newStatus: string, finalPremium?: number, notes?: string, boundOrigin?: string, contactMethod?: ContactMethod | null) => {
     if (!profile) return;
     try {
       const updateData: any = { 
@@ -2454,7 +2468,7 @@ export default function Home() {
       //     Commission statements include a policy only while it is 'issued' and only in the month
       //     of its issued_at.
       //   written_at is left untouched.
-      const { data: existing } = await supabase.from('policies').select('status, bound_at, issued_at').eq('id', policyId).maybeSingle();
+      const { data: existing } = await supabase.from('policies').select('status, bound_at, issued_at, user_id').eq('id', policyId).maybeSingle();
       const nowIso = new Date().toISOString();
 
       if (newStatus === 'issued') {
@@ -2472,10 +2486,14 @@ export default function Home() {
       
       if (finalPremium !== undefined && finalPremium !== null) updateData.premium_amount = finalPremium;
       if (boundOrigin && (newStatus === 'bound' || newStatus === 'issued')) updateData.bound_origin = boundOrigin;
+      if (contactMethod && (newStatus === 'bound' || newStatus === 'issued')) updateData.contact_method = contactMethod;
 
-      await supabase.from('policies').update(updateData).eq('id', policyId);
+      const { error: updateErr } = await writeWithContactFallback((strip) => supabase.from('policies').update(contactPayload(updateData, strip)).eq('id', policyId));
+      if (updateErr) throw updateErr;
       const statusLabel = newStatus === 'not_taken' ? 'NOT TAKEN / DECLINED' : newStatus === 'not_sold' ? 'NOT SOLD' : newStatus.toUpperCase();
       showToast(`Policy marked as ${statusLabel}!`);
+      const becameProduction = (newStatus === 'bound' || newStatus === 'issued') && existing && existing.status !== 'bound' && existing.status !== 'issued';
+      if (becameProduction && existing.user_id) showBindEstimate(existing.user_id, [policyId]);
       
       fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
       fetchPipeline(selectedProducer, profile.agency_id);
@@ -2524,6 +2542,22 @@ export default function Home() {
     fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
     fetchPipeline(selectedProducer, profile.agency_id);
     refreshAgencyOverview();
+  };
+
+  // "Estimated Commission Earned on Issue" after a bind (utils/bindCommissionEstimate.ts). Shown only
+  // in this browser - the agency-wide Realtime celebration never carries a commission figure.
+  const [bindEstimate, setBindEstimate] = useState<BindEstimateResult | null>(null);
+  const bindEstimateSeqRef = useRef(0);
+  const showBindEstimate = (creditUserId: string, policyIds: string[]) => {
+    if (!profile?.agency_id || policyIds.length === 0) return;
+    const seq = ++bindEstimateSeqRef.current;
+    const producer = creditUserId === profile.id ? profile : team.find(t => t.id === creditUserId);
+    loadBindCommissionEstimate(supabase, {
+      agencyId: profile.agency_id, creditUserId, policyIds,
+      viewer: { id: profile.id, role: profile.role }, viewerCanViewTeamComm: Boolean(canViewTeamComm), producerRole: producer?.role,
+    })
+      .then((res) => { if (seq === bindEstimateSeqRef.current) setBindEstimate('skip' in res ? null : res); })
+      .catch((err) => console.error('[Dashboard] bind commission estimate failed', err));
   };
 
   // `method` defaults to 'call' and is normalized (anything but 'text' -> 'call') so a stray click
@@ -2915,6 +2949,24 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
+  // agencies.owner_visible_on_leaderboards is read once at boot, but the Owner can flip it any time.
+  // Teammates re-read just that column when they open a tab that shows the Owner row (at most once a
+  // minute; the boot load counts as the first read) and merge it only if it changed.
+  const ownerFlagReadAtRef = useRef(0);
+  const agencySettingsLoaded = Boolean(agencySettings);
+  useEffect(() => {
+    const agencyId = profile?.agency_id;
+    if (!agencyId || !agencySettingsLoaded || isOwnerLevelRole(profile?.role)) return;
+    if (ownerFlagReadAtRef.current === 0) { ownerFlagReadAtRef.current = Date.now(); return; }
+    if (!OWNER_ROW_TABS.has(activeTab) || Date.now() - ownerFlagReadAtRef.current < OWNER_FLAG_REREAD_MS) return;
+    ownerFlagReadAtRef.current = Date.now();
+    supabase.from('agencies').select('owner_visible_on_leaderboards').eq('id', agencyId).maybeSingle().then(({ data, error }) => {
+      if (error || !data) return;
+      const next = data.owner_visible_on_leaderboards === true;
+      setAgencySettings((prev: any) => (prev && (prev.owner_visible_on_leaderboards === true) !== next ? { ...prev, owner_visible_on_leaderboards: next } : prev));
+    });
+  }, [activeTab, profile?.agency_id, profile?.role, agencySettingsLoaded]);
+
   // Powers Settings -> Conversion Metrics (see SettingsTab.tsx). Reuses the same
   // agency-wide YTD `agencyPolicies` fetch that feeds Agency MTD (fetchAgencyOverview)
   // instead of issuing a dedicated query - same trade-off as that tab: if an owner has
@@ -3028,6 +3080,10 @@ export default function Home() {
   }, [team, agencyPolicies, ytdTouchCounts, ytdContactCounts]);
 
   // --- USE MEMO DATA ENGINES ---
+  const commissionOfficeId = selectedOffice !== 'all' ? selectedOffice : globalOfficeFilter;
+  const commissionOfficeLabel = commissionOfficeId === 'all'
+    ? 'All Locations'
+    : (offices.find((o: any) => o.id === commissionOfficeId)?.name || 'Selected Location');
   const globalOfficeLabel = globalOfficeFilter === 'all'
     ? 'All Locations'
     : (offices.find((o: any) => o.id === globalOfficeFilter)?.name || 'Selected Location');
@@ -3177,7 +3233,7 @@ export default function Home() {
       getParentLine: makeParentLineResolver(lines),
     });
 
-    return { ...result, planName: plan.name };
+    return { ...result, planName: plan.name, tierLabel: activeTierLabel(plan.rules, result) };
   }, [profile, team, selectedProducer, compPlans, plCommissionPolicies, commissionMonth, agencySettings, manualBonuses, canViewTeamComm]);
 
   const blendedCommRate = useMemo(() => {
@@ -4150,6 +4206,8 @@ export default function Home() {
           profile={profile} stats={stats} chartData={chartData} agencySettings={agencySettings} 
           team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} 
           offices={offices} selectedOffice={selectedOffice} setSelectedOffice={setSelectedOffice}
+          teamRankPolicies={agencyScope ? agencyPolicies : null} rankYear={Number(overviewMonth.slice(0, 4))}
+          teamRankLoading={!agencyOverviewLoaded}
         />}
 
         {activeTab === 'ips' && canViewIps && !isBookkeeper && <IpsProductionTab
@@ -4157,11 +4215,11 @@ export default function Home() {
           initialOfficeId={globalOfficeFilter} showToast={showToast} agencySettings={agencySettings}
         />}
 
-        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} />}
+        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} officeId={commissionOfficeId} officeLabel={commissionOfficeLabel} offices={offices} />}
         
         {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} offices={offices} agencySettings={agencySettings} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
 
-        {activeTab === 'reports' && canViewReports && !isBookkeeper && <ReportsTab team={team} profile={profile} agencySettings={agencySettings} />}
+        {activeTab === 'reports' && canViewReports && !isBookkeeper && <ReportsTab team={team} profile={profile} agencySettings={agencySettings} officeFilter={globalOfficeFilter} officeLabel={globalOfficeLabel} />}
 
         {activeTab === 'coaching' && !isBookkeeper && <CoachingTab profile={profile} team={team} offices={offices} agencySettings={agencySettings} pipeline={pipeline} showToast={showToast} pendingSparringSeed={pendingSparringSeed} onSparringSeedConsumed={() => setPendingSparringSeed(null)} canEditGoals={canManageSettings} onSaveProducerGoals={saveProducerGoals} conversionMetricsData={conversionMetricsData} />}
         
@@ -4238,8 +4296,11 @@ export default function Home() {
           onError={(msg) => showToast(msg, 'error')}
           creditOptions={peerCreditOptions}
           defaultCreditToId={logForUserId || profile.id}
+          onBound={({ creditUserId, policyIds }) => showBindEstimate(creditUserId, policyIds)}
         />
       )}
+
+      <BindCommissionPopup result={bindEstimate} onClose={() => setBindEstimate(null)} />
 
       {isPivotModalOpen && profile && (
         <PivotModal

@@ -13,7 +13,9 @@ import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsComm
 import { BILLING_FREQUENCY_OPTIONS, DEFAULT_NEW_LIFE_BILLING_FREQUENCY, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../../utils/lifeCreditsMath";
 import { QUOTE_ORIGIN_OPTIONS, type QuoteOrigin } from "../../utils/quoteOrigin";
 import { isVulProduct, memberName, vulRecipientAllowed, type PeerMember } from "../../utils/peerLogging";
+import { contactPayload, normalizeContactMethod, writeWithContactFallback, type ContactMethod } from "../../utils/contactMethod";
 import CreditToSelect from "./CreditToSelect";
+import ContactMethodPills from "../ui/ContactMethodPills";
 
 // =============================================================================
 // The full "Log New Quote/Bound/Complex Resolution/Cross-Sell" form - extracted
@@ -105,6 +107,13 @@ export interface LogActivityModalQuote {
   payment_cycle: string;
   billing_frequency?: string | null;
   logged_at?: string | null;
+  contact_method?: string | null;
+}
+
+/** Policies a Bound submission just wrote (new inserts and converted quotes), for the commission pop-up. */
+export interface BoundSubmission {
+  creditUserId: string;
+  policyIds: string[];
 }
 
 interface LogActivityModalProps {
@@ -125,6 +134,7 @@ interface LogActivityModalProps {
   // than one entry, Quote / Bound show a "Credit To" picker preselected to defaultCreditToId.
   creditOptions?: PeerMember[];
   defaultCreditToId?: string;
+  onBound?: (bound: BoundSubmission) => void;
 }
 
 export default function LogActivityModal({
@@ -140,6 +150,7 @@ export default function LogActivityModal({
   initialDate,
   creditOptions,
   defaultCreditToId,
+  onBound,
 }: LogActivityModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creditToId, setCreditToId] = useState(profile?.id || "");
@@ -161,6 +172,16 @@ export default function LogActivityModal({
   // is informational only: production credit still lands on the Date Logged / bound_at, and
   // commission still keys off issued_at.
   const [effectiveDate, setEffectiveDate] = useState("");
+  // Optional (policies.contact_method). On "Bind from existing Household Quote" it's prefilled from
+  // the quote; until the user taps a pill (contactTouched) each converted quote keeps its own value.
+  const [contactMethod, setContactMethod] = useState<ContactMethod | null>(null);
+  const [contactTouched, setContactTouched] = useState(false);
+  const [contactFromQuote, setContactFromQuote] = useState(false);
+  const pickContactMethod = (next: ContactMethod | null) => {
+    setContactMethod(next);
+    setContactTouched(true);
+    setContactFromQuote(false);
+  };
 
   // Resets every field each time the modal is (re)opened for a (possibly new) loggingType -
   // mirrors what openLogModal() used to do inline in app/dashboard/page.tsx.
@@ -177,6 +198,9 @@ export default function LogActivityModal({
     setLogDate(initialDate || todayDateStr());
     setOriginChoice("");
     setEffectiveDate("");
+    setContactMethod(null);
+    setContactTouched(false);
+    setContactFromQuote(false);
     // Only re-run when the modal transitions open (or the type/initialDate changes while open) -
     // not on every profile/agencySettings object identity change, which would blow away
     // in-progress edits.
@@ -196,6 +220,7 @@ export default function LogActivityModal({
     // The existing-quote picker lists this user's own pipeline, so it only applies when crediting yourself.
     if (memberId !== profile.id && isExistingQuote) {
       setIsExistingQuote(false);
+      if (contactFromQuote) { setContactMethod(null); setContactFromQuote(false); }
       setCustIdentifier("");
       setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
     }
@@ -337,11 +362,11 @@ export default function LogActivityModal({
       if (loggingType === "quote" || loggingType === "cross_sell") {
         // Premium is split per-unit (card total / card quantity) so a bundled "$300 for 3 autos"
         // entry books $100/unit instead of multiplying the household's premium by 3.
-        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}) }));
+        const policiesPayload = expandedUnits.map((item) => ({ id: crypto.randomUUID(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / qtyOf(item), payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "quoted", logged_at: nowWithLogDate(), written_at: nowWithLogDate(), ...(loggingType === "quote" ? { quote_origin: originChoice } : {}), ...(loggingType === "quote" && contactMethod ? { contact_method: contactMethod } : {}) }));
         if (trimmedIdentifier) policiesPayload.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
         const insertedPolicyIds: string[] = [];
         for (const policy of policiesPayload) {
-          const { error: polErr } = await supabase.from("policies").insert(policy);
+          const { error: polErr } = await writeWithContactFallback((strip) => supabase.from("policies").insert(contactPayload(policy, strip)));
           if (polErr) {
             console.error(`[LogActivityModal] sequential policies insert failed at row ${insertedPolicyIds.length + 1}/${policiesPayload.length}:`, polErr, "row:", policy);
             // Roll back this submission's policies that DID succeed, plus every activities row from
@@ -360,6 +385,8 @@ export default function LogActivityModal({
 
         onSuccess(creditingPeer ? `Logged ${totalCount} Items to ${memberName(creditMember)}'s Pipeline!` : `Successfully logged ${totalCount} Items to your Pipeline!`);
       } else if (loggingType === "bound") {
+        const boundIds: string[] = [];
+        const boundContact = contactMethod ? { contact_method: contactMethod } : {};
         for (const item of lineItems) {
           if (isExistingQuote && item.existingQuoteIds.length > 0) {
             const idsToUpdate = item.existingQuoteIds.slice(0, item.count);
@@ -367,26 +394,31 @@ export default function LogActivityModal({
               // bound_at = currentTime (not stampFor(i) - these rows are a single batch update, not
               // sequential inserts) so this conversion-from-quote is credited to the day it's
               // ACTUALLY bound.
-              const { error: updErr } = await supabase.from("policies").update({ status: "bound", client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), bound_at: currentTime, bound_origin: originChoice, ...(effectiveDate ? { effective_date: effectiveDate } : {}) }).in("id", idsToUpdate);
+              const update = { status: "bound", client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), bound_at: currentTime, bound_origin: originChoice, ...(effectiveDate ? { effective_date: effectiveDate } : {}), ...(contactTouched ? boundContact : {}) };
+              const { error: updErr } = await writeWithContactFallback((strip) => supabase.from("policies").update(contactPayload(update, strip)).in("id", idsToUpdate));
               if (updErr) { console.error("[LogActivityModal] bind existing-quote update failed:", updErr); throw new Error(`Bind Update Error: ${updErr.message}`); }
+              boundIds.push(...idsToUpdate);
               // Refresh (or clear) the local picker cache to match whatever the producer just
               // re-typed here - it may differ from what was cached when this was first quoted.
               idsToUpdate.forEach((id) => (trimmedIdentifier ? cacheIdentifier(id, trimmedIdentifier, identifierHash) : forgetCachedIdentifier(id)));
             }
             if (item.count > idsToUpdate.length) {
               const extraCount = item.count - idsToUpdate.length;
-              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+              const extraPolicies = Array.from({ length: extraCount }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null, ...boundContact }));
               if (trimmedIdentifier) extraPolicies.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
-              const { error: extraErr } = await supabase.from("policies").insert(extraPolicies);
+              const { error: extraErr } = await writeWithContactFallback((strip) => supabase.from("policies").insert(extraPolicies.map((p) => contactPayload(p, strip))));
               if (extraErr) { console.error("[LogActivityModal] bind extra-policies insert failed:", extraErr); throw new Error(`Bind Insert Error: ${extraErr.message}`); }
+              boundIds.push(...extraPolicies.map((p) => p.id));
             }
           } else {
-            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null }));
+            const policiesToLog = Array.from({ length: item.count }, (_, i) => ({ id: makeRowId(), agency_id: profile.agency_id, office_id: targetOffice, user_id: creditUserId, client_identifier_hash: identifierHash, client_identifier_trigrams: identifierTrigrams, client_identifier_ciphertext: identifierCiphertext, client_identifier_iv: identifierIv, product_line: item.productLine, premium_amount: Number(item.premiumAmount) / item.count, payment_cycle: item.paymentCycle, ...billingFieldsFor(item), status: "bound", logged_at: stampFor(i), written_at: stampFor(i), bound_at: stampFor(i), bound_origin: originChoice, effective_date: effectiveDate || null, ...boundContact }));
             if (trimmedIdentifier) policiesToLog.forEach((p) => cacheIdentifier(p.id, trimmedIdentifier, identifierHash));
-            const { error: bndErr } = await supabase.from("policies").insert(policiesToLog);
+            const { error: bndErr } = await writeWithContactFallback((strip) => supabase.from("policies").insert(policiesToLog.map((p) => contactPayload(p, strip))));
             if (bndErr) { console.error("[LogActivityModal] bound policies insert failed:", bndErr); throw new Error(`Bind Insert Error: ${bndErr.message}`); }
+            boundIds.push(...policiesToLog.map((p) => p.id));
           }
         }
+        if (boundIds.length > 0) onBound?.({ creditUserId, policyIds: boundIds });
         onSuccess(creditingPeer ? `Bound ${totalCount} items for ${memberName(creditMember)}!` : `Successfully bound ${totalCount} items!`);
       }
     } catch (error: any) {
@@ -486,6 +518,13 @@ export default function LogActivityModal({
                   );
                 })}
               </div>
+              <ContactMethodPills
+                className="mt-3 pt-3 border-t border-gray-200 dark:border-slate-700"
+                value={contactMethod}
+                onChange={pickContactMethod}
+                disabled={isSubmitting}
+                hint={contactFromQuote && contactMethod ? "Carried over from the quote - tap another to change." : null}
+              />
             </div>
           )}
 
@@ -499,6 +538,7 @@ export default function LogActivityModal({
                   onChange={(e) => {
                     setIsExistingQuote(e.target.checked);
                     if (!e.target.checked) {
+                      if (contactFromQuote) { setContactMethod(null); setContactFromQuote(false); }
                       setCustIdentifier("");
                       setLineItems([{ id: Date.now().toString(), parentCategory: "Auto", productLine: agencySettings?.custom_product_lines?.[0]?.name || "Auto", count: 1, premiumAmount: "", paymentCycle: "monthly", billingFrequency: DEFAULT_NEW_LIFE_BILLING_FREQUENCY, existingQuoteIds: [] }]);
                     }
@@ -537,6 +577,11 @@ export default function LogActivityModal({
                           existingQuoteIds: [q.id],
                         }));
                         setLineItems(newLineItems);
+                        if (!contactTouched) {
+                          const saved = customerQuotes.map((q) => normalizeContactMethod(q.contact_method)).find(Boolean) ?? null;
+                          setContactMethod(saved);
+                          setContactFromQuote(Boolean(saved));
+                        }
                         // Only recoverable if THIS browser cached it when the quote was typed -
                         // otherwise there's no plaintext anywhere to prefill, so it stays blank.
                         setCustIdentifier(getCachedIdentifierForAny(customerQuotes.map((q) => q.id), customerQuotes.map((q) => q.client_identifier_hash)) || "");

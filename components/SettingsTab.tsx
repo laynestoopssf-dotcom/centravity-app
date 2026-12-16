@@ -579,6 +579,25 @@ export default function SettingsTab({
     }
   };
 
+  // Saved the moment it's flipped: the Owner's own view always shows their row, so an unsaved toggle
+  // looked "on" to them while every teammate still read false from the database.
+  const [savingOwnerVisibility, setSavingOwnerVisibility] = useState(false);
+  const saveOwnerVisibility = async (visible: boolean) => {
+    if (!agencySettings?.id || savingOwnerVisibility) return;
+    setSavingOwnerVisibility(true);
+    try {
+      const { data, error } = await supabase.from('agencies').update({ owner_visible_on_leaderboards: visible }).eq('id', agencySettings.id).select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error("you don't have permission to change this setting");
+      setAgencySettings({ ...agencySettings, owner_visible_on_leaderboards: visible });
+      showToast(visible ? "Your production is now visible to the team." : "Your production is now hidden from team leaderboards.", "success");
+    } catch (err: any) {
+      showToast("Failed to update owner visibility: " + err.message, "error");
+    } finally {
+      setSavingOwnerVisibility(false);
+    }
+  };
+
   const saveRolesToDatabase = async (updatedRoles: any[]) => {
     try {
       const { error } = await supabase.from('agencies').update({ custom_roles: updatedRoles }).eq('id', agencySettings.id);
@@ -1879,9 +1898,9 @@ export default function SettingsTab({
                       {/* Global visibility toggle: does the rest of the team get to see the Owner's
                           isolated "Agency Owner" section on Agency MTD / Weekly Rank? The owner/admin
                           can always see their own section regardless (see isOwnerLevelRole checks in
-                          AgencyOverviewTab.tsx / WeeklyRankTab.tsx). Saved via the page-level
-                          "Save All Global Settings" button (handleSaveTeamTargets), same as every
-                          other agencySettings toggle on this page. */}
+                          AgencyOverviewTab.tsx / WeeklyRankTab.tsx). Saved immediately
+                          (saveOwnerVisibility); teammates pick it up on their next visit to a
+                          leaderboard tab. */}
                       <label className="relative inline-flex items-center gap-2.5 cursor-pointer shrink-0 bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-full pl-3 pr-1 py-1">
                         <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider">Team Can See My Production</span>
                         <span className="relative inline-flex items-center">
@@ -1889,7 +1908,8 @@ export default function SettingsTab({
                             type="checkbox"
                             className="sr-only peer"
                             checked={agencySettings?.owner_visible_on_leaderboards || false}
-                            onChange={e => setAgencySettings({ ...agencySettings, owner_visible_on_leaderboards: e.target.checked })}
+                            disabled={savingOwnerVisibility}
+                            onChange={e => saveOwnerVisibility(e.target.checked)}
                           />
                           <div className="w-11 h-6 bg-gray-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:border-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-slate-900 after:border-gray-300 dark:after:border-slate-700 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-500 dark:peer-checked:bg-purple-500"></div>
                         </span>

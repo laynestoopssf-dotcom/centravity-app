@@ -482,6 +482,99 @@ export function calculateCommission({
   };
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Per-policy payout: the Itemized Commission Statement rows, the Statement PDF and the bind pop-up.
+// Summed over a month's issued rows it equals calculateCommission(...).issuedComm, because it reads
+// the same resolved rates and the same per-line rate types sumLineTotals multiplies.
+// ---------------------------------------------------------------------------------------------------
+
+/** The rate bucket a single policy is paid from (Life / Health resolve to their sub-line). */
+export type CommissionRateLine = "Auto" | "Fire" | "Commercial" | "TermLife" | "WholeLife" | "HealthBase" | "HealthMedicare";
+
+export const COMMISSION_RATE_LINE_LABELS: Record<CommissionRateLine, string> = {
+  Auto: "Auto",
+  Fire: "Fire",
+  Commercial: "Commercial",
+  TermLife: "Term Life",
+  WholeLife: "Whole Life",
+  HealthBase: "Health (Base)",
+  HealthMedicare: "Health (Medicare)",
+};
+
+export function commissionRateLineFor(productLine: string | null | undefined, getParentLine: (line: string) => string): CommissionRateLine | null {
+  const parent = getParentLine(productLine || "");
+  if (parent === "Auto" || parent === "Fire" || parent === "Commercial") return parent;
+  if (parent === "Life") return resolveLifeSubType(productLine || "") === "whole" ? "WholeLife" : "TermLife";
+  if (parent === "Health") return resolveHealthSubType(productLine || "") === "medicare" ? "HealthMedicare" : "HealthBase";
+  return null;
+}
+
+export function rateForLine(rates: ResolvedRates, line: CommissionRateLine): { rate: number; rateType: CommissionRateType } {
+  switch (line) {
+    case "Auto": return { rate: rates.auto || 0, rateType: rates.autoRateType };
+    case "Fire": return { rate: rates.fire || 0, rateType: rates.fireRateType };
+    case "Commercial": return { rate: rates.comm || 0, rateType: rates.commRateType };
+    case "TermLife": return { rate: rates.termLife || 0, rateType: rates.termLifeRateType };
+    case "WholeLife": return { rate: rates.wholeLife || 0, rateType: rates.wholeLifeRateType };
+    case "HealthBase": return { rate: rates.healthBase || 0, rateType: rates.healthBaseRateType };
+    case "HealthMedicare": return { rate: rates.healthMedicare || 0, rateType: rates.healthMedicareRateType };
+  }
+}
+
+/** "12.5%" or "$25/app". */
+export function formatCommissionRate(rate: number, rateType: CommissionRateType): string {
+  if (rateType === "flat") return `$${Number(rate || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}/app`;
+  return `${Number(rate || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+}
+
+/**
+ * One policy's payout at the month's resolved rates. 0 for renewals (Rule 3), Complex Resolution,
+ * Standalone / unmapped lines, and every row while the month is locked.
+ */
+export function policyCommissionAmount(
+  pol: Pick<CommissionPolicyRow, "product_line" | "premium_amount" | "is_renewal">,
+  rates: ResolvedRates | null | undefined,
+  getParentLine: (line: string) => string,
+  isLocked = false
+): number {
+  if (isLocked || !rates || pol.is_renewal || pol.product_line === "Complex Resolution") return 0;
+  const line = commissionRateLineFor(pol.product_line, getParentLine);
+  if (!line) return 0;
+  const { rate, rateType } = rateForLine(rates, line);
+  return rateType === "flat" ? rate : (Number(pol.premium_amount) || 0) * (rate / 100);
+}
+
+const RATE_LINES: CommissionRateLine[] = ["Auto", "Fire", "Commercial", "TermLife", "WholeLife", "HealthBase", "HealthMedicare"];
+
+/**
+ * A month's issued commission split into P&C (Auto + Fire + Commercial) and Life/Health, for the
+ * Team Payroll PDF. pnc + lifeHealth === result.issuedComm.
+ */
+export function issuedCommissionByGroup(
+  result: Partial<Pick<CommissionResult, "issuedPremLOB" | "issuedAppsLOB" | "rates" | "isLocked">> | null | undefined
+): { pnc: number; lifeHealth: number } {
+  if (!result?.rates || !result.issuedPremLOB || !result.issuedAppsLOB || result.isLocked) return { pnc: 0, lifeHealth: 0 };
+  let pnc = 0, lifeHealth = 0;
+  for (const line of RATE_LINES) {
+    const { rate, rateType } = rateForLine(result.rates, line);
+    const amount = rateType === "flat" ? result.issuedAppsLOB[line] * rate : result.issuedPremLOB[line] * (rate / 100);
+    if (line === "Auto" || line === "Fire" || line === "Commercial") pnc += amount;
+    else lifeHealth += amount;
+  }
+  return { pnc, lifeHealth };
+}
+
+/**
+ * "Tier N of M" from the plan's rate-bump accelerators (flat-bonus accelerators aren't tiers);
+ * "Base schedule" when the plan has none. Shared by the bind pop-up and the Commission Statement.
+ */
+export function activeTierLabel(rules: CompPlanRules | null | undefined, result: Pick<CommissionResult, "metrics"> | null | undefined): string {
+  const bumpAccs = (rules?.accelerators || []).filter((a) => Number(a.threshold || 0) > 0 && a.reward_type !== "flat_bonus");
+  if (bumpAccs.length === 0 || !result?.metrics) return "Base schedule";
+  const reached = bumpAccs.filter((a) => resolveAcceleratorMetricValue(a.metric, result.metrics) >= Number(a.threshold || 0)).length;
+  return `Tier ${1 + reached} of ${1 + bumpAccs.length}`;
+}
+
 /** Convenience wrapper matching the shape most call sites already have (agency's custom_product_lines dict). */
 export function makeParentLineResolver(customProductLines: Record<string, unknown>[] | null | undefined) {
   return (line: string) => resolveParentLine(line, customProductLines || []);

@@ -17,6 +17,9 @@ import DashboardSetupWidget from './DashboardSetupWidget';
 import RetentionLoggingWidget from './RetentionLoggingWidget';
 import RetentionMetricsTile from './dashboard/RetentionMetricsTile';
 import OriginSelect from './ui/OriginSelect';
+import ContactMethodPills from './ui/ContactMethodPills';
+import { visibleOwnerRows } from '../utils/ownerVisibility';
+import { normalizeContactMethod, type ContactMethod } from '../utils/contactMethod';
 import type { QuoteOrigin } from '../utils/quoteOrigin';
 import { formatConversionPct } from '../utils/ratioMath';
 import { CONVO_GUIDANCE } from '../utils/funnelCopy';
@@ -37,6 +40,8 @@ export default function DashboardTab({
   // pipeline row. Required there (see the Save Bound / Save Issued buttons) - this path bypasses
   // LogActivityModal, which collects the same field for new Bound entries.
   const [editOrigin, setEditOrigin] = useState<QuoteOrigin | "">("");
+  const [editContact, setEditContact] = useState<ContactMethod | null>(null);
+  const [editContactTouched, setEditContactTouched] = useState(false);
   // Inline "why didn't they buy" prompt shown only for the quoted -> not_sold transition, mirroring
   // the existing editingPolicyId/editPremium pattern used for bound/issued's final-premium prompt.
   const [notSoldPolicyId, setNotSoldPolicyId] = useState<string | null>(null);
@@ -414,7 +419,10 @@ export default function DashboardTab({
   // are policy-driven, not role-filtered) but is pulled out of this ranked roster into its own
   // "Owner Production" callout so it doesn't read as just another (often outlier) row in a
   // producer leaderboard.
-  const ownerProductionRows = useMemo(() => productionRoster.filter((r: any) => isOwnerLevelRole(r.role)), [productionRoster]);
+  const ownerProductionRows = useMemo(
+    () => visibleOwnerRows(productionRoster.filter((r: any) => isOwnerLevelRole(r.role)), agencySettings, profile?.role),
+    [productionRoster, agencySettings, profile?.role]
+  );
   const producerProductionRows = useMemo(() => productionRoster.filter((r: any) => !isOwnerLevelRole(r.role)), [productionRoster]);
 
   if (!profile) return null;
@@ -424,6 +432,8 @@ export default function DashboardTab({
       setEditingPolicyId(id);
       setEditPremium(currentPremium.toString());
       setEditOrigin("");
+      setEditContact(normalizeContactMethod(pipeline?.find((p: any) => p.id === id)?.contact_method));
+      setEditContactTouched(false);
     } else if (newStatus === 'not_sold') {
       setNotSoldPolicyId(id);
       setNotSoldNotes("");
@@ -440,7 +450,8 @@ export default function DashboardTab({
 
   const submitStatusUpdate = (id: string, newStatus: string, requiresOrigin: boolean) => {
     if (requiresOrigin && !editOrigin) return;
-    updatePolicyStatus(id, newStatus, Number(editPremium), undefined, requiresOrigin ? editOrigin : undefined);
+    // Untouched = the quote's saved contact method stays on the row (carry-forward).
+    updatePolicyStatus(id, newStatus, Number(editPremium), undefined, requiresOrigin ? editOrigin : undefined, editContactTouched ? editContact : undefined);
     setEditingPolicyId(null);
   };
 
@@ -1578,6 +1589,9 @@ export default function DashboardTab({
                                so it must be attributed. An already-bound policy being issued keeps whatever
                                bound_origin it was bound with - no second prompt. */}
                            {pol.status === 'quoted' && <OriginSelect value={editOrigin} onChange={setEditOrigin} />}
+                           {pol.status === 'quoted' && (
+                             <ContactMethodPills inline value={editContact} onChange={(v) => { setEditContact(v); setEditContactTouched(true); }} hint={!editContactTouched && editContact ? 'from the quote' : null} />
+                           )}
                            <button onClick={() => submitStatusUpdate(pol.id, 'bound', pol.status === 'quoted')} disabled={pol.status === 'quoted' && !editOrigin} title={pol.status === 'quoted' && !editOrigin ? 'Select an Origin first' : undefined} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed">Save Bound</button>
                            <button onClick={() => submitStatusUpdate(pol.id, 'issued', pol.status === 'quoted')} disabled={pol.status === 'quoted' && !editOrigin} title={pol.status === 'quoted' && !editOrigin ? 'Select an Origin first' : undefined} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed">Save Issued</button>
                            <button onClick={() => setEditingPolicyId(null)} className="px-3 py-1.5 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-gray-300 text-gray-700 dark:text-slate-200 text-xs font-bold rounded">Cancel</button>

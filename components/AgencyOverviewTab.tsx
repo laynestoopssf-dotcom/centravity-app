@@ -3,7 +3,7 @@ import { TrendingUp, TrendingDown, ChevronDown, ChevronUp, Calculator, Sparkles,
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import ProfileAvatar from "./ui/ProfileAvatar";
 import DownloadPdfButton from "./ui/DownloadPdfButton";
-import { isOwnerLevelRole } from "../utils/roles";
+import { canSeeOwnerProduction, visibleOwnerRows } from "../utils/ownerVisibility";
 
 const getPacingColor = (pacing: number) => {
   if (pacing >= 100) return "bg-green-500";
@@ -102,11 +102,13 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
   const getWhatIfMode = (memberId: string): WhatIfMode => whatIfModeByProducer[memberId] || 'mtd';
   const setWhatIfMode = (memberId: string, mode: WhatIfMode) => setWhatIfModeByProducer(prev => ({ ...prev, [memberId]: mode }));
 
+  // Same population as the totals cards (owner production is always in the agency totals; the
+  // visibility flag only decides whether the owner's named row is shown).
   const globalLines = useMemo(() => {
     const lines = { Auto: 0, Fire: 0, Commercial: 0, Life: 0, Health: 0 };
     if (!agencyOverviewData?.leaderboard) return lines;
 
-    agencyOverviewData.leaderboard.forEach((member: any) => {
+    [...agencyOverviewData.leaderboard, ...(agencyOverviewData.ownerRows || [])].forEach((member: any) => {
       lines.Auto += member.linesBreakdown?.Auto || 0;
       lines.Fire += member.linesBreakdown?.Fire || 0;
       lines.Commercial += member.linesBreakdown?.Commercial || 0;
@@ -181,9 +183,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
         const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.id && profile?.role !== 'owner' && profile?.role !== 'manager';
         return toRow(member, isStealth ? `Producer ${String.fromCharCode(65 + index)}` : `${member.first_name} ${member.last_name}`);
       }),
-      owners: (agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role))
-        ? (agencyOverviewData.ownerRows || []).map((member: any) => toRow(member, `${member.first_name} ${member.last_name}`))
-        : [],
+      owners: visibleOwnerRows(agencyOverviewData.ownerRows, agencySettings, profile?.role).map((member: any) => toRow(member, `${member.first_name} ${member.last_name}`)),
     });
   };
 
@@ -324,7 +324,7 @@ export default function AgencyOverviewTab({ agencyOverviewData, expandedProducer
           own MTD numbers never read as a leaderboard entry the rest of the team is ranked against.
           Visibility to non-owner viewers is gated by agencies.owner_visible_on_leaderboards - the
           owner/admin themselves can always see this section regardless of that toggle. */}
-      {agencyOverviewData?.ownerRows?.length > 0 && (agencySettings?.owner_visible_on_leaderboards || isOwnerLevelRole(profile?.role)) && (
+      {agencyOverviewData?.ownerRows?.length > 0 && canSeeOwnerProduction(agencySettings, profile?.role) && (
         <div className="bg-purple-50/60 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-2xl p-5">
           <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-3">Agency Owner (tracked separately)</p>
           <div className="flex flex-col gap-3">

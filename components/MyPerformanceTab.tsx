@@ -3,10 +3,12 @@ import { Target, Calendar, Award, Mountain, Activity, TrendingUp, Compass, Phone
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { isManagerLevelRole } from '../utils/roles';
 import { formatConversionPct } from '../utils/ratioMath';
+import TeamPremiumRankCard from './performance/TeamPremiumRankCard';
 
 export default function MyPerformanceTab({ 
   profile, stats, chartData, agencySettings, team, selectedProducer, setSelectedProducer,
-  offices, selectedOffice, setSelectedOffice // <-- NEW PROPS ADDED
+  offices, selectedOffice, setSelectedOffice, // <-- NEW PROPS ADDED
+  teamRankPolicies, rankYear, teamRankLoading,
 }: any) {
   const [localOffice, setLocalOffice] = useState<string>('all');
   const activeOfficeVal = selectedOffice !== undefined ? selectedOffice : localOffice;
@@ -127,6 +129,15 @@ export default function MyPerformanceTab({
     commTarget = Math.round(commAgencyTarget / producerShare);
     healthTarget = Math.round(healthAgencyTarget / producerShare);
   }
+
+  // Overall line progress: each line's apps count up to its own goal, so one over-delivering line
+  // can't mask another that is behind.
+  const lineGoals: [number, number][] = [
+    [stats.ytdAutoApps, autoTarget], [stats.ytdFireApps, fireTarget], [stats.ytdCommApps, commTarget],
+    [stats.ytdLifeApps, annualLifeAppTarget], [stats.ytdHealthApps, healthTarget],
+  ];
+  const lineGoalTarget = lineGoals.reduce((sum, [, target]) => sum + (Number(target) || 0), 0);
+  const lineGoalApps = lineGoals.reduce((sum, [apps, target]) => sum + Math.min(Number(apps) || 0, Number(target) || 0), 0);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
@@ -308,9 +319,20 @@ export default function MyPerformanceTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* YTD Pacing By Line of Business */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-6">
-          <h3 className="font-bold text-gray-900 dark:text-slate-100 mb-6 flex items-center gap-2">
-              <Compass className="text-emerald-500" size={20}/> YTD Line of Business Progress {isAgencyView && "(Global)"}
-          </h3>
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <h3 className="font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2">
+                <Compass className="text-emerald-500" size={20}/> YTD Line of Business Progress {isAgencyView && "(Global)"}
+            </h3>
+            <div className="text-right">
+              <p className="text-2xl font-black text-gray-900 dark:text-slate-100 leading-none">{Number(stats.ytdBound || 0).toLocaleString()}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400 mt-1">Total YTD Policies / Apps</p>
+              {lineGoalTarget > 0 && (
+                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  {lineGoalApps.toLocaleString()} / {lineGoalTarget.toLocaleString()} line goals · {calcProgress(lineGoalApps, lineGoalTarget)}%
+                </p>
+              )}
+            </div>
+          </div>
           <div className="space-y-5">
              <div>
                 <div className="flex justify-between items-end mb-1.5">
@@ -389,6 +411,19 @@ export default function MyPerformanceTab({
           </div>
         </div>
       </div>
+
+      {teamRankPolicies && (
+        <TeamPremiumRankCard
+          policies={teamRankPolicies}
+          team={team || []}
+          year={rankYear || new Date().getFullYear()}
+          officeId={activeOfficeVal}
+          officeLabel={activeOfficeVal === 'all' ? 'All Locations' : offices?.find((o: any) => o.id === activeOfficeVal)?.name || 'Selected Location'}
+          agencySettings={agencySettings}
+          profile={profile}
+          loading={teamRankLoading}
+        />
+      )}
 
     </div>
   );

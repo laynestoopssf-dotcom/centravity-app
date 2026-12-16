@@ -9,6 +9,7 @@
 
 import { loadWithRetry } from "./dashboardLoad";
 import { isManagerLevelRole } from "./roles";
+import { isMissingContactMethodColumn } from "./contactMethod";
 
 export type AgencyFeedScope = "full" | "aggregate" | null;
 
@@ -17,7 +18,11 @@ type RolePermissions = Partial<Record<"view_agency_dash" | "view_agency_mtd" | "
 export const AGENCY_FEED_ACTIVITY_COLUMNS = "user_id, activity_type, logged_at, office_id";
 
 export const AGENCY_FEED_POLICY_COLUMNS =
-  "user_id, office_id, status, premium_amount, product_line, logged_at, written_at, bound_at, issued_at, is_renewal";
+  "user_id, office_id, status, premium_amount, product_line, logged_at, written_at, bound_at, issued_at, is_renewal, contact_method";
+
+// contact_method arrives with migration 20261216000000; until it's applied the aggregate load drops it
+// and retries instead of leaving Agency MTD / Weekly Rank empty.
+const withoutContactColumn = (cols: string) => cols.split(",").map((c) => c.trim()).filter((c) => c !== "contact_method").join(", ");
 
 /** Same fallback chain as the tab gates in app/dashboard/page.tsx (canViewAgencyMtd etc.). */
 export function agencyFeedScope(role: string | null | undefined, permissions: RolePermissions): AgencyFeedScope {
@@ -67,7 +72,14 @@ export async function loadAgencyFeed(
       .eq("agency_id", agencyId)
       .gte("logged_at", w.policiesFrom.toISOString())
       .lte("logged_at", w.to.toISOString())
-      .limit(100000)),
+      .limit(100000))
+      .then((res) => (isMissingContactMethodColumn(res.error) && columns.policies !== "*"
+        ? loadWithRetry<any[]>(() => client.from("policies").select(withoutContactColumn(columns.policies))
+          .eq("agency_id", agencyId)
+          .gte("logged_at", w.policiesFrom.toISOString())
+          .lte("logged_at", w.to.toISOString())
+          .limit(100000))
+        : res)),
   ]);
   return { activities, policies };
 }

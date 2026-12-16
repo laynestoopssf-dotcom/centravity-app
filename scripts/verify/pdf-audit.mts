@@ -190,6 +190,114 @@ for (const kind of ["weekly", "mtd"] as const) {
   console.log(`  ${kind} 40 producers: ${out.pageCount} page(s) at ${out.fit.fontSize}pt / ${out.fit.cellPadding}pt`);
 }
 
+// --- Team Commissions: payroll (always 1 page) + per-producer statement (paginates past 22 rows) ---
+type PayrollInput = import("../../utils/executivePdfExport.ts").TeamPayrollExportInput;
+type StatementInput = import("../../utils/executivePdfExport.ts").CommissionStatementExportInput;
+const usd2 = (c: number) => `${c < 0 ? "-" : ""}$${(Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const c100 = (v: number) => Math.round(v * 100);
+
+function payrollFixture(n: number, ipsEnabled: boolean): PayrollInput {
+  const r = rng(n * 53 + (ipsEnabled ? 1 : 0));
+  const row = (i: number) => {
+    const issuedApps = Math.round(4 + r() * 24);
+    return {
+      name: nameAt(i + 5), issuedApps, issuedPremium: Math.round(issuedApps * (900 + r() * 1400) * 100) / 100,
+      pncComm: Math.round(r() * 420000) / 100, lifeComm: Math.round(r() * 180000) / 100, ipsComm: ipsEnabled && i % 3 === 0 ? Math.round(r() * 90000) / 100 : 0,
+      adjustments: i % 4 === 0 ? 150 + (i % 3) * 25.5 : 0, isLocked: i % 7 === 6,
+    };
+  };
+  return {
+    agencyName: "Centravity Demo Agency", location: n === 20 ? "Summit Ridge Office" : "All Locations", month: "2026-12", ipsEnabled,
+    producers: Array.from({ length: n }, (_, i) => row(i)),
+    owners: [{ name: "Morgan Ellis", issuedApps: 9, issuedPremium: 14250.5, pncComm: 1710.06, lifeComm: 0, ipsComm: 0, adjustments: 0, isLocked: false }],
+    generatedAt: new Date(2026, 11, 16, 9, 30),
+  };
+}
+
+const STATEMENT_LINES = ["Auto", "Homeowners", "Term Life", "Whole Life", "Commercial Auto", "Medicare Supplemental", "Renters", "Health"];
+function statementFixture(n: number, isLocked = false): StatementInput {
+  const r = rng(n * 71 + 3);
+  return {
+    agencyName: "Centravity Demo Agency", producerName: "Jordan Price", location: "Summit Ridge Office", month: "2026-12",
+    planName: "Producer Plan", tierLabel: "Tier 2 of 3", isLocked,
+    rows: Array.from({ length: n }, (_, i) => {
+      const premium = Math.round((300 + r() * 4200) * 100) / 100;
+      const flat = STATEMENT_LINES[i % STATEMENT_LINES.length] === "Medicare Supplemental";
+      return {
+        issuedAt: new Date(2026, 11, 1 + (i % 15), 10), policyId: `0000${i}-aaaa-bbbb-cccc-${String(100000000000 + i * 7919).slice(-12)}`,
+        productLine: STATEMENT_LINES[i % STATEMENT_LINES.length], status: "issued", premium,
+        rateLabel: flat ? "$25/app" : `${10 + (i % 4) * 2.5}%`, payout: flat ? 25 : premium * ((10 + (i % 4) * 2.5) / 100),
+      };
+    }),
+    bonusTotal: 275.5, pipelineComm: 1834.27, generatedAt: new Date(2026, 11, 16, 9, 30),
+  };
+}
+
+function inspectCommission(label: string, sheet: Sheet, out: Rendered, expect: { rows: number; pages: number | "multi"; totalLabel: string; totalCents: number; headerLabel: string }) {
+  const src = latin1(out.bytes);
+  const pages = (src.match(/\/Type \/Page(?![s\w])/g) || []).length;
+  check(`${label}: %PDF- header + %%EOF`, src.startsWith("%PDF-") && src.trimEnd().endsWith("%%EOF"));
+  check(`${label}: US Letter landscape MediaBox`, /\/MediaBox \[0 0 792\.?0* 612\.?0*\]/.test(src));
+  if (expect.pages === "multi") {
+    check(`${label}: continues onto page 2+`, out.pageCount === pages && pages >= 2, `pages=${pages}`);
+    check(`${label}: page 2 header "(continued)" + "Page 2 of N"`, hasText(src, `${sheet.title} (continued)`) && hasText(src, `Centravity \u00B7 ${sheet.agencyName} \u00B7 Page 2 of ${pages}`));
+    check(`${label}: column headers repeat on every page`, (src.match(new RegExp(`\\(${esc(expect.headerLabel)}\\) Tj`, "g")) || []).length === pages, `pages=${pages}`);
+    check(`${label}: readable fixed size (no shrink-to-fit)`, out.fit.fontSize === 8.5 && out.fit.cellPadding === 4, `${out.fit.fontSize}/${out.fit.cellPadding}`);
+  } else {
+    check(`${label}: pageCount === ${expect.pages}`, out.pageCount === expect.pages && pages === expect.pages, `doc=${out.pageCount} objects=${pages}`);
+    check(`${label}: table + notes end above the footer`, out.fit.tableBottom + sheet.notes.length * 10 + 4 <= pdf.TABLE_BOTTOM + 0.01, `bottom ${out.fit.tableBottom}`);
+  }
+  check(`${label}: every column header drawn in full`, sheet.columns.every((c) => hasText(src, c.label)), sheet.columns.filter((c) => !hasText(src, c.label)).map((c) => c.label).join(", "));
+  const clipped = sheet.rows.flatMap((r) => sheet.columns.filter((c) => c.key !== "name" && (r[c.key] ?? "").length > 1 && !hasText(src, r[c.key])).map((c) => `${c.key}=${r[c.key]}`));
+  check(`${label}: no figure is clipped`, clipped.length === 0, clipped.slice(0, 4).join(", "));
+  check(`${label}: every text run is single-byte Latin-1`, pdfStrings(src).every((s) => !s.includes("\u0000")));
+  check(`${label}: ${expect.rows} rows`, sheet.rows.length === expect.rows);
+  const kpiTwins = sheet.kpis.filter((k) => pdf.pdfSafe(k.label).toUpperCase() === expect.totalLabel).length;
+  check(`${label}: ${expect.totalLabel} footer drawn once, in full`, sheet.total.name === expect.totalLabel
+    && (src.match(new RegExp(`\\(${esc(expect.totalLabel)}\\) Tj`, "g")) || []).length === 1 + kpiTwins);
+  check(`${label}: footer total == independent cent sum (${usd2(expect.totalCents)})`, sheet.total.payout === usd2(expect.totalCents) && hasText(src, usd2(expect.totalCents)), `sheet=${sheet.total.payout}`);
+  for (const k of sheet.kpis) check(`${label}: KPI ${k.label} = ${k.value}`, hasText(src, pdf.pdfSafe(k.label).toUpperCase()) && hasText(src, k.value));
+  if (expect.rows === 0) check(`${label}: empty-state row`, hasText(src, sheet.emptyMessage));
+}
+
+check("fmtUsd2: cents, thousands, negatives", pdf.fmtUsd2(1234.5) === "$1,234.50" && pdf.fmtUsd2(0.005) === "$0.01" && pdf.fmtUsd2(-12) === "-$12.00" && pdf.fmtUsd2(0) === "$0.00");
+check("policyRef: 6-char non-identifying reference", pdf.policyRef("3f2a9c1e-0000-4000-8000-00000000ab12") === "#00AB12");
+
+for (const [n, ips] of [[0, true], [6, true], [20, true], [26, true], [20, false]] as const) {
+  const input = payrollFixture(n, ips);
+  const sheet: Sheet = pdf.buildTeamPayrollSheet(input);
+  const out: Rendered = await pdf.renderExecutivePdf(sheet);
+  const totalCents = input.producers.reduce((s, p) => s + c100(p.pncComm) + c100(p.lifeComm) + c100(p.ipsComm) + c100(p.adjustments), 0);
+  const label = `Team Payroll ${n} producers${ips ? " (IPS)" : ""}`;
+  inspectCommission(label, sheet, out, { rows: n, pages: 1, totalLabel: "TOTAL TEAM PAYROLL", totalCents, headerLabel: "Producer" });
+  check(`${label}: KPI Total Team Payroll == footer`, sheet.kpis[0].value === sheet.total.payout);
+  check(`${label}: IPS/Securities column only when IPS is enabled`, sheet.columns.some((c) => c.key === "ips") === ips);
+  check(`${label}: Owner separated (note, not a row, not in the total)`, !sheet.rows.some((r) => r.name === "Morgan Ellis") && sheet.notes.some((x) => /^Owner production \(tracked separately, not in TOTAL TEAM PAYROLL\): Morgan Ellis - 9 issued apps, \$14,251 premium, \$1,710\.06 est\.$/.test(x)));
+  check(`${label}: each row payout == its own cent sum`, input.producers.every((p, i) => sheet.rows.some((r) => r.name === pdf.pdfSafe(p.name) && r.payout === usd2(c100(p.pncComm) + c100(p.lifeComm) + c100(p.ipsComm) + c100(p.adjustments)))));
+  console.log(`  ${label}: ${out.pageCount} page(s), ${out.fit.fontSize}pt, ${(out.bytes.length / 1024).toFixed(1)} KB -> ${out.fileName}`);
+  if (n === 20 && ips && args.has("--preview")) { const f = path.join(OUT, "team-payroll-20.pdf"); fs.writeFileSync(f, out.bytes); previews.push(f); }
+}
+check("Team Payroll file name", pdf.buildTeamPayrollSheet(payrollFixture(20, true)).fileName === "Team-Commissions_Summit-Ridge-Office_2026-12.pdf");
+
+for (const [n, pages] of [[0, 1], [1, 1], [22, 1], [23, "multi"], [35, "multi"]] as const) {
+  const input = statementFixture(n);
+  const sheet: Sheet = pdf.buildCommissionStatementSheet(input);
+  const out: Rendered = await pdf.renderExecutivePdf(sheet);
+  const totalCents = input.rows.reduce((s, r) => s + c100(r.payout), 0);
+  const label = `Commission Statement ${n} rows`;
+  inspectCommission(label, sheet, out, { rows: n, pages, totalLabel: "TOTAL ESTIMATED PAYOUT", totalCents, headerLabel: "Product Line" });
+  check(`${label}: KPI Total Estimated Payout == footer`, sheet.kpis[0].value === sheet.total.payout);
+  check(`${label}: header names Producer, Location, Month and Active Tier`, sheet.title === "Commission Statement - Jordan Price" && sheet.subtitle.includes("Summit Ridge Office") && sheet.subtitle.includes("Active Tier: Producer Plan \u00B7 Tier 2 of 3") && sheet.period === "December 2026");
+  check(`${label}: no client identifier, only policy refs`, sheet.rows.every((r, i) => r.ref === pdf.policyRef(input.rows[i].policyId)));
+  console.log(`  ${label}: ${out.pageCount} page(s), ${out.fit.fontSize}pt / ${out.fit.cellPadding}pt, ${(out.bytes.length / 1024).toFixed(1)} KB -> ${out.fileName}`);
+  if ((n === 22 || n === 35) && args.has("--preview")) { const f = path.join(OUT, `statement-${n}.pdf`); fs.writeFileSync(f, out.bytes); previews.push(f); }
+}
+{
+  const locked = pdf.buildCommissionStatementSheet(statementFixture(5, true));
+  check("Commission Statement locked month: rows read Locked, total $0.00", locked.rows.every((r) => r.payout === "Locked") && locked.total.payout === "$0.00" && locked.kpis[4].value === "Locked");
+  check("Commission Statement file name", locked.fileName === "Commission-Statement_Jordan-Price_2026-12.pdf");
+}
+
 if (previews.length) {
   for (const file of previews) {
     try {

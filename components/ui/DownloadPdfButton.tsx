@@ -7,11 +7,12 @@ const BUTTON_CLASS = "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text
 
 // `onExport` should import() utils/executivePdfExport itself, so the exporter and jspdf stay out of
 // the tab's initial bundle and only load on click.
-export default function DownloadPdfButton({ onExport, disabled = false, title = "Download a 1-page landscape PDF of this report" }: {
+export default function DownloadPdfButton({ onExport, disabled = false, title = "Download a 1-page landscape PDF of this report", label = "Download PDF" }: {
   onExport: () => Promise<unknown>;
   /** True while the report's data is still loading. */
   disabled?: boolean;
   title?: string;
+  label?: string;
 }) {
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,7 +44,7 @@ export default function DownloadPdfButton({ onExport, disabled = false, title = 
         className={`${BUTTON_CLASS} disabled:opacity-60 disabled:cursor-wait`}
       >
         {exporting ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <FileDown size={16} aria-hidden />}
-        {exporting ? "Exporting..." : "Download PDF"}
+        {exporting ? "Exporting..." : label}
       </button>
       {failed && (
         <span role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">

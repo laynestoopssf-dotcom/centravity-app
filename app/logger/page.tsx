@@ -10,7 +10,12 @@ import LogActivityModal, {
   type LogActivityModalAgencySettings,
   type LogActivityModalOffice,
   type LogActivityModalQuote,
+  type BoundSubmission,
 } from "../../components/dashboard/LogActivityModal";
+import BindCommissionPopup from "../../components/dashboard/BindCommissionPopup";
+import { loadBindCommissionEstimate, type BindEstimateResult } from "../../utils/bindCommissionEstimate";
+import { writeWithContactFallback } from "../../utils/contactMethod";
+import { isManagerLevelRole } from "../../utils/roles";
 import { supabase } from "../../utils/supabase";
 import { postLoggerAction, postLoggerDataChanged, type LoggerAction } from "../../utils/loggerBridge";
 import { CONVO_GUIDANCE, CONVO_LABEL } from "../../utils/funnelCopy";
@@ -111,14 +116,18 @@ function LoggerContent() {
       // Scoped to this signed-in user's own quotes (not agency-wide) - the popup is a personal
       // quick-launch tool for whoever is signed in, not a management console, so "bind from
       // existing quote" here only ever needs to offer up your own open quotes.
-      supabase
-        .from("policies")
-        .select("id, client_identifier_hash, product_line, premium_amount, payment_cycle, billing_frequency, logged_at")
-        .eq("agency_id", profileRow.agency_id)
-        .eq("user_id", profileRow.id)
-        .eq("status", "quoted")
-        .order("logged_at", { ascending: false })
-        .limit(500),
+      // contact_method carries forward when a quote is bound from the picker; a database without
+      // migration 20261216000000 just loads the quotes without it.
+      writeWithContactFallback((strip) =>
+        supabase
+          .from("policies")
+          .select(`id, client_identifier_hash, product_line, premium_amount, payment_cycle, billing_frequency, logged_at${strip ? "" : ", contact_method"}`)
+          .eq("agency_id", profileRow.agency_id)
+          .eq("user_id", profileRow.id)
+          .eq("status", "quoted")
+          .order("logged_at", { ascending: false })
+          .limit(500)
+      ),
     ]);
 
     if (agencyRes.error) console.error("[logger] agency fetch failed:", agencyRes.error);
@@ -143,7 +152,7 @@ function LoggerContent() {
       profile: profileRow,
       agencySettings,
       offices: officesRes.data || [],
-      quotedPipeline: quotedRes.data || [],
+      quotedPipeline: (quotedRes.data || []) as unknown as LogActivityModalQuote[],
       creditOptions,
     });
     setCreditToId((prev) => (creditOptions.some((m) => m.id === prev) ? prev : profileRow.id));
@@ -195,6 +204,23 @@ function LoggerContent() {
 
   const handleModalError = (message: string) => {
     flashMessage(message, "error");
+  };
+
+  // The commission estimate is shown in this window only (the dashboard tab just gets "dataChanged").
+  const [bindEstimate, setBindEstimate] = useState<BindEstimateResult | null>(null);
+  const handleBound = ({ creditUserId, policyIds }: BoundSubmission) => {
+    if (!popoutData) return;
+    const viewer = popoutData.profile;
+    const perms = (popoutData.agencySettings as { custom_roles?: { id: string; permissions?: Record<string, boolean> }[] } | null)
+      ?.custom_roles?.find((r) => r.id === viewer.role)?.permissions;
+    const canViewTeamComm = perms?.view_team_comm ?? (isManagerLevelRole(viewer.role) || viewer.role === "bookkeeper");
+    const producer = creditUserId === viewer.id ? viewer : popoutData.creditOptions.find((m) => m.id === creditUserId);
+    loadBindCommissionEstimate(supabase, {
+      agencyId: viewer.agency_id, creditUserId, policyIds,
+      viewer: { id: viewer.id, role: viewer.role }, viewerCanViewTeamComm: Boolean(canViewTeamComm), producerRole: producer?.role,
+    })
+      .then((res) => setBindEstimate("skip" in res ? null : res))
+      .catch((err) => console.error("[logger] bind commission estimate failed", err));
   };
 
   return (
@@ -281,8 +307,10 @@ function LoggerContent() {
           onError={handleModalError}
           creditOptions={popoutData.creditOptions}
           defaultCreditToId={creditToId}
+          onBound={handleBound}
         />
       )}
+      <BindCommissionPopup result={bindEstimate} onClose={() => setBindEstimate(null)} />
     </div>
   );
 }
