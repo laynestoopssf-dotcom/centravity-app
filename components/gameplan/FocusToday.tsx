@@ -36,7 +36,10 @@ export default function FocusToday({
   workdays: number;
   onSpar: () => void;
 }) {
-  const parts = [`${summary.onTrack} of ${summary.total} goals on track`, `${summary.needPush} need a push`, `${summary.closeToAchieving} close to achieving`];
+  const hasGoals = summary.total > 0;
+  const parts = hasGoals
+    ? [`${summary.onTrack} of ${summary.total} goals on track`, `${summary.needPush} need a push`, `${summary.closeToAchieving} close to achieving`]
+    : ["No targets set yet"];
   return (
     <section aria-label="Your focus today" className={`${CARD} p-5 space-y-4`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -75,6 +78,11 @@ export default function FocusToday({
               <p className="text-sm font-bold text-gray-900 dark:text-slate-100">{catchUp.goal.label}</p>
               <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{goalGapCopy(catchUp.goal, catchUp.workdays)}</p>
             </>
+          ) : !hasGoals ? (
+            <>
+              <p className="text-sm font-bold text-gray-900 dark:text-slate-100">No targets to pace yet</p>
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Targets set in Customize Targets show up here with daily catch-up math.</p>
+            </>
           ) : (
             <>
               <p className="text-sm font-bold text-gray-900 dark:text-slate-100">Every goal is on pace</p>
@@ -98,7 +106,9 @@ export default function FocusToday({
               {win.label}: {formatGoalValue(win.unit, win.remaining, true)} to go ({Math.round(win.pct)}% there)
             </p>
           ) : (
-            <p className="text-sm font-bold text-gray-900 dark:text-slate-100">Every goal is achieved — raise the bar.</p>
+            <p className="text-sm font-bold text-gray-900 dark:text-slate-100">
+              {hasGoals ? "Every goal is achieved — raise the bar." : "Keep binding — every item counts toward the pack."}
+            </p>
           )}
           <button
             type="button"

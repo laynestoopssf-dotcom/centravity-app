@@ -56,23 +56,23 @@ const OFFICE_2 = "o2";
 console.log("\n[1] Workday pace");
 const DEC17 = new Date(2026, 11, 17, 9, 0, 0); // Thursday
 const mid = gp.workdayPace("2026-12", DEC17);
-eq([mid.totalWorkdays, mid.elapsedWorkdays, mid.remainingWorkdays, mid.catchUpWorkdays], [23, 13, 10, 11], "Dec 2026 mid-month: 23 workdays, 13 elapsed (incl. today), 10 after today, 11 to catch up");
-eq(r2(mid.expectedPacePct), 56.52, "Dec 17: should be 56.52% by now (13 / 23)");
+eq([mid.totalWorkdays, mid.elapsedWorkdays, mid.remainingWorkdays, mid.catchUpWorkdays], [22, 13, 9, 10], "Dec 2026 mid-month: 22 workdays (23 weekdays minus Christmas Day, Fri Dec 25), 13 elapsed (incl. today), 9 after today, 10 to catch up");
+eq(r2(mid.expectedPacePct), 59.09, "Dec 17: should be 59.09% by now (13 / 22)");
 ok(mid.isCurrentMonth && !mid.isPastMonth && !mid.isFutureMonth && mid.todayIsWorkday, "Dec 17 is the current month and a workday");
 
 const past = gp.workdayPace("2026-11", DEC17);
-eq([past.totalWorkdays, past.elapsedWorkdays, past.remainingWorkdays, past.catchUpWorkdays, past.expectedPacePct], [21, 21, 0, 0, 100], "past month (Nov 2026): every workday elapsed, 0 remaining, 100% expected");
+eq([past.totalWorkdays, past.elapsedWorkdays, past.remainingWorkdays, past.catchUpWorkdays, past.expectedPacePct], [20, 20, 0, 0, 100], "past month (Nov 2026, minus Thanksgiving Nov 26): every workday elapsed, 0 remaining, 100% expected");
 ok(past.isPastMonth && !past.todayIsWorkday, "Nov 2026 viewed in December is a past month");
 
 const last = gp.workdayPace("2026-12", new Date(2026, 11, 31, 16, 0, 0));
-eq([last.elapsedWorkdays, last.remainingWorkdays, last.catchUpWorkdays, last.expectedPacePct], [23, 0, 1, 100], "last workday (Thu Dec 31): 0 remaining after today, today still counts for catch-up");
+eq([last.elapsedWorkdays, last.remainingWorkdays, last.catchUpWorkdays, last.expectedPacePct], [22, 0, 1, 100], "last workday (Thu Dec 31): 0 remaining after today, today still counts for catch-up");
 
 const weekendEnd = gp.workdayPace("2027-01", new Date(2027, 0, 31, 10, 0, 0));
-eq([weekendEnd.totalWorkdays, weekendEnd.elapsedWorkdays, weekendEnd.remainingWorkdays, weekendEnd.catchUpWorkdays], [21, 21, 0, 0], "month ending on a Sunday (Jan 31 2027): 0 workdays left at all");
+eq([weekendEnd.totalWorkdays, weekendEnd.elapsedWorkdays, weekendEnd.remainingWorkdays, weekendEnd.catchUpWorkdays], [20, 20, 0, 0], "month ending on a Sunday (Jan 31 2027, minus New Year's Day Fri Jan 1): 0 workdays left at all");
 const future = gp.workdayPace("2027-01", DEC17);
 eq([future.elapsedWorkdays, future.expectedPacePct, future.isFutureMonth], [0, 0, true], "future month: nothing elapsed, 0% expected");
-eq(gp.workdayPace("2026-12", DEC17, 6).totalWorkdays, 27, "6-day production week counts Saturdays (Dec 2026: 27)");
-eq(gp.workdayPace("garbage", DEC17).totalWorkdays, 23, "malformed month key falls back to the current month");
+eq(gp.workdayPace("2026-12", DEC17, 6).totalWorkdays, 26, "6-day production week counts Saturdays (Dec 2026: 27 minus Christmas Day = 26)");
+eq(gp.workdayPace("garbage", DEC17).totalWorkdays, 22, "malformed month key falls back to the current month");
 eq(gp.workdayPace("2026-12", new Date(2026, 11, 19, 10)).todayIsWorkday, false, "Saturday is not a workday");
 
 const zeroGapBar = gp.buildGoalBar({ key: "apps", label: "Bound", unit: "count", current: 4, target: 10, source: "custom" }, weekendEnd);
@@ -84,7 +84,7 @@ ok(allFinite(noTarget) && noTarget.pct === 0, "0 target and 0 production: 0%, al
 eq(gp.progressPct(3, 0), 100, "production against a 0 target reads 100%");
 ok(allFinite(gp.buildGoalBar({ key: "x", label: "X", unit: "currency", current: NaN, target: Infinity, source: "baseline" }, mid)), "NaN / Infinity inputs are sanitized");
 const midBar = gp.buildGoalBar({ key: "premium", label: "Premium", unit: "currency", current: 10000, target: 34000, source: "custom" }, mid);
-eq([r2(midBar.paceValue), midBar.remaining, r2(midBar.perWorkday)], [19217.39, 24000, 2181.82], "mid-month bar: pace tick value, remaining, per-workday catch-up (24000 / 11)");
+eq([r2(midBar.paceValue), midBar.remaining, r2(midBar.perWorkday)], [20090.91, 24000, 2400], "mid-month bar: pace tick value, remaining, per-workday catch-up (24000 / 10)");
 
 console.log("\n[2] Goal status bands");
 eq(gp.goalStatus(100, 56.52), "achieved", ">= 100% is Achieved");
@@ -106,7 +106,7 @@ const goals = [
   gp.buildGoalBar({ key: "p", label: "Premium", unit: "currency", current: 5000, target: 34000, source: "custom" }, mid),
 ];
 const cu = gp.catchUpFocus(goals, mid);
-eq([cu?.goal.key, r2(cu?.perWorkday ?? 0), cu?.workdays], ["p", 2636.36, 11], "Daily catch-up picks the goal furthest below pace and spreads it over the workdays left");
+eq([cu?.goal.key, r2(cu?.perWorkday ?? 0), cu?.workdays], ["p", 2900, 10], "Daily catch-up picks the goal furthest below pace and spreads it over the workdays left");
 eq(gp.closestWin(goals)?.key, "c", "closest win is the unfinished goal nearest 100%");
 eq(gp.quoteToBind(20, 2), { rate: 0.1, lagging: true }, "10% quote-to-bind on 20 quotes is lagging");
 eq(gp.quoteToBind(3, 0), { rate: 0, lagging: false }, "fewer than 5 quotes never flags lagging");
@@ -127,8 +127,9 @@ eq(gp.explicitTarget({ monthly_target_bound: 0, is_manual_goals: true }, "monthl
 
 const share = resolve(DEFAULT_MEMBER);
 eq([share.apps, share.premium], [{ value: 20, source: "agency_share" }, { value: 20833, source: "agency_share" }], "fallback: producer's share of the agency's annual line goals (950/12/4 -> 20) and premium (1M/12/4)");
-eq([share.quotes.value, share.touches.value], [100, 667], "funnel targets derive from bound apps via baseline ratios (20 / 0.20, 100 / 0.15)");
-eq(Object.fromEntries(Object.entries(share.lines).map(([k, v]: any) => [k, v.value])), { Auto: 11, Fire: 5, Commercial: 2, Life: 1, Health: 1 }, "per-line targets follow the agency line mix");
+eq([share.quotes!.value, share.touches!.value, share.manual], [100, 667, false], "funnel targets derive from bound apps via baseline ratios (20 / 0.20, 100 / 0.15)");
+eq(Object.fromEntries(Object.entries(share.lines).map(([k, v]: any) => [k, v.value])), { Auto: 11, Fire: 5, Commercial: 2, Life: 1, Health: 1 }, "no saved targets: per-line quotas follow the agency's own annual line goals");
+ok(Object.values(share.lines).every((l: any) => l.source === "agency_share") && share.apps!.source === "agency_share", "fallback quotas are labeled Agency share, never Custom target");
 
 const plan = resolve(DEFAULT_MEMBER, { rules: { thresholds: { required_apps_to_unlock: 30, required_premium_to_unlock: 30000 } } });
 eq([plan.apps, plan.premium], [{ value: 30, source: "comp_plan" }, { value: 30000, source: "comp_plan" }], "comp-plan unlock thresholds win when they exceed the agency share");
@@ -139,15 +140,16 @@ eq([fs5.lines.Life, fs5.lines.Health.value], [{ value: 4, source: "comp_plan" },
 
 const bare = gp.resolveGameplanTargets({ member: DEFAULT_MEMBER, agency: {}, rules: null, activeProducerCount: 0, totalWorkdays: 0, lines: LINES });
 eq([bare.apps, bare.premium], [{ value: 20, source: "baseline" }, { value: 25000, source: "baseline" }], "no agency goals and no plan: starter targets, never a blank state");
-ok(allFinite(bare) && Object.values(bare.lines).every((l: any) => l.value > 0), "0 producers / 0 workdays still resolve finite, non-empty line targets", bare);
+ok(allFinite(bare) && Object.keys(bare.lines).length === 0, "0 producers / 0 workdays resolve finite, and with no agency line goals no line quota is invented", bare);
 const evergreen = gp.resolveGameplanTargets({ member: { monthly_target_bound: 0, monthly_target_premium: 0 }, agency: { monthly_target_apps: 60 }, rules: null, activeProducerCount: 3, totalWorkdays: 23, lines: ["Auto", "Fire", "Life"] });
-eq([evergreen.apps.value, evergreen.lines.Auto.value + evergreen.lines.Fire.value + evergreen.lines.Life.value], [20, 21], "zeroed producer targets (demo/beta seeds) fall back to the agency monthly goal share, split evenly without line goals");
+eq([evergreen.apps!.value, evergreen.apps!.source, Object.keys(evergreen.lines)], [20, "agency_share", []], "zeroed producer targets (demo/beta seeds) fall back to the agency monthly goal share; no even line split without line goals");
 
 const CUSTOM = { monthly_target_bound: 30, monthly_target_premium: 40000, daily_target_touchpoints: 60, daily_target_quotes: 12, annual_target_life_apps: 24, is_manual_goals: true };
 const custom = resolve(CUSTOM, { rules: { thresholds: { required_apps_to_unlock: 50 } } });
 eq([custom.apps, custom.premium, custom.quotes, custom.touches, custom.lines.Life], [
   { value: 30, source: "custom" }, { value: 40000, source: "custom" }, { value: 276, source: "custom" }, { value: 1380, source: "custom" }, { value: 2, source: "custom" },
 ], "explicit per-producer targets win over every fallback (incl. a higher comp-plan gate)");
+eq(Object.keys(custom.lines), ["Life"], "manual targets: only the saved Life goal becomes a line quota");
 
 console.log("\n[4] Customize Targets overrides");
 const draft = gp.draftFromTargets(share, 23);
@@ -155,9 +157,9 @@ eq(draft, { monthlyApps: 20, monthlyPremium: 20833, dailyTouches: 29, dailyQuote
 const saved = gp.targetOverrideFields({ monthlyApps: 34, monthlyPremium: 41000.555, dailyTouches: 55, dailyQuotes: 11, annualLifeApps: 36 }, 5);
 eq(saved, { ok: true, fields: { monthly_target_bound: 34, monthly_target_premium: 41000.56, daily_target_touchpoints: 55, daily_target_quotes: 11, weekly_target_touchpoints: 275, weekly_target_quotes: 55, weekly_target_bound: 9, daily_target_bound: 2, annual_target_life_apps: 36, is_manual_goals: true } }, "override writes the existing profiles target columns, marked manual");
 const roundTrip = resolve({ ...DEFAULT_MEMBER, ...(saved as any).fields });
-eq([roundTrip.apps, roundTrip.premium.value, roundTrip.quotes.value, roundTrip.touches.value, roundTrip.lines.Life.value], [{ value: 34, source: "custom" }, 41000.56, 253, 1265, 3], "saved overrides resolve back as custom targets");
+eq([roundTrip.apps, roundTrip.premium!.value, roundTrip.quotes!.value, roundTrip.touches!.value, roundTrip.lines.Life.value], [{ value: 34, source: "custom" }, 41000.56, 253, 1265, 3], "saved overrides resolve back as custom targets");
 eq(gp.targetOverrideFields({ ...draft, monthlyApps: -1 }), { ok: false, error: "Monthly bound apps must be a number of 0 or more." }, "negative targets are rejected");
-eq((gp.targetOverrideFields({ ...draft, dailyQuotes: NaN }) as any).ok, false, "blank / NaN targets are rejected");
+eq((gp.targetOverrideFields({ ...draft, dailyQuotes: NaN }) as any).ok, false, "NaN targets are rejected (the modal sends a blank field as 0 = no target)");
 const migrations = fs.readdirSync(`${APP}/supabase/migrations`);
 ok(!migrations.some((f) => /gameplan/i.test(f)), "no new migration: targets persist in the existing profiles columns");
 
@@ -194,8 +196,8 @@ eq(r2(voucher.result.total), r2(pageFeed.total), "same total as the Commissions 
 const otherOnly = gp.buildGameplanCommission({ policies: ROWS.filter((p) => p.user_id === PB), monthStart: DEC, userId: PID, rules: RULES, manualBonusTotal: 0, getParentLine, asOf: ASOF });
 eq([otherOnly.earned, otherOnly.pending, otherOnly.changes.length], [0, 0, 0], "a teammate's rows contribute nothing to this producer's voucher");
 
-eq(voucher.gate && { kind: voucher.gate.kind, needs: voucher.gate.needs, upside: r2(voucher.gate.upside), label: voucher.gate.label }, { kind: "tier", needs: [{ metric: "pnc_premium", needed: 1500 }], upside: 70, label: "Tier 2 of 2" }, "next tier: $1,500 more Auto/Property premium bumps P&C +2% retroactively on 3,500 issued (+$70)");
-eq(gp.formatGateCopy(voucher.gate!, "Ava's"), "$1,500 more Auto/Property premium unlocks Ava's next tier", "Left on the Table copy");
+eq(voucher.gate && { kind: voucher.gate.kind, needs: voucher.gate.needs, upside: r2(voucher.gate.upside), label: voucher.gate.label }, { kind: "tier", needs: [{ metric: "pnc_premium", needed: 1500 }], upside: 70, label: "Tier 2 of 2" }, "next tier: $1,500 more Auto/Fire premium bumps P&C +2% retroactively on 3,500 issued (+$70)");
+eq(gp.formatGateCopy(voucher.gate!, "Ava's"), "$1,500 more Auto/Fire premium unlocks Ava's next tier", "Left on the Table copy");
 const tierEngine = math.calculateCommission({ policies: [...math.filterCommissionFeed(ROWS, DEC, ASOF), pol(PID, "issued", "Auto", 1500, iso(2026, 11, 17, 9))], commissionMonth: DEC, userId: PID, rules: RULES, manualBonusTotal: 150, getParentLine, asOf: ASOF });
 eq(r2(tierEngine.issuedComm - engine.issuedComm - 1500 * 0.12), 70, "upside matches calculateCommission once the tier is actually crossed (minus the new policy's own payout)");
 
@@ -284,8 +286,8 @@ eq([cOff.total, cOff.slices.map((s: any) => [s.label, s.value])], [14850, [["You
 const cStealth = gp.buildContribution({ ...contribArgs, mode: "producer", settings: STEALTH });
 eq(cStealth.slices.map((s: any) => [s.label, s.value]), [["You", 2500], ["Teammates", 12350]], "Stealth Mode: By Producer collapses to You vs Teammates");
 const cLine = gp.buildContribution({ ...contribArgs, mode: "line", settings: STEALTH });
-eq(cLine.slices.map((s: any) => [s.label, s.value]), [["Auto", 14350], ["Life", 500]], "By Line: office premium per line (Property label for Fire)");
-eq(gp.lineLabel("Fire"), "Property", "Fire renders as Property");
+eq(cLine.slices.map((s: any) => [s.label, s.value]), [["Auto", 14350], ["Life", 500]], "By Line: office premium per line");
+eq(gp.lineLabel("Fire"), "Fire", "Fire renders as Fire (same as Floor Scoreboard, Policy Logger, Commissions)");
 
 // ---------------------------------------------------------------------------------------------------
 console.log("\n[7] Role isolation");
@@ -440,6 +442,66 @@ const expectPlans: [string, string | null, string[], "anon" | "authenticated"][]
   ["anon", null, [], "anon"],
 ];
 for (const [label, uid, want, role] of expectPlans) eq(await plansAs(role, uid), want, `RLS: ${label}`);
+
+// ---------------------------------------------------------------------------------------------------
+console.log("\n[11] Polish: Fire label, no invented line quotas, trimmed possessives, US office holidays");
+const gpUi = ["GameplanTab", "PaceOverview", "CommissionVoucherCard", "FocusToday", "LineGoals", "OfficePanel", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"].map((f) => src(`components/gameplan/${f}.tsx`)).join("\n");
+ok(!/Property/.test(src("utils/gameplanMath.ts")) && !/Property/.test(gpUi), "no \"Property\" alias left in gameplanMath.ts or components/gameplan/*");
+eq([gp.lineLabel("Fire"), gp.GATE_METRIC_NOUN.pnc_premium.one], ["Fire", "Auto/Fire premium"], "Fire everywhere, incl. the P&C gate noun");
+eq(gp.GOAL_SOURCE_LABEL, { custom: "Custom target", comp_plan: "Comp plan target", agency_share: "Agency share", baseline: "Starter target" }, "source labels");
+
+const MANUAL_TWO = { monthly_target_bound: 30, monthly_target_premium: 0, daily_target_touchpoints: 0, daily_target_quotes: 0, annual_target_life_apps: 24, is_manual_goals: true };
+const two = resolve(MANUAL_TWO);
+eq([two.manual, two.apps, two.premium, two.quotes, two.touches], [true, { value: 30, source: "custom" }, null, null, null], "manual Total Apps + Life: no premium / quote / activity target is invented");
+eq(two.lines, { Life: { value: 2, source: "custom" } }, "manual Total Apps + Life: zero Auto / Fire / Commercial / Health quotas");
+const prodMix = { apps: 6, premium: 9100, byLine: { Auto: { apps: 3, premium: 4200 }, Fire: { apps: 2, premium: 2400 }, Life: { apps: 1, premium: 2500 } } };
+const twoGoals = gp.buildGameplanGoals({ targets: two, production: prodMix, activity: { touches: 40, quotes: 9 }, lines: LINES, pace: mid });
+eq(twoGoals.lineBars.map((b: any) => [b.label, b.current, b.target, b.source]), [["Life", 1, 2, "custom"]], "Goals by Line: only Life gets a pace bar");
+eq(twoGoals.lineMix, [{ key: "mix:Auto", label: "Auto", apps: 3, premium: 4200 }, { key: "mix:Fire", label: "Fire", apps: 2, premium: 2400 }], "untargeted lines with production show as MTD Production Mix (count + premium)");
+ok(!twoGoals.lineBars.concat(twoGoals.lineMix as any).some((r: any) => /Commercial|Health/.test(r.label)), "empty untargeted Commercial / Health rows are hidden");
+eq(twoGoals.focusGoals.map((g: any) => g.key), ["apps", "line:Life"], "Your Focus Today only sees targeted goals (bound items + Life)");
+const twoSummary = gp.focusSummary(twoGoals.focusGoals);
+const twoCatch = gp.catchUpFocus(twoGoals.focusGoals, mid);
+const twoWin = gp.closestWin(twoGoals.focusGoals);
+eq(twoSummary.total, 2, "\"X of Y goals on track\" counts 2 targeted goals, not 9");
+ok(!!twoCatch && ["apps", "line:Life"].includes(twoCatch.goal.key) && (!twoWin || ["apps", "line:Life"].includes(twoWin.key)), "Daily Catch-Up / Closest Win never pick an untargeted line", { catch: twoCatch?.goal.key, win: twoWin?.key });
+eq(gp.overallProgress([twoGoals.funnel.apps, twoGoals.funnel.premium], mid).basis, "items", "overall gauge averages only the production goals that have a target");
+const noProd = gp.overallProgress([null, null], mid);
+ok(noProd.basis === null && noProd.pct === 0 && allFinite(noProd), "no production target: basis null (the gauge renders its empty state), all finite", noProd);
+
+const ALEX = { monthly_target_bound: 32, monthly_target_premium: 31500, daily_target_touchpoints: 13, daily_target_quotes: 4, annual_target_life_apps: 25, is_manual_goals: false };
+const alex = resolve(ALEX);
+ok(alex.manual && Object.keys(alex.lines).join() === "Life" && [alex.apps, alex.premium, alex.quotes, alex.touches].every((t: any) => t?.source === "custom"), "saved non-default targets (Evergreen's Alex) count as manual: Custom target on each saved metric, only Life as a line quota", alex);
+const gated = resolve(MANUAL_TWO, { rules: { thresholds: { required_premium_to_unlock: 30000, required_life_health_apps_to_unlock: 5 } } });
+eq([gated.premium, gated.lines.Life, Object.keys(gated.lines)], [{ value: 30000, source: "comp_plan" }, { value: 5, source: "comp_plan" }, ["Life"]], "manual mode still honors real comp-plan gates (premium unlock, Financial Services unlock), labeled Comp plan target");
+eq(gp.draftFromTargets(two, 22, MANUAL_TWO), { monthlyApps: 30, monthlyPremium: 0, dailyTouches: 0, dailyQuotes: 0, annualLifeApps: 24 }, "Customize Targets prefills saved targets only (blank = no target), never a synthesized value");
+const STORMY = { monthly_target_bound: 0, monthly_target_premium: 0, daily_target_touchpoints: 0, daily_target_quotes: 0, annual_target_life_apps: 0, is_manual_goals: false };
+const stormy = gp.resolveGameplanTargets({ member: STORMY, agency: { monthly_target_apps: 20, annual_target_premium: 1000000, annual_target_auto_apps: 500, annual_target_fire_apps: 250, annual_target_commercial_apps: 50, annual_target_life_apps: 100, annual_target_health_apps: 50 }, rules: null, activeProducerCount: 3, totalWorkdays: 22, lines: LINES });
+ok(!stormy.manual && Object.keys(stormy.lines).length === 5 && stormy.apps?.source === "agency_share" && !!stormy.touches && !!stormy.quotes, "Evergreen producer with no saved targets stays fully populated from Agency share (all 5 lines, funnel targets)", stormy);
+ok(/goals\.focusGoals/.test(tab) && !/allGoals/.test(tab), "GameplanTab feeds Your Focus Today from focusGoals only");
+ok(/pill="No line quota"/.test(src("components/gameplan/LineGoals.tsx")) && /MTD Production Mix/.test(src("components/gameplan/LineGoals.tsx")), "Goals by Line renders the neutral No line quota pill under MTD Production Mix");
+
+eq([gp.possessiveOf("Alex "), gp.possessiveOf("  Ava"), gp.possessiveOf(""), gp.memberFirstName({ id: "x", first_name: "Alex ", last_name: "Lee" }), gp.memberName({ id: "x", first_name: "Alex ", last_name: " Lee" })], ["Alex's", "Ava's", "Teammate's", "Alex", "Alex Lee"], "\"Alex \" formats as \"Alex's\" (never \"Alex 's\")");
+const lbTrim = gp.buildPackLeaderboard({ team: [{ id: "t1", first_name: "Alex ", last_name: "Lee", role: "producer", office_id: "o" }], production: new Map(), viewer: { id: "v", role: "manager" }, focusId: "t1", settings: {}, officeId: "all" });
+eq(lbTrim.rows[0].shortName, "Alex", "Pack Leaderboard chase copy uses the trimmed first name");
+ok(/possessiveOf\(memberFirstName\(subject\)\)/.test(tab) && !/\$\{firstName\}'s/.test(tab), "subtitle, <NAME>'S PACE, Left on the Table and Next Tier all use the trimmed possessive");
+
+const d = (m: number, day: number, y = 2026) => new Date(y, m, day, 12);
+eq([d(0, 1), d(4, 25), d(6, 4), d(8, 7), d(10, 26), d(11, 25)].map((x) => gp.isUsOfficeHoliday(x)), [true, true, true, true, true, true], "2026 holidays: New Year's, Memorial Day (May 25), July 4, Labor Day (Sep 7), Thanksgiving (Nov 26), Christmas (Dec 25)");
+eq([d(4, 18), d(8, 14), d(10, 19), d(11, 24)].map((x) => gp.isUsOfficeHoliday(x)), [false, false, false, false], "neighboring days are not holidays");
+eq([gp.isWorkday(d(11, 25)), gp.isWorkday(d(11, 25), 7), gp.isWorkday(d(11, 24))], [false, false, true], "Fri Dec 25, 2026 is never a workday (even on a 7-day week); Dec 24 is");
+const xmasEve = gp.workdayPace("2026-12", new Date(2026, 11, 24, 10));
+eq([xmasEve.remainingWorkdays, xmasEve.catchUpWorkdays], [4, 5], "Dec 24: remaining workdays skip Dec 25 (Dec 28-31 = 4; +today = 5)");
+const xmas = gp.workdayPace("2026-12", new Date(2026, 11, 25, 10));
+eq([xmas.todayIsWorkday, xmas.remainingWorkdays, xmas.catchUpWorkdays, xmas.elapsedWorkdays], [false, 4, 4, 18], "on Christmas Day itself the office is closed: no catch-up today");
+let paceFinite = true;
+for (let day = new Date(2026, 0, 1); day < new Date(2028, 0, 1); day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+  const p = gp.workdayPace(gp.localMonthKeyOf(day), day);
+  const b = gp.buildGoalBar({ key: "apps", label: "A", unit: "count", current: 3, target: 20, source: "custom" }, p);
+  if (!allFinite(p) || !allFinite(b) || p.totalWorkdays <= 0) { paceFinite = false; break; }
+}
+ok(paceFinite, "every day of 2026-2027: pace and bars finite (no NaN / Infinity), every month has workdays");
+ok(!fs.readdirSync(`${APP}/supabase/migrations`).some((f) => f.slice(0, 14) > "20261217020000"), "no new migration in this polish pass");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

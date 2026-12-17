@@ -1,10 +1,12 @@
 // My Gameplan: the producer's daily execution + coaching tab (components/gameplan/*).
 //
 // Pure math only - no Supabase, no React - so scripts/verify/verify-gameplan.mts can pin every rule:
-//   - Workday pace for the View Month (Mon-Fri by default; past months fully elapsed, never a divide by zero).
+//   - Workday pace for the View Month (Mon-Fri by default, minus US office holidays that fall on a weekday; past
+//     months fully elapsed, never a divide by zero).
 //   - Goal status: Achieved >= 100%, On Track >= pace - 5pts, At Risk within 20pts of pace, Behind beyond that.
-//   - Smart goal resolution: explicit per-producer targets on `profiles` win; otherwise the comp plan's unlock
-//     thresholds and the producer's share of the agency's monthly / annual line goals, then the funnel ratios.
+//   - Smart goal resolution: once any target is saved on `profiles`, only saved targets and real comp-plan gates
+//     count (nothing is split or derived). With none saved: the comp plan's unlock thresholds and the producer's
+//     share of the agency's monthly / annual line goals, then the funnel ratios.
 //   - Commission voucher: Earned and 90-Day Pending are calculateCommission's own figures (never re-derived), plus
 //     the next unlock / tier gate, recent momentum and the "What Changed" movements.
 //   - Focus cards, Pack Leaderboard chase and Office Contribution, honoring Stealth Mode and
@@ -58,10 +60,25 @@ export function sanitizeWorkdaysPerWeek(v: unknown): 5 | 6 | 7 {
   return n === 6 ? 6 : n === 7 ? 7 : 5;
 }
 
-/** Mon-Fri (5), Mon-Sat (6) or every day (7). */
+/**
+ * The six standard US office holidays on their actual dates: New Year's Day, Memorial Day (last Monday of May),
+ * Independence Day, Labor Day (first Monday of September), Thanksgiving (fourth Thursday of November), Christmas Day.
+ */
+export function isUsOfficeHoliday(d: Date): boolean {
+  const month = d.getMonth();
+  const day = d.getDate();
+  const dow = d.getDay();
+  if ((month === 0 && day === 1) || (month === 6 && day === 4) || (month === 11 && day === 25)) return true;
+  if (month === 4 && dow === 1 && day > 24) return true;
+  if (month === 8 && dow === 1 && day <= 7) return true;
+  return month === 10 && dow === 4 && day >= 22 && day <= 28;
+}
+
+/** Mon-Fri (5), Mon-Sat (6) or every day (7); a US office holiday falling Mon-Fri is never a workday. */
 export function isWorkday(d: Date, workdaysPerWeek: number = 5): boolean {
   const perWeek = sanitizeWorkdaysPerWeek(workdaysPerWeek);
   const dow = d.getDay();
+  if (dow >= 1 && dow <= 5 && isUsOfficeHoliday(d)) return false;
   if (perWeek === 7) return true;
   if (perWeek === 6) return dow !== 0;
   return dow !== 0 && dow !== 6;
@@ -150,8 +167,8 @@ export type GoalSource = "custom" | "comp_plan" | "agency_share" | "baseline";
 
 export const GOAL_SOURCE_LABEL: Record<GoalSource, string> = {
   custom: "Custom target",
-  comp_plan: "From comp plan",
-  agency_share: "Share of agency goal",
+  comp_plan: "Comp plan target",
+  agency_share: "Agency share",
   baseline: "Starter target",
 };
 
@@ -194,11 +211,20 @@ export function buildGoalBar(
   };
 }
 
-/** Overall gauge: the mean of the bound-apps and bound-premium bars (the two production goals). */
-export function overallProgress(bars: GoalBar[], pace: WorkdayPace): { pct: number; status: GoalStatus } {
-  const production = bars.filter((b) => b.key === "apps" || b.key === "premium");
+export interface OverallProgress {
+  pct: number;
+  status: GoalStatus;
+  /** Which production goals the gauge averages; null when neither bound items nor premium has a target. */
+  basis: "items_and_premium" | "items" | "premium" | null;
+}
+
+/** Overall gauge: the mean of whichever production goals (bound items, bound premium) have a target. */
+export function overallProgress(bars: (GoalBar | null)[], pace: WorkdayPace): OverallProgress {
+  const production = bars.filter((b): b is GoalBar => !!b && (b.key === "apps" || b.key === "premium"));
   const pct = production.length ? production.reduce((s, b) => s + b.pct, 0) / production.length : 0;
-  return { pct: finite(pct), status: goalStatus(pct, pace.expectedPacePct) };
+  const keys = production.map((b) => b.key);
+  const basis = keys.length === 0 ? null : keys.length === 2 ? "items_and_premium" : keys[0] === "apps" ? "items" : "premium";
+  return { pct: finite(pct), status: goalStatus(pct, pace.expectedPacePct), basis };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -248,11 +274,14 @@ export interface ResolvedTarget {
 }
 
 export interface GameplanTargets {
-  touches: ResolvedTarget;
-  quotes: ResolvedTarget;
-  apps: ResolvedTarget;
-  premium: ResolvedTarget;
-  /** Monthly bound-app target per configured parent line (Auto / Fire / Commercial / Life / Health). */
+  /** True once any target is saved on the producer's profile: then only saved targets and comp-plan gates count. */
+  manual: boolean;
+  /** null = no target for this metric (it is shown as production only, never paced or graded). */
+  touches: ResolvedTarget | null;
+  quotes: ResolvedTarget | null;
+  apps: ResolvedTarget | null;
+  premium: ResolvedTarget | null;
+  /** Monthly bound-app quota for the lines that have one; a line missing here has no quota. */
   lines: Record<string, ResolvedTarget>;
   ratios: { quoteToApp: number; callToQuote: number };
 }
@@ -304,56 +333,66 @@ export function resolveGameplanTargets(input: {
   const agencyMonthlyApps = num(agency?.monthly_target_apps) > 0 ? num(agency?.monthly_target_apps) : annualLineApps / 12;
 
   const explicitApps = explicitTarget(member, "monthly_target_bound");
-  const apps: ResolvedTarget = explicitApps !== null
-    ? { value: explicitApps, source: "custom" }
-    : (() => {
-        const best = largest([
-          ["comp_plan", num(thresholds.required_apps_to_unlock)],
-          ["agency_share", agencyMonthlyApps / producers],
-        ]);
-        return best ? { value: Math.ceil(best.value), source: best.source } : { value: PROFILE_TARGET_DEFAULTS.monthly_target_bound, source: "baseline" };
-      })();
-
   const explicitPremium = explicitTarget(member, "monthly_target_premium");
-  const premium: ResolvedTarget = explicitPremium !== null
-    ? { value: explicitPremium, source: "custom" }
-    : (() => {
-        const best = largest([
-          ["comp_plan", Math.max(num(thresholds.required_premium_to_unlock), lowestTier("total_premium"))],
-          ["agency_share", num(agency?.annual_target_premium) / 12 / producers],
-        ]);
-        return best ? { value: Math.round(best.value), source: best.source } : { value: PROFILE_TARGET_DEFAULTS.monthly_target_premium, source: "baseline" };
-      })();
-
   const explicitQuotes = explicitTarget(member, "daily_target_quotes");
-  const quotes: ResolvedTarget = explicitQuotes !== null
-    ? { value: Math.round(explicitQuotes * workdays), source: "custom" }
-    : { value: Math.ceil(apps.value / quoteToApp), source: apps.source };
-
   const explicitTouches = explicitTarget(member, "daily_target_touchpoints");
-  const touches: ResolvedTarget = explicitTouches !== null
-    ? { value: Math.round(explicitTouches * workdays), source: "custom" }
-    : { value: Math.ceil(quotes.value / callToQuote), source: quotes.source };
-
-  // Per-line targets split the producer's monthly app target by the agency's annual line mix (an even split
-  // when the agency set none). An explicit annual Life goal and the plan's Financial Services unlock win.
-  const lines: Record<string, ResolvedTarget> = {};
-  const lineCount = input.lines.length;
-  for (const line of input.lines) {
-    const share = annualLineApps > 0 ? lineWeights[line] / annualLineApps : lineCount > 0 ? 1 / lineCount : 0;
-    const raw = apps.value * share;
-    lines[line] = { value: raw > 0 ? Math.max(1, Math.round(raw)) : 0, source: apps.source === "custom" ? "custom" : annualLineApps > 0 ? "agency_share" : apps.source };
-  }
   const explicitLife = explicitTarget(member, "annual_target_life_apps");
-  if (lines.Life && explicitLife !== null) lines.Life = { value: Math.max(1, Math.round(explicitLife / 12)), source: "custom" };
+  const manual = member?.is_manual_goals === true || [explicitApps, explicitPremium, explicitQuotes, explicitTouches, explicitLife].some((v) => v !== null);
+
+  const appsGate = num(thresholds.required_apps_to_unlock);
+  const apps: ResolvedTarget | null = explicitApps !== null
+    ? { value: explicitApps, source: "custom" }
+    : manual
+      ? appsGate > 0 ? { value: Math.ceil(appsGate), source: "comp_plan" } : null
+      : (() => {
+          const best = largest([
+            ["comp_plan", appsGate],
+            ["agency_share", agencyMonthlyApps / producers],
+          ]);
+          return best ? { value: Math.ceil(best.value), source: best.source } : { value: PROFILE_TARGET_DEFAULTS.monthly_target_bound, source: "baseline" };
+        })();
+
+  const premiumGate = Math.max(num(thresholds.required_premium_to_unlock), lowestTier("total_premium"));
+  const premium: ResolvedTarget | null = explicitPremium !== null
+    ? { value: explicitPremium, source: "custom" }
+    : manual
+      ? premiumGate > 0 ? { value: Math.round(premiumGate), source: "comp_plan" } : null
+      : (() => {
+          const best = largest([
+            ["comp_plan", premiumGate],
+            ["agency_share", num(agency?.annual_target_premium) / 12 / producers],
+          ]);
+          return best ? { value: Math.round(best.value), source: best.source } : { value: PROFILE_TARGET_DEFAULTS.monthly_target_premium, source: "baseline" };
+        })();
+
+  const quotes: ResolvedTarget | null = explicitQuotes !== null
+    ? { value: Math.round(explicitQuotes * workdays), source: "custom" }
+    : !manual && apps ? { value: Math.ceil(apps.value / quoteToApp), source: apps.source } : null;
+
+  const touches: ResolvedTarget | null = explicitTouches !== null
+    ? { value: Math.round(explicitTouches * workdays), source: "custom" }
+    : !manual && quotes ? { value: Math.ceil(quotes.value / callToQuote), source: quotes.source } : null;
+
+  // Line quotas exist only where they are real: the producer's saved annual Life goal, the plan's Financial
+  // Services unlock, or - with no saved targets - a line the agency set an annual goal for (the producer's app
+  // target split by that mix). A line without one is production only, never "Behind".
+  const lines: Record<string, ResolvedTarget> = {};
+  if (!manual && apps && annualLineApps > 0) {
+    for (const line of input.lines) {
+      const raw = apps.value * (lineWeights[line] / annualLineApps);
+      if (raw > 0) lines[line] = { value: Math.max(1, Math.round(raw)), source: "agency_share" };
+    }
+  }
+  const hasLine = (line: string) => input.lines.includes(line);
+  if (hasLine("Life") && explicitLife !== null) lines.Life = { value: Math.max(1, Math.round(explicitLife / 12)), source: "custom" };
   const fsUnlock = num(thresholds.required_life_health_apps_to_unlock);
-  if (fsUnlock > 0 && (lines.Life || lines.Health)) {
+  if (fsUnlock > 0 && (hasLine("Life") || hasLine("Health"))) {
     const fs = (lines.Life?.value || 0) + (lines.Health?.value || 0);
-    const key = lines.Life ? "Life" : "Health";
-    if (fs < fsUnlock) lines[key] = { value: lines[key].value + Math.ceil(fsUnlock - fs), source: "comp_plan" };
+    const key = hasLine("Life") ? "Life" : "Health";
+    if (fs < fsUnlock) lines[key] = { value: (lines[key]?.value || 0) + Math.ceil(fsUnlock - fs), source: "comp_plan" };
   }
 
-  return { touches, quotes, apps, premium, lines, ratios: { quoteToApp, callToQuote } };
+  return { manual, touches, quotes, apps, premium, lines, ratios: { quoteToApp, callToQuote } };
 }
 
 /** Owner/manager "Customize Targets" draft, prefilled from the resolved monthly targets. */
@@ -365,13 +404,23 @@ export interface TargetDraft {
   annualLifeApps: number;
 }
 
-export function draftFromTargets(t: GameplanTargets, totalWorkdays: number): TargetDraft {
+/** Saved targets prefill as saved (0 = none); with nothing saved yet, the resolved targets are the starting point. */
+export function draftFromTargets(t: GameplanTargets, totalWorkdays: number, member?: TargetProfile | null): TargetDraft {
   const days = Math.max(1, Math.floor(num(totalWorkdays)));
+  if (t.manual) {
+    return {
+      monthlyApps: explicitTarget(member, "monthly_target_bound") ?? 0,
+      monthlyPremium: explicitTarget(member, "monthly_target_premium") ?? 0,
+      dailyTouches: explicitTarget(member, "daily_target_touchpoints") ?? 0,
+      dailyQuotes: explicitTarget(member, "daily_target_quotes") ?? 0,
+      annualLifeApps: explicitTarget(member, "annual_target_life_apps") ?? 0,
+    };
+  }
   return {
-    monthlyApps: t.apps.value,
-    monthlyPremium: t.premium.value,
-    dailyTouches: Math.ceil(t.touches.value / days),
-    dailyQuotes: Math.ceil(t.quotes.value / days),
+    monthlyApps: t.apps?.value ?? 0,
+    monthlyPremium: t.premium?.value ?? 0,
+    dailyTouches: t.touches ? Math.ceil(t.touches.value / days) : 0,
+    dailyQuotes: t.quotes ? Math.ceil(t.quotes.value / days) : 0,
     annualLifeApps: Math.max(0, (t.lines.Life?.value || 0) * 12),
   };
 }
@@ -469,6 +518,52 @@ export function productionByMember(
   return out;
 }
 
+/** An untargeted line with bound production this month: shown as production mix, never paced or graded. */
+export interface LineMixRow {
+  key: string;
+  label: string;
+  apps: number;
+  premium: number;
+}
+
+export interface GameplanGoals {
+  funnel: { touches: GoalBar | null; quotes: GoalBar | null; apps: GoalBar | null; premium: GoalBar | null };
+  /** Lines with a quota (full pace bar + status). */
+  lineBars: GoalBar[];
+  /** Lines without a quota that have bound production; empty untargeted lines are left out. */
+  lineMix: LineMixRow[];
+  /** The only goals "Your Focus Today" may count, catch up on or call a win: every one has a real target. */
+  focusGoals: GoalBar[];
+}
+
+export function buildGameplanGoals(input: {
+  targets: GameplanTargets;
+  production: MemberProduction | null | undefined;
+  activity: { touches: number; quotes: number };
+  lines: string[];
+  pace: WorkdayPace;
+}): GameplanGoals {
+  const { targets, production, pace } = input;
+  const bar = (key: string, label: string, unit: "count" | "currency", current: number, t: ResolvedTarget | null) =>
+    t ? buildGoalBar({ key, label, unit, current, target: t.value, source: t.source }, pace) : null;
+  const funnel = {
+    touches: bar("touches", "Activities (Outbound)", "count", input.activity.touches, targets.touches),
+    quotes: bar("quotes", "Quotes", "count", input.activity.quotes, targets.quotes),
+    apps: bar("apps", "Bound Production", "count", production?.apps ?? 0, targets.apps),
+    premium: bar("premium", "Bound Premium", "currency", production?.premium ?? 0, targets.premium),
+  };
+  const lineBars: GoalBar[] = [];
+  const lineMix: LineMixRow[] = [];
+  for (const line of input.lines) {
+    const made = production?.byLine[line] ?? { apps: 0, premium: 0 };
+    const quota = targets.lines[line];
+    if (quota && quota.value > 0) lineBars.push(buildGoalBar({ key: `line:${line}`, label: lineLabel(line), unit: "count", current: made.apps, target: quota.value, source: quota.source }, pace));
+    else if (made.apps > 0) lineMix.push({ key: `mix:${line}`, label: lineLabel(line), apps: made.apps, premium: made.premium });
+  }
+  const focusGoals = [funnel.touches, funnel.quotes, funnel.apps, funnel.premium, ...lineBars].filter((g): g is GoalBar => !!g && g.target > 0);
+  return { funnel, lineBars, lineMix, focusGoals };
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Commission voucher
 // ---------------------------------------------------------------------------------------------------
@@ -480,7 +575,7 @@ export const GATE_METRIC_NOUN: Record<GateMetric, { one: string; many: string; c
   life_health_apps: { one: "Life/Health policy", many: "Life/Health policies", currency: false },
   total_premium: { one: "premium", many: "premium", currency: true },
   life_premium: { one: "Life/Health premium", many: "Life/Health premium", currency: true },
-  pnc_premium: { one: "Auto/Property premium", many: "Auto/Property premium", currency: true },
+  pnc_premium: { one: "Auto/Fire premium", many: "Auto/Fire premium", currency: true },
 };
 
 export interface GateNeed {
@@ -759,7 +854,12 @@ export function isStealthFor(settings: LeaderboardSettings, viewerRole: string |
 }
 
 export const memberName = (m: GameplanMember | null | undefined) =>
-  [m?.first_name, m?.last_name].filter(Boolean).join(" ").trim() || "Teammate";
+  [m?.first_name, m?.last_name].map((s) => (s || "").trim()).filter(Boolean).join(" ") || "Teammate";
+
+export const memberFirstName = (m: GameplanMember | null | undefined) => (m?.first_name || "").trim() || memberName(m).split(" ")[0];
+
+/** "Alex's" - always from the trimmed name, so a stray trailing space never renders "Alex 's". */
+export const possessiveOf = (name: string | null | undefined) => `${(name || "").trim() || "Teammate"}'s`;
 
 export const stealthLabel = (i: number) => `Producer ${String.fromCharCode(65 + (i % 26))}`;
 
@@ -821,7 +921,7 @@ export function buildPackLeaderboard(input: {
     rows.push({
       id: s.m.id,
       name,
-      shortName: anonymize ? name : s.m.first_name || name.split(" ")[0],
+      shortName: anonymize ? name : memberFirstName(s.m),
       apps: s.apps,
       premium: s.premium,
       rank: rowRank,
@@ -867,7 +967,7 @@ export interface ContributionSlice {
 }
 
 export function lineLabel(parent: string): string {
-  return parent === "Fire" ? "Property" : parent;
+  return parent;
 }
 
 /**

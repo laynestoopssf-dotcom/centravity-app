@@ -2,10 +2,10 @@
 
 import React from "react";
 import { Layers } from "lucide-react";
-import type { GoalBar } from "../../utils/gameplanMath";
-import { CARD, CARD_TITLE, MUTED, GoalRow } from "./gameplanUi";
+import { formatMoney, type GoalBar, type LineMixRow } from "../../utils/gameplanMath";
+import { CARD, CARD_TITLE, MUTED, GoalRow, NeutralRow } from "./gameplanUi";
 
-export default function LineGoals({ bars, workdays }: { bars: GoalBar[]; workdays: number }) {
+export default function LineGoals({ bars, mix, hasLines, workdays }: { bars: GoalBar[]; mix: LineMixRow[]; hasLines: boolean; workdays: number }) {
   return (
     <section aria-label="Goals by line" className={`${CARD} p-5 space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -15,13 +15,28 @@ export default function LineGoals({ bars, workdays }: { bars: GoalBar[]; workday
         </div>
         <span className={`text-[11px] font-semibold ${MUTED}`}>Bound new business • items</span>
       </div>
-      {bars.length === 0 ? (
+      {!hasLines ? (
         <p className={`text-sm font-semibold ${MUTED}`}>No product lines are configured for this agency yet.</p>
+      ) : bars.length === 0 && mix.length === 0 ? (
+        <p className={`text-sm font-semibold ${MUTED}`}>No line quotas set and no bound production yet this month.</p>
       ) : (
         <div className="space-y-4">
           {bars.map((bar) => (
             <GoalRow key={bar.key} bar={bar} workdays={workdays} />
           ))}
+          {mix.length > 0 && (
+            <div className="space-y-3">
+              <p className={`text-[10px] font-black uppercase tracking-wider ${MUTED}`}>MTD Production Mix</p>
+              {mix.map((row) => (
+                <NeutralRow
+                  key={row.key}
+                  label={row.label}
+                  value={`${row.apps} bound ${row.apps === 1 ? "item" : "items"} • ${formatMoney(row.premium)}`}
+                  pill="No line quota"
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>

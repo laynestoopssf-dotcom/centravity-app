@@ -2,8 +2,24 @@
 
 import React from "react";
 import { Gauge } from "lucide-react";
-import type { GoalBar, GoalStatus, WorkdayPace } from "../../utils/gameplanMath";
-import { CARD, CARD_TITLE, MUTED, GoalRow, STATUS_STROKE, StatusPill } from "./gameplanUi";
+import { formatGoalValue, type GoalBar, type GoalStatus, type OverallProgress, type WorkdayPace } from "../../utils/gameplanMath";
+import { CARD, CARD_TITLE, MUTED, GoalRow, NeutralRow, STATUS_STROKE, StatusPill } from "./gameplanUi";
+
+export interface PaceRow {
+  key: string;
+  label: string;
+  unit: "count" | "currency";
+  current: number;
+  /** null = no target for this metric. */
+  bar: GoalBar | null;
+  sub?: string;
+}
+
+const BASIS_COPY: Record<NonNullable<OverallProgress["basis"]>, string> = {
+  items_and_premium: "Bound items and premium combined",
+  items: "Bound items",
+  premium: "Bound premium",
+};
 
 // Semicircle from 180deg (left) to 0deg (right); `pct` 0-100 maps along it.
 const R = 80;
@@ -41,15 +57,12 @@ function ArcGauge({ pct, expectedPct, status }: { pct: number; expectedPct: numb
 
 export default function PaceOverview({
   overall,
-  funnel,
-  premiumNote,
+  rows,
   pace,
   subjectLabel,
 }: {
-  overall: { pct: number; status: GoalStatus };
-  funnel: GoalBar[];
-  /** Shown under Bound Production: the premium half of the overall gauge. */
-  premiumNote: string;
+  overall: OverallProgress;
+  rows: PaceRow[];
   pace: WorkdayPace;
   subjectLabel: string;
 }) {
@@ -68,20 +81,33 @@ export default function PaceOverview({
         <span className={`text-[11px] font-semibold ${MUTED}`}>{workdayCopy}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,240px)_1fr] gap-5 items-center">
-        <div className="flex flex-col items-center gap-2">
-          <ArcGauge pct={overall.pct} expectedPct={pace.expectedPacePct} status={overall.status} />
-          <p className="text-sm font-bold text-gray-900 dark:text-slate-100">Overall {Math.round(overall.pct)}% of goal</p>
-          <p className={`text-xs font-semibold ${MUTED}`}>Should be {Math.round(pace.expectedPacePct)}% by now</p>
-          <p className={`text-[11px] font-semibold text-center ${MUTED}`}>Bound items and premium combined</p>
-          <StatusPill status={overall.status} />
-        </div>
+        {overall.basis ? (
+          <div className="flex flex-col items-center gap-2">
+            <ArcGauge pct={overall.pct} expectedPct={pace.expectedPacePct} status={overall.status} />
+            <p className="text-sm font-bold text-gray-900 dark:text-slate-100">Overall {Math.round(overall.pct)}% of goal</p>
+            <p className={`text-xs font-semibold ${MUTED}`}>Should be {Math.round(pace.expectedPacePct)}% by now</p>
+            <p className={`text-[11px] font-semibold text-center ${MUTED}`}>{BASIS_COPY[overall.basis]}</p>
+            <StatusPill status={overall.status} />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-1 text-center">
+            <p className="text-sm font-bold text-gray-900 dark:text-slate-100">No production target set</p>
+            <p className={`text-xs font-semibold ${MUTED}`}>Set bound items or premium in Customize Targets to pace this month.</p>
+          </div>
+        )}
         <div className="space-y-4">
-          {funnel.map((bar) => (
-            <GoalRow key={bar.key} bar={bar} workdays={pace.catchUpWorkdays} sub={bar.key === "apps" ? premiumNote : undefined} />
-          ))}
-          <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${MUTED}`}>
-            <span className="inline-block h-3 w-0.5 rounded-full bg-indigo-700 dark:bg-indigo-300" aria-hidden /> Today&apos;s Pace
-          </p>
+          {rows.map((row) =>
+            row.bar ? (
+              <GoalRow key={row.key} bar={row.bar} workdays={pace.catchUpWorkdays} sub={row.sub} />
+            ) : (
+              <NeutralRow key={row.key} label={row.label} value={formatGoalValue(row.unit, row.current)} pill="No target set" sub={row.sub} />
+            )
+          )}
+          {rows.some((row) => row.bar) && (
+            <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${MUTED}`}>
+              <span className="inline-block h-3 w-0.5 rounded-full bg-indigo-700 dark:bg-indigo-300" aria-hidden /> Today&apos;s Pace
+            </p>
+          )}
         </div>
       </div>
     </section>

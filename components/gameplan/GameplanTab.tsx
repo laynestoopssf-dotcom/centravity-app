@@ -10,7 +10,7 @@ import { isPublicDemoMode, notifyDemoBlocked, subscribePublicDemoMode } from "..
 import {
   buildContribution,
   buildGameplanCommission,
-  buildGoalBar,
+  buildGameplanGoals,
   buildPackLeaderboard,
   canCustomizeTargets,
   canViewGameplanCommission,
@@ -22,9 +22,11 @@ import {
   gameplanAccess,
   lineLabel,
   localMonthKeyOf,
+  memberFirstName,
   memberName,
   monthStartOf,
   overallProgress,
+  possessiveOf,
   productionByMember,
   quoteToBind,
   resolveGameplanSubject,
@@ -222,26 +224,11 @@ export default function GameplanTab({
   );
 
   const mine = subjectId ? allProduction.get(subjectId) : undefined;
-  const funnel = useMemo(() => {
-    const apps = buildGoalBar({ key: "apps", label: "Bound Production", unit: "count", current: mine?.apps ?? 0, target: targets.apps.value, source: targets.apps.source }, pace);
-    const premium = buildGoalBar({ key: "premium", label: "Bound Premium", unit: "currency", current: mine?.premium ?? 0, target: targets.premium.value, source: targets.premium.source }, pace);
-    const touches = buildGoalBar({ key: "touches", label: "Activities (Outbound)", unit: "count", current: sd?.touches ?? 0, target: targets.touches.value, source: targets.touches.source }, pace);
-    const quotes = buildGoalBar({ key: "quotes", label: "Quotes", unit: "count", current: sd?.quotes ?? 0, target: targets.quotes.value, source: targets.quotes.source }, pace);
-    return { touches, quotes, apps, premium };
-  }, [mine, sd?.touches, sd?.quotes, targets, pace]);
-
-  const lineBars = useMemo(
-    () =>
-      lines
-        .map((line) =>
-          buildGoalBar(
-            { key: `line:${line}`, label: lineLabel(line), unit: "count", current: mine?.byLine[line]?.apps ?? 0, target: targets.lines[line]?.value ?? 0, source: targets.lines[line]?.source ?? "baseline" },
-            pace
-          )
-        )
-        .filter((b) => b.target > 0 || b.current > 0),
-    [lines, mine, targets, pace]
+  const goals = useMemo(
+    () => buildGameplanGoals({ targets, production: mine, activity: { touches: sd?.touches ?? 0, quotes: sd?.quotes ?? 0 }, lines, pace }),
+    [targets, mine, sd?.touches, sd?.quotes, lines, pace]
   );
+  const { funnel, lineBars } = goals;
 
   const commission = useMemo(() => {
     if (!sd || !showCommission || !subjectId) return null;
@@ -267,14 +254,22 @@ export default function GameplanTab({
 
   if (!access) return null;
 
-  const allGoals = [funnel.touches, funnel.quotes, funnel.apps, funnel.premium, ...lineBars];
   const overall = overallProgress([funnel.apps, funnel.premium], pace);
-  const summary = focusSummary(allGoals);
-  const catchUp = catchUpFocus(allGoals, pace);
-  const win = closestWin(allGoals);
+  const summary = focusSummary(goals.focusGoals);
+  const catchUp = catchUpFocus(goals.focusGoals, pace);
+  const win = closestWin(goals.focusGoals);
   const conversion = quoteToBind(sd?.quotes ?? 0, mine?.apps ?? 0);
-  const firstName = subject?.first_name || memberName(subject).split(" ")[0];
-  const possessive = isSelf ? "your" : `${firstName}'s`;
+  const possessive = isSelf ? "your" : possessiveOf(memberFirstName(subject));
+  const subjectLabel = isSelf ? "Your" : possessive;
+  const premiumCurrent = mine?.premium ?? 0;
+  const premiumNote = funnel.premium
+    ? `${formatMoney(funnel.premium.current)} of ${formatMoney(funnel.premium.target)} premium (${Math.round(funnel.premium.pct)}%)`
+    : `${formatMoney(premiumCurrent)} premium bound • no premium target`;
+  const paceRows = [
+    { key: "touches", label: "Activities (Outbound)", unit: "count" as const, current: sd?.touches ?? 0, bar: funnel.touches },
+    { key: "quotes", label: "Quotes", unit: "count" as const, current: sd?.quotes ?? 0, bar: funnel.quotes },
+    { key: "apps", label: "Bound Production", unit: "count" as const, current: mine?.apps ?? 0, bar: funnel.apps, sub: premiumNote },
+  ];
   const officeLabel = officeId === "all" ? "All Locations" : offices?.find((o) => o.id === officeId)?.name || "Selected Location";
   const monthLabel = monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const showCustomize = !!subjectId && (canCustomizeTargets({ access, canManageSettings }) || (demo && access === "switcher"));
@@ -304,7 +299,7 @@ export default function GameplanTab({
         <div>
           <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-slate-100">{access === "self" ? "My Gameplan" : "Gameplan"}</h1>
           <p className={`text-sm font-semibold ${MUTED}`}>
-            {isSelf ? "Your" : `${firstName}'s`} daily execution plan • {monthLabel}
+            {subjectLabel} daily execution plan • {monthLabel}
             {access === "switcher" ? ` • ${officeLabel}` : ""}
           </p>
         </div>
@@ -341,13 +336,7 @@ export default function GameplanTab({
       ) : (
         <>
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
-            <PaceOverview
-              overall={overall}
-              funnel={[funnel.touches, funnel.quotes, funnel.apps]}
-              premiumNote={`${formatMoney(funnel.premium.current)} of ${formatMoney(funnel.premium.target)} premium (${Math.round(funnel.premium.pct)}%)`}
-              pace={pace}
-              subjectLabel={isSelf ? "Your" : `${firstName}'s`}
-            />
+            <PaceOverview overall={overall} rows={paceRows} pace={pace} subjectLabel={subjectLabel} />
             <CommissionVoucherCard commission={commission} loading={!sd} restricted={!showCommission} possessive={possessive} monthLabel={monthLabel} />
           </div>
 
@@ -364,7 +353,7 @@ export default function GameplanTab({
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <LineGoals bars={lineBars} workdays={pace.catchUpWorkdays} />
+            <LineGoals bars={lineBars} mix={goals.lineMix} hasLines={lines.length > 0} workdays={pace.catchUpWorkdays} />
             <OfficePanel byProducer={byProducer} byLine={byLine} leaderboard={leaderboard} officeLabel={officeLabel} />
           </div>
         </>
@@ -373,7 +362,7 @@ export default function GameplanTab({
       {customizing && subjectId && (
         <CustomizeTargetsModal
           producerName={memberName(subject)}
-          initial={draftFromTargets(targets, pace.totalWorkdays)}
+          initial={draftFromTargets(targets, pace.totalWorkdays, subject)}
           productionDays={workdaysPerWeek}
           onClose={() => setCustomizing(false)}
           onSave={async (fields) => {

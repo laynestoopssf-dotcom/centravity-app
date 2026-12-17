@@ -10,11 +10,11 @@ const FIELD =
   "mt-1 w-full rounded-xl px-3 py-2 text-sm font-semibold bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 const ROWS: { key: keyof TargetDraft; label: string; hint: string; step: number }[] = [
-  { key: "monthlyApps", label: "Monthly bound items", hint: "Splits across lines by the agency's line mix", step: 1 },
+  { key: "monthlyApps", label: "Monthly bound items", hint: "All lines combined; drives the overall gauge with premium", step: 1 },
   { key: "monthlyPremium", label: "Monthly bound premium ($)", hint: "Drives the overall gauge with bound items", step: 100 },
   { key: "dailyTouches", label: "Daily outbound activities", hint: "Calls + texts per workday", step: 1 },
   { key: "dailyQuotes", label: "Daily quotes", hint: "Quotes per workday", step: 1 },
-  { key: "annualLifeApps", label: "Annual Life items", hint: "Monthly Life goal = annual ÷ 12", step: 1 },
+  { key: "annualLifeApps", label: "Annual Life items", hint: "Monthly Life quota = annual ÷ 12", step: 1 },
 ];
 
 export default function CustomizeTargetsModal({
@@ -31,7 +31,7 @@ export default function CustomizeTargetsModal({
   onSave: (fields: Record<string, number | boolean>) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<Record<keyof TargetDraft, string>>(
-    () => Object.fromEntries(ROWS.map((r) => [r.key, String(initial[r.key] ?? 0)])) as Record<keyof TargetDraft, string>
+    () => Object.fromEntries(ROWS.map((r) => [r.key, initial[r.key] ? String(initial[r.key]) : ""])) as Record<keyof TargetDraft, string>
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,7 +42,7 @@ export default function CustomizeTargetsModal({
       return;
     }
     const parsed = targetOverrideFields(
-      Object.fromEntries(ROWS.map((r) => [r.key, draft[r.key] === "" ? NaN : Number(draft[r.key])])) as unknown as TargetDraft,
+      Object.fromEntries(ROWS.map((r) => [r.key, draft[r.key].trim() === "" ? 0 : Number(draft[r.key])])) as unknown as TargetDraft,
       productionDays
     );
     if (!parsed.ok) {
@@ -68,6 +68,7 @@ export default function CustomizeTargetsModal({
           <div>
             <h2 id="customize-targets-title" className="text-base font-black text-gray-900 dark:text-slate-100">Customize Targets</h2>
             <p className={`text-xs font-semibold ${MUTED}`}>{producerName} • saved as custom goals (Settings and Coaching use the same targets)</p>
+            <p className={`text-xs font-semibold ${MUTED}`}>Leave a field blank for no target. Lines other than Life have no quota and show as production mix.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800">
             <X size={18} />
@@ -82,6 +83,7 @@ export default function CustomizeTargetsModal({
                 min={0}
                 step={r.step}
                 inputMode="decimal"
+                placeholder="No target"
                 value={draft[r.key]}
                 onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
                 className={FIELD}

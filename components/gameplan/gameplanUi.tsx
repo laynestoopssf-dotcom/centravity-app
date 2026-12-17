@@ -55,6 +55,24 @@ export function PaceBar({ bar, height = "h-2.5" }: { bar: GoalBar; height?: stri
   );
 }
 
+export const NEUTRAL_PILL = "bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300";
+
+/** Production without a target: what was done, a neutral pill, no bar and no status. */
+export function NeutralRow({ label, value, pill, sub }: { label: string; value: string; pill: string; sub?: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate">{label}</span>
+          <span className={`text-xs font-semibold ${MUTED}`}>{value}</span>
+        </div>
+        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${NEUTRAL_PILL}`}>{pill}</span>
+      </div>
+      {sub && <p className={`text-[11px] font-semibold ${MUTED}`}>{sub}</p>}
+    </div>
+  );
+}
+
 export function goalGapCopy(bar: GoalBar, workdays: number): string {
   if (bar.status === "achieved") return "Goal achieved";
   if (bar.perWorkday === null) return bar.remaining > 0 ? `${formatGoalValue(bar.unit, bar.remaining, true)} short at month end` : "On target";
