@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Filter, ShieldCheck, Trash2, FileText, PhoneCall, RefreshCw, RefreshCcw, Pencil, X, Shuffle } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Filter, ShieldCheck, Trash2, FileText, PhoneCall, RefreshCw, RefreshCcw, Pencil, X, Shuffle, MessageSquareHeart, CalendarCheck } from "lucide-react";
 import { isManagerLevelRole } from "../utils/roles";
 import { canManageAgencyRows, loggedByLabel, memberName } from "../utils/peerLogging";
 import { hashIdentifierFull } from "../utils/crypto";
@@ -7,7 +7,12 @@ import { encryptIdentifierForAgency } from "../utils/e2ee";
 import { cacheIdentifier } from "../utils/identifierCache";
 import IdentifierChip from "./ui/IdentifierChip";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
-import { DATE_RANGE_OPTIONS } from "../utils/dateRanges";
+import { DATE_RANGE_OPTIONS, resolveDateRange } from "../utils/dateRanges";
+import { isReviewAsk, groupCounts, LEDGER_GROUPINGS, type GroupAccessors, type LedgerGrouping } from "../utils/reviewAsks";
+import { apptBasisDate, canDeleteIpsAppointment, type IpsAppointment } from "../utils/ipsAppointments";
+import { deleteIpsAppointments, fetchLedgerIpsAppointments } from "../utils/ipsAppointmentsApi";
+import { resolveIpsLicensing } from "../utils/ipsCommissionMath";
+import { DEMO_READ_ONLY_CODE } from "../utils/publicDemoMode";
 import { quoteOriginBadge } from "../utils/quoteOrigin";
 import { resolveParentLine } from "../utils/productLines";
 import { BILLING_FREQUENCY_OPTIONS, paymentCycleForBilling, resolveLifeBillingFrequency, type BillingFrequency } from "../utils/lifeCreditsMath";
@@ -91,8 +96,11 @@ type EditingEntry =
   | { kind: "policyPremium"; id: string; identifier: string; productLine: string; premiumAmount: number; paymentCycle: string; loggedAt: string; billingFrequency: BillingFrequency | null }
   | { kind: "resolution"; id: string; identifier: string; status: "positive" | "negative"; loggedAt: string };
 
-// Ledger "Type" filter: which tables render. Pivots are activities rows (activity_type 'pivot').
-type LedgerTypeFilter = "all" | "bound" | "quote" | "resolution" | "touches" | "contact" | "pivot" | "other";
+// Ledger "Type" filter: which tables render. Pivots and Google Review Asks are activities rows
+// (activity_type 'pivot' / 'review'); Scheduled IPS Appts are public.ips_appointments rows (IPS agencies only).
+type LedgerActivityRow = { id: string; logged_at: string; user_id: string; office_id: string | null };
+
+type LedgerTypeFilter = "all" | "bound" | "quote" | "resolution" | "touches" | "contact" | "pivot" | "review" | "ips_appt" | "other";
 const LEDGER_TYPE_OPTIONS: { value: LedgerTypeFilter; label: string }[] = [
   { value: "all", label: "All Types" },
   { value: "bound", label: "Bound" },
@@ -101,10 +109,51 @@ const LEDGER_TYPE_OPTIONS: { value: LedgerTypeFilter; label: string }[] = [
   { value: "touches", label: "Touches" },
   { value: "contact", label: "Convos" },
   { value: "pivot", label: "Pivots" },
+  { value: "review", label: "Google Review Asks" },
+  { value: "ips_appt", label: "Scheduled IPS Appts" },
   { value: "other", label: "Other Activity" },
 ];
 
-export default function LedgerTab({ profile, team, offices, agencySettings, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
+// "Totals by" strip above each hot-button table (Pivots, Google Review Asks, Scheduled IPS Appts): the
+// table's rows (already scoped by the Producer / date / location filters) counted per Producer, Week,
+// Month or Location.
+function GroupedTotals<T>({ rows, accessors, tone }: { rows: T[]; accessors: GroupAccessors<T>; tone: "amber" | "teal" | "indigo" }) {
+  const [by, setBy] = useState<LedgerGrouping>("producer");
+  const groups = useMemo(() => groupCounts(rows, by, accessors), [rows, by, accessors]);
+  const chip = {
+    amber: "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300",
+    teal: "bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-300",
+    indigo: "bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-300",
+  }[tone];
+  if (rows.length === 0) return null;
+  return (
+    <div className="px-6 py-3 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">Totals by</span>
+      <div role="group" aria-label="Group totals by" className="inline-flex rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-0.5">
+        {LEDGER_GROUPINGS.map((g) => (
+          <button
+            key={g.value}
+            type="button"
+            aria-pressed={by === g.value}
+            onClick={() => setBy(g.value)}
+            className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${by === g.value ? "bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 shadow-sm" : "text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-200"}`}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {groups.map((g) => (
+          <span key={g.key} className={`inline-flex items-center gap-1.5 border rounded-full px-2.5 py-0.5 text-xs font-semibold ${chip}`}>
+            {g.label} <span className="font-black">{g.count}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function LedgerTab({ profile, team, offices, agencySettings, ledgerOfficeId = 'all', showToast, ledgerActivities, ledgerPolicies, ledgerDateFilter, setLedgerDateFilter, ledgerCustomStart, setLedgerCustomStart, ledgerCustomEnd, setLedgerCustomEnd, ledgerProducerFilter, setLedgerProducerFilter, ledgerLoading, fetchLedgerData, deleteActivity, deletePolicy, deleteActivitiesBulk, deletePoliciesBulk, updateLedgerActivity, updateLedgerPolicy }: any) {
   
   // FIX 1: Dynamically determine if we should show the Service View
   // It activates if the logged-in user is a Service role OR if an Owner/Manager filters by a Service team member
@@ -130,7 +179,11 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
   // One selection for the Contacts table - only one layout (Service or Standard) ever renders it.
   const contactSelection = useRowSelection();
   const pivotSelection = useRowSelection();
+  const reviewSelection = useRowSelection();
+  const ipsApptSelection = useRowSelection();
   const [typeFilter, setTypeFilter] = useState<LedgerTypeFilter>("all");
+  const ipsEnabled = resolveIpsLicensing(agencySettings).enabled;
+  const typeOptions = LEDGER_TYPE_OPTIONS.filter((o) => o.value !== "ips_appt" || ipsEnabled);
   const show = (t: LedgerTypeFilter) => typeFilter === "all" || typeFilter === t;
 
   // Mirrors user_can_delete_agency_row(): your own rows, or any row for Owner/Manager-level roles.
@@ -279,7 +332,67 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
   // in Total Touches / Calls / Texts above, and kept out of the residual "Other Activity" bucket.
   const contactActivities = ledgerActivities.filter((a: any) => a.activity_type === 'contact');
   const pivotActivities = ledgerActivities.filter((a: any) => a.activity_type === 'pivot');
-  const callsAndTouches = ledgerActivities.filter((a: any) => a.activity_type !== 'bound' && a.activity_type !== 'quote' && a.activity_type !== 'touchpoint' && a.activity_type !== 'inbound_call' && a.activity_type !== 'contact' && a.activity_type !== 'pivot');
+  const reviewActivities = ledgerActivities.filter(isReviewAsk);
+  const callsAndTouches = ledgerActivities.filter((a: any) => a.activity_type !== 'bound' && a.activity_type !== 'quote' && a.activity_type !== 'touchpoint' && a.activity_type !== 'inbound_call' && a.activity_type !== 'contact' && a.activity_type !== 'pivot' && !isReviewAsk(a));
+
+  const activityGroupAccessors: GroupAccessors<LedgerActivityRow> = useMemo(() => ({
+    dateOf: (a: LedgerActivityRow) => a.logged_at,
+    producerOf: (a: LedgerActivityRow) => a.user_id,
+    officeOf: (a: LedgerActivityRow) => a.office_id,
+    producerName: (id: string) => nameById(id) || "Unknown",
+    officeName: (id: string) => officeName(id),
+  // nameById / officeName only read team / offices / profile.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [team, offices, profile]);
+  const apptGroupAccessors: GroupAccessors<IpsAppointment> = useMemo(() => ({
+    dateOf: (a: IpsAppointment) => apptBasisDate(a, "booked"),
+    producerOf: (a: IpsAppointment) => a.producer_id,
+    officeOf: (a: IpsAppointment) => a.location_id,
+    producerName: (id: string) => nameById(id) || "Unknown",
+    officeName: (id: string) => officeName(id),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [team, offices, profile]);
+
+  // Scheduled IPS Appts (IPS agencies only): same Producer / date / location scope as the activity tables,
+  // dated by when each appointment was booked. A result is shown only while its key matches the filters.
+  const [ipsApptsTick, setIpsApptsTick] = useState(0);
+  const ipsApptsKey = JSON.stringify([ipsEnabled, profile?.agency_id, canManageRows ? ledgerProducerFilter : profile?.id, ledgerDateFilter, ledgerCustomStart, ledgerCustomEnd, ledgerOfficeId, ipsApptsTick]);
+  const [ipsApptsResult, setIpsApptsResult] = useState<{ key: string; rows: IpsAppointment[] } | null>(null);
+  useEffect(() => {
+    if (!ipsEnabled || !profile?.agency_id) return;
+    let cancelled = false;
+    const { start, end } = resolveDateRange(ledgerDateFilter, ledgerCustomStart, ledgerCustomEnd);
+    const producerId = !canManageRows ? profile.id : ledgerProducerFilter !== "all" ? ledgerProducerFilter : null;
+    fetchLedgerIpsAppointments({ agencyId: profile.agency_id, start, end, producerId, locationId: ledgerOfficeId })
+      .then((rows) => { if (!cancelled) setIpsApptsResult({ key: ipsApptsKey, rows }); })
+      .catch((err) => {
+        console.error("[Ledger] ips_appointments fetch failed", err);
+        if (!cancelled) setIpsApptsResult({ key: ipsApptsKey, rows: [] });
+      });
+    return () => { cancelled = true; };
+  // ipsApptsKey already encodes every input above.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ipsApptsKey]);
+  const ipsAppts = ipsEnabled && ipsApptsResult?.key === ipsApptsKey ? ipsApptsResult.rows : [];
+  const ipsApptsLoading = ipsEnabled && ipsApptsResult?.key !== ipsApptsKey;
+  const canDeleteAppt = (a: IpsAppointment) => canDeleteIpsAppointment(a, profile?.id, canManageRows);
+
+  const deleteIpsAppts = async (ids: string[]): Promise<boolean> => {
+    if (ids.length === 0) return false;
+    const noun = ids.length === 1 ? "this IPS appointment" : `${ids.length} IPS appointments`;
+    if (!window.confirm(`Are you sure you want to delete ${noun}? This cannot be undone.`)) return false;
+    try {
+      const removed = await deleteIpsAppointments(ids);
+      if (removed.length < ids.length) showToast?.("You can only delete your own appointments (Owners/Managers can delete any).", "error");
+      else showToast?.(ids.length === 1 ? "IPS appointment deleted." : `${removed.length} IPS appointments deleted.`, "success");
+      setIpsApptsTick((t) => t + 1);
+      return removed.length > 0;
+    } catch (err) {
+      const e = err as { code?: string; message?: string } | null;
+      if (e?.code !== DEMO_READ_ONLY_CODE) showToast?.(`Failed to delete: ${e?.message || "unknown error"}`, "error");
+      return false;
+    }
+  };
 
   // Outbound touches are all activity_type 'touchpoint'; communication_method tells Call from Text.
   // NULL (anything logged before the Call/Text split) is shown as a Call, matching how the
@@ -355,6 +468,7 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
              <span className="bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold px-3 py-1 rounded-full">{pivotActivities.length} Records</span>
            </div>
          </div>
+         <GroupedTotals rows={pivotActivities} accessors={activityGroupAccessors} tone="amber" />
          <div className="overflow-x-auto max-h-80 overflow-y-auto">
            <table className="w-full text-left text-sm">
              <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
@@ -378,6 +492,101 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
                          <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
                        ) : (
                          <span className="text-xs font-semibold text-gray-500 dark:text-slate-400" title="Only the credited producer or an Owner/Manager can delete this pivot">View only</span>
+                       )}
+                     </td>
+                   </tr>
+                 ))
+               )}
+             </tbody>
+           </table>
+         </div>
+      </div>
+    );
+  };
+
+  // Google Review Asks (activity_type 'review'), shared by both layouts like renderPivotsTable.
+  const renderReviewsTable = (showProducer: boolean) => {
+    const colCount = showProducer ? 6 : 5;
+    const deletableIds = reviewActivities.filter(canDeleteRow).map((a: any) => a.id);
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-teal-50/30 dark:bg-teal-500/10 flex justify-between items-center gap-3">
+           <h3 className="text-lg font-bold text-teal-900 dark:text-teal-300 flex items-center gap-2"><MessageSquareHeart size={20} className="text-teal-600 dark:text-teal-400"/> Google Review Asks</h3>
+           <div className="flex items-center gap-2">
+             <DeleteSelectedButton selection={reviewSelection} onDelete={deleteActivitiesBulk} />
+             <span className="bg-teal-100 dark:bg-teal-500/15 text-teal-800 dark:text-teal-300 text-xs font-bold px-3 py-1 rounded-full">{reviewActivities.length} Records</span>
+           </div>
+         </div>
+         <GroupedTotals rows={reviewActivities} accessors={activityGroupAccessors} tone="teal" />
+         <div className="overflow-x-auto max-h-80 overflow-y-auto">
+           <table className="w-full text-left text-sm">
+             <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
+               <tr><th className="px-6 py-4 w-8"><SelectAllCheckbox visibleIds={deletableIds} selection={reviewSelection} /></th><th className="px-6 py-4">Date & Time</th>{showProducer && <th className="px-6 py-4">Producer</th>}<th className="px-6 py-4">Office</th><th className="px-6 py-4">Identifier</th><th className="px-6 py-4 text-right">Actions</th></tr>
+             </thead>
+             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
+               {ledgerLoading ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : reviewActivities.length === 0 ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No review asks logged.</td></tr>) : (
+                 reviewActivities.map((act: any) => (
+                   <tr key={act.id} className="hover:bg-teal-50/50 dark:hover:bg-teal-500/10 transition-colors">
+                     <td className="px-6 py-4">{canDeleteRow(act) && <RowCheckbox id={act.id} selection={reviewSelection} />}</td>
+                     <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">
+                       {new Date(act.logged_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                       {!showProducer && loggedByNote(act)}
+                     </td>
+                     {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{act.profiles?.first_name} {act.profiles?.last_name}{loggedByNote(act)}</td>}
+                     <td className="px-6 py-4 text-gray-600 dark:text-slate-300 font-medium">{officeName(act.office_id)}</td>
+                     <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200"><IdentifierChip policyId={act.id} hash={act.client_identifier_hash} ciphertext={act.client_identifier_ciphertext} iv={act.client_identifier_iv} agencyId={profile?.agency_id} /></td>
+                     <td className="px-6 py-4 text-right">
+                       {canDeleteRow(act) ? (
+                         <button onClick={() => deleteActivity(act.id)} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                       ) : (
+                         <span className="text-xs font-semibold text-gray-500 dark:text-slate-400" title="Only the credited producer or an Owner/Manager can delete this review ask">View only</span>
+                       )}
+                     </td>
+                   </tr>
+                 ))
+               )}
+             </tbody>
+           </table>
+         </div>
+      </div>
+    );
+  };
+
+  // Scheduled IPS Appts (public.ips_appointments), IPS agencies only.
+  const renderIpsApptsTable = (showProducer: boolean) => {
+    const colCount = showProducer ? 7 : 6;
+    const deletableIds = ipsAppts.filter(canDeleteAppt).map((a) => a.id);
+    const fmtDay = (key: string) => (key ? new Date(`${key}T00:00:00`).toLocaleDateString([], { dateStyle: 'short' }) : '—');
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-indigo-50/30 dark:bg-indigo-500/10 flex justify-between items-center gap-3">
+           <h3 className="text-lg font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-2"><CalendarCheck size={20} className="text-indigo-600 dark:text-indigo-400"/> Scheduled IPS Appts</h3>
+           <div className="flex items-center gap-2">
+             <DeleteSelectedButton selection={ipsApptSelection} onDelete={deleteIpsAppts} />
+             <span className="bg-indigo-100 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 text-xs font-bold px-3 py-1 rounded-full">{ipsAppts.length} Records</span>
+           </div>
+         </div>
+         <GroupedTotals rows={ipsAppts} accessors={apptGroupAccessors} tone="indigo" />
+         <div className="overflow-x-auto max-h-80 overflow-y-auto">
+           <table className="w-full text-left text-sm">
+             <thead className="bg-white dark:bg-slate-900 text-gray-400 dark:text-slate-400 text-xs uppercase font-semibold border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
+               <tr><th className="px-6 py-4 w-8"><SelectAllCheckbox visibleIds={deletableIds} selection={ipsApptSelection} /></th><th className="px-6 py-4">Booked</th>{showProducer && <th className="px-6 py-4">Producer</th>}<th className="px-6 py-4">Office</th><th className="px-6 py-4">Prospect Name</th><th className="px-6 py-4">Appt Date</th><th className="px-6 py-4 text-right">Actions</th></tr>
+             </thead>
+             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
+               {ipsApptsLoading ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">Querying database...</td></tr>) : ipsAppts.length === 0 ? (<tr><td colSpan={colCount} className="px-6 py-8 text-center text-gray-400 dark:text-slate-400 font-medium">No IPS appointments booked.</td></tr>) : (
+                 ipsAppts.map((appt) => (
+                   <tr key={appt.id} className="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors">
+                     <td className="px-6 py-4">{canDeleteAppt(appt) && <RowCheckbox id={appt.id} selection={ipsApptSelection} />}</td>
+                     <td className="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{new Date(appt.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
+                     {showProducer && <td className="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{nameById(appt.producer_id) || 'Unknown'}</td>}
+                     <td className="px-6 py-4 text-gray-600 dark:text-slate-300 font-medium">{officeName(appt.location_id)}</td>
+                     <td className="px-6 py-4 font-bold text-gray-700 dark:text-slate-200">{appt.prospect_name}</td>
+                     <td className="px-6 py-4"><span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-100 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300">{fmtDay(apptBasisDate(appt, 'appt'))}</span></td>
+                     <td className="px-6 py-4 text-right">
+                       {canDeleteAppt(appt) ? (
+                         <button onClick={() => deleteIpsAppts([appt.id])} className="text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-lg inline-flex items-center" title="Delete Record"><Trash2 size={18}/></button>
+                       ) : (
+                         <span className="text-xs font-semibold text-gray-500 dark:text-slate-400" title="Only the booking producer or an Owner/Manager can delete this appointment">View only</span>
                        )}
                      </td>
                    </tr>
@@ -415,7 +624,7 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
             </select>
 
             <select aria-label="Entry type" value={typeFilter} onChange={e => setTypeFilter(e.target.value as LedgerTypeFilter)} className="p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 text-sm font-bold min-w-[150px] text-gray-900 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200">
-              {LEDGER_TYPE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+              {typeOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
             
             {ledgerDateFilter === 'custom' && (
@@ -427,7 +636,7 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
             )}
 
             <button 
-              onClick={fetchLedgerData} 
+              onClick={() => { fetchLedgerData(); setIpsApptsTick((t) => t + 1); }} 
               disabled={ledgerLoading}
               className="flex items-center gap-2 text-sm font-bold bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 px-4 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 shadow-sm transition-colors focus:ring-2 focus:ring-blue-600 outline-none disabled:opacity-50"
             >
@@ -458,7 +667,7 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
         <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-xl shadow-sm p-4">
           <p className="text-sm text-gray-500 dark:text-slate-400"><span aria-hidden>🗣️</span> Convos</p>
           <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{contactActivities.length.toLocaleString()}</p>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Quoting conversations (separate from Touches) &middot; {pivotActivities.length.toLocaleString()} {pivotActivities.length === 1 ? 'Pivot' : 'Pivots'}</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Quoting conversations (separate from Touches) &middot; {pivotActivities.length.toLocaleString()} {pivotActivities.length === 1 ? 'Pivot' : 'Pivots'} &middot; {reviewActivities.length.toLocaleString()} {reviewActivities.length === 1 ? 'Review Ask' : 'Review Asks'}</p>
         </div>
       </div>
 
@@ -536,6 +745,8 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
 
           {show('contact') && renderContactsTable(false)}
           {show('pivot') && renderPivotsTable(false)}
+          {show('review') && renderReviewsTable(false)}
+          {ipsEnabled && show('ips_appt') && renderIpsApptsTable(false)}
 
           {show('resolution') && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
@@ -836,6 +1047,8 @@ export default function LedgerTab({ profile, team, offices, agencySettings, ledg
 
           {show('contact') && renderContactsTable(true)}
           {show('pivot') && renderPivotsTable(true)}
+          {show('review') && renderReviewsTable(true)}
+          {ipsEnabled && show('ips_appt') && renderIpsApptsTable(true)}
 
           {/* Residual "Other Activity" - anything that isn't a policy/quote row and isn't a
               touchpoint/inbound_call either (e.g. a stray complex_res/cross_sell activity log

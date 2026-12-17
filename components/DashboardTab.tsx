@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Settings, Target, TrendingUp, TrendingDown, Calculator, PhoneCall, PhoneIncoming, ShieldCheck, DollarSign, Archive, Search, List, Calendar, FileText, BarChart3, Users, Sparkles, RefreshCw, ThumbsUp, ThumbsDown, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, MapPin, GraduationCap, Shuffle, MessageSquareHeart } from 'lucide-react';
+import { Plus, Settings, Target, TrendingUp, TrendingDown, Calculator, PhoneCall, PhoneIncoming, ShieldCheck, DollarSign, Archive, Search, List, Calendar, FileText, BarChart3, Users, Sparkles, RefreshCw, ThumbsUp, ThumbsDown, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, MapPin, GraduationCap, Shuffle, MessageSquareHeart, CalendarCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { supabase } from '../utils/supabase';
 import { resolveParentLine } from '../utils/productLines';
@@ -23,6 +23,7 @@ import { normalizeContactMethod, type ContactMethod } from '../utils/contactMeth
 import type { QuoteOrigin } from '../utils/quoteOrigin';
 import { formatConversionPct } from '../utils/ratioMath';
 import { CONVO_GUIDANCE } from '../utils/funnelCopy';
+import { resolveIpsLicensing } from '../utils/ipsCommissionMath';
 
 // recharts is ~100 KB gzip; the chart is below the fold, so it loads after first paint.
 const ActivityHistoryChart = dynamic(() => import('./dashboard/ActivityHistoryChart'), {
@@ -36,7 +37,7 @@ const displayIdentifier = (policyId: string, hash?: string | null) => getCachedI
 const ROSTER_LINE_KEYS = ['Auto', 'Fire', 'Life', 'Health', 'Commercial'] as const;
 
 export default function DashboardTab({ 
-  profile, team, archivedTeam, stats, chartData, pipeline, commissionData, teamCommissions, dailyQuoteRate, dailyCloseRate, monthQuoteRate, monthCloseRate, whatIfCommission, setWhatIfCommission, reqTouches, reqQuotes, reqApps, whatIfLoading, logTouchpoint, logInboundCall, logContact, openLogModal, openBackdateModal, openPivotModal, openReviewModal, updatePolicyStatus, selectedProducer, setSelectedProducer, agencySettings, agencyStats,
+  profile, team, archivedTeam, stats, chartData, pipeline, commissionData, teamCommissions, dailyQuoteRate, dailyCloseRate, monthQuoteRate, monthCloseRate, whatIfCommission, setWhatIfCommission, reqTouches, reqQuotes, reqApps, whatIfLoading, logTouchpoint, logInboundCall, logContact, openLogModal, openBackdateModal, openPivotModal, openReviewModal, openIpsApptModal, updatePolicyStatus, selectedProducer, setSelectedProducer, agencySettings, agencyStats,
   offices, selectedOffice, setSelectedOffice, customTargets, onSendToSparring,
   peerCreditOptions, logForUserId, setLogForUserId
 }: any) {
@@ -970,6 +971,15 @@ export default function DashboardTab({
             className="flex items-center gap-2 bg-white dark:bg-slate-900 border-2 border-teal-200 dark:border-teal-800/60 hover:border-teal-400 dark:hover:border-teal-600 hover:bg-teal-50 dark:hover:bg-teal-500/10 text-teal-700 dark:text-teal-400 pl-4 pr-4 py-2.5 rounded-xl shadow-sm text-sm font-bold transition-colors"
           >
             <MessageSquareHeart size={16}/> Ask for Review
+          </button>
+        )}
+        {/* SCHEDULED IPS APPT — only while the agency has IPS & Securities enabled (agencies.ips_enabled). */}
+        {openIpsApptModal && resolveIpsLicensing(agencySettings).enabled && (
+          <button
+            onClick={openIpsApptModal}
+            className="flex items-center gap-2 bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-400 dark:hover:border-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 pl-4 pr-4 py-2.5 rounded-xl shadow-sm text-sm font-bold transition-colors"
+          >
+            <CalendarCheck size={16}/> Scheduled IPS Appt
           </button>
         )}
 

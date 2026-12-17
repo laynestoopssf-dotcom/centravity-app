@@ -503,7 +503,12 @@ for (let day = new Date(2026, 0, 1); day < new Date(2028, 0, 1); day = new Date(
   if (!allFinite(p) || !allFinite(b) || p.totalWorkdays <= 0) { paceFinite = false; break; }
 }
 ok(paceFinite, "every day of 2026-2027: pace and bars finite (no NaN / Infinity), every month has workdays");
-ok(!fs.readdirSync(`${APP}/supabase/migrations`).some((f) => f.slice(0, 14) > "20261217020000"), "no new migration (targets stay in the existing profiles columns)");
+ok(
+  !fs.readdirSync(`${APP}/supabase/migrations`)
+    .filter((f) => f.slice(0, 14) > "20261217020000")
+    .some((f) => /alter table (if exists )?(public\.)?profiles\b|_target_/i.test(fs.readFileSync(`${APP}/supabase/migrations/${f}`, "utf8"))),
+  "no later migration touches the profiles target columns (targets stay where they are)"
+);
 
 // ---------------------------------------------------------------------------------------------------
 console.log("\n[12] Executive Cockpit: 60/40 edges, Bonus / Uncapped lines, benchmark copy, Floor Standings");

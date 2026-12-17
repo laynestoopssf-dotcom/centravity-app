@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { summarizeEodDay, hasEodActivity, renderEodHtml, renderEodText } from "./brief.ts";
 
 serve(async (req) => {
   // Logged unconditionally, before anything else can throw, specifically so a real invocation
@@ -55,9 +56,13 @@ serve(async (req) => {
     
     const { data: allActivities, error: actError } = await supabase
       .from('activities')
-      .select('agency_id, activity_type, logged_at')
+      .select('agency_id, user_id, activity_type, logged_at')
       .gte('logged_at', twentyFourHoursAgo);
     if (actError) throw actError;
+
+    // The public demo viewer never appears in per-producer breakdowns (it can't write, but stay explicit).
+    const { data: demoViewers } = await supabase.from('public_demo_viewers').select('user_id');
+    const demoViewerIds = (demoViewers || []).map((v: { user_id: string }) => v.user_id);
 
     // Scoped to bound/issued only (the only statuses this function ever reads below), so every
     // matching row is guaranteed a `bound_at` (set once, the moment status first became bound;
@@ -130,60 +135,28 @@ serve(async (req) => {
           return dateFormatter.format(new Date(p.bound_at || p.written_at || p.logged_at)) === localTodayString;
         }) || [];
 
-        // E. Calculate the localized stats
-        let totalTouches = 0;
-        let totalQuotes = 0;
-        let totalBoundApps = 0;
-        let totalPremium = 0;
-
-        agencyActivities.forEach(act => {
-          if (act.activity_type === 'touchpoint') totalTouches++;
-          if (act.activity_type === 'quote' || act.activity_type === 'complex_res') totalQuotes++;
-        });
-
-        agencyPolicies.forEach(pol => {
-          if (pol.status === 'bound' || pol.status === 'issued') {
-            totalBoundApps++;
-            totalPremium += Number(pol.premium_amount || 0);
-          }
+        // E. Calculate the localized stats (Google Review Asks included: agency total + per producer)
+        const { data: agencyMembers } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name')
+          .eq('agency_id', owner.agency_id);
+        const summary = summarizeEodDay({
+          activities: agencyActivities,
+          policies: agencyPolicies,
+          members: agencyMembers || [],
+          excludeUserIds: demoViewerIds,
         });
 
         // F. Skip sending an email if they did zero work today (a forced debug test still wants
         // to see a real send attempt even with no activity logged yet today, so it's exempt too)
-        if (!isDebugTarget && totalTouches === 0 && totalQuotes === 0 && totalBoundApps === 0) {
+        if (!isDebugTarget && !hasEodActivity(summary)) {
            results.push({ agency: owner.agency_id, status: 'skipped_zero_activity' });
            continue;
         }
 
         // G. Build & Send the Email
-        const emailHtml = `
-          <div style="font-family: Arial, sans-serif; color: #111827; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 16px;">
-            <h2 style="color: #2563eb; margin-bottom: 4px; font-size: 24px;">Centravity HQ</h2>
-            <h3 style="margin-top: 0; color: #4b5563; font-weight: normal;">End of Day Brief | ${owner.first_name}'s Agency</h3>
-            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-            <div style="display: flex; gap: 16px; margin-bottom: 16px;">
-              <div style="background: #f3f4f6; padding: 20px; border-radius: 12px; width: 100%;">
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #6b7280; text-transform: uppercase;">Total Touches</p>
-                <p style="margin: 8px 0 0 0; font-size: 32px; font-weight: 900;">${totalTouches}</p>
-              </div>
-              <div style="background: #f3f4f6; padding: 20px; border-radius: 12px; width: 100%;">
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #6b7280; text-transform: uppercase;">Total Quotes</p>
-                <p style="margin: 8px 0 0 0; font-size: 32px; font-weight: 900;">${totalQuotes}</p>
-              </div>
-            </div>
-            <div style="display: flex; gap: 16px; margin-bottom: 24px;">
-              <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 20px; border-radius: 12px; width: 100%;">
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #047857; text-transform: uppercase;">Bound Apps</p>
-                <p style="margin: 8px 0 0 0; font-size: 32px; font-weight: 900; color: #064e3b;">${totalBoundApps}</p>
-              </div>
-              <div style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 20px; border-radius: 12px; width: 100%;">
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #1d4ed8; text-transform: uppercase;">Issued Premium</p>
-                <p style="margin: 8px 0 0 0; font-size: 32px; font-weight: 900; color: #1e3a8a;">$${totalPremium.toLocaleString(undefined, {minimumFractionDigits: 0})}</p>
-              </div>
-            </div>
-            <p style="font-size: 12px; color: #9ca3af; text-align: center; border-top: 1px solid #f3f4f6; padding-top: 16px;">Generated autonomously by the Centravity Intelligence Engine.</p>
-          </div>
-        `;
+        const emailHtml = renderEodHtml(summary, owner.first_name || 'Owner');
+        const emailText = renderEodText(summary, owner.first_name || 'Owner');
 
         // NOTE: `onboarding@resend.dev` is Resend's shared test sender, which only delivers to the
         // email on file for the Resend account itself - Resend now REJECTS (not just silently
@@ -203,7 +176,8 @@ serve(async (req) => {
             from: fromAddress,
             to: targetEmail,
             subject: 'Daily EOD Brief - Centravity HQ',
-            html: emailHtml
+            html: emailHtml,
+            text: emailText,
           })
         });
 
@@ -218,7 +192,7 @@ serve(async (req) => {
           throw new Error(`Resend API error (${emailRes.status}): ${errBody}`);
         }
 
-        results.push({ agency: owner.agency_id, status: 'success', email: targetEmail, ...(isDebugTarget ? { debug: true } : {}) });
+        results.push({ agency: owner.agency_id, status: 'success', email: targetEmail, reviewAsks: summary.totalReviewAsks, ...(isDebugTarget ? { debug: true } : {}) });
 
       } catch (agencyError: any) {
         console.error(`[eod_brief] Failed EOD for agency ${owner.agency_id}:`, agencyError);

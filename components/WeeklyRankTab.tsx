@@ -5,12 +5,13 @@ import DownloadPdfButton from "./ui/DownloadPdfButton";
 import { canSeeOwnerProduction } from "../utils/ownerVisibility";
 import { weekStartsThisYear } from "../utils/dateRanges";
 
-type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes";
+type FunnelKey = "name" | "wTouches" | "wContacts" | "wPivots" | "wQuotes" | "wReviews";
 const FUNNEL_COLUMNS: { key: FunnelKey; label: string; title: string; tone: string }[] = [
   { key: "wTouches", label: "Touches", title: "Outbound touches + Inbound calls", tone: "text-blue-700 dark:text-blue-300" },
   { key: "wContacts", label: "Convos", title: "Quoting conversations", tone: "text-emerald-700 dark:text-emerald-300" },
   { key: "wPivots", label: "Pivots", title: "Conversations pivoted to another line of business", tone: "text-amber-700 dark:text-amber-300" },
   { key: "wQuotes", label: "Quotes", title: "Quotes + complex resolutions", tone: "text-purple-700 dark:text-purple-300" },
+  { key: "wReviews", label: "Review Asks", title: "Google Review Asks logged from the Scoreboard", tone: "text-teal-700 dark:text-teal-300" },
 ];
 
 // 3-tier progress bar for the "Pacing Target" columns (Touches, Quotes, Primary leaderboard).
@@ -101,13 +102,13 @@ export default function WeeklyRankTab({ weeklyOverviewData, selectedWeekStart, s
     let curT = 0, prevT = 0;
     let curQ = 0, prevQ = 0;
     let curB = 0, prevB = 0;
-    let curC = 0, curP = 0;
+    let curC = 0, curP = 0, curR = 0;
 
-    weeklyOverviewData?.touchesRank?.forEach((m: any) => { curT += (m.wTouches || 0); prevT += (m.prevTouches || 0); curC += (m.wContacts || 0); curP += (m.wPivots || 0); });
+    weeklyOverviewData?.touchesRank?.forEach((m: any) => { curT += (m.wTouches || 0); prevT += (m.prevTouches || 0); curC += (m.wContacts || 0); curP += (m.wPivots || 0); curR += (m.wReviews || 0); });
     weeklyOverviewData?.quotesRank?.forEach((m: any) => { curQ += (m.wQuotes || 0); prevQ += (m.prevQuotes || 0); });
     weeklyOverviewData?.appsRank?.forEach((m: any) => { curB += (m.wBoundApps || 0); prevB += (m.prevBoundApps || 0); });
 
-    return { curT, prevT, curQ, prevQ, curB, prevB, curC, curP };
+    return { curT, prevT, curQ, prevQ, curB, prevB, curC, curP, curR };
   }, [weeklyOverviewData]);
 
   // Activity Funnel rows keep their touchesRank index so stealth labels ("Producer A") match the
@@ -307,15 +308,20 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
         </div>
       </div>
 
-      {/* ACTIVITY FUNNEL — Touches → Convos → Pivots → Quotes per producer, click any header to sort. */}
+      {/* ACTIVITY FUNNEL — Touches → Convos → Pivots → Quotes → Review Asks per producer, click any header to sort. */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Shuffle size={20} className="text-amber-600 dark:text-amber-400" />
             <h3 className="text-lg font-bold text-gray-900 dark:text-slate-100">Activity Funnel (WTD)</h3>
           </div>
-          <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
-            Team Pivots: <span className="text-amber-700 dark:text-amber-300 font-black">{teamCumulative.curP}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
+              Team Pivots: <span className="text-amber-700 dark:text-amber-300 font-black">{teamCumulative.curP}</span>
+            </div>
+            <div className="text-xs font-bold text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 px-3 py-1 rounded-lg shadow-sm">
+              Team Review Asks: <span className="text-teal-700 dark:text-teal-300 font-black">{teamCumulative.curR}</span>
+            </div>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -365,6 +371,7 @@ const isStealth = agencySettings?.stealth_mode_active && profile?.id !== member.
                   <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curC}</td>
                   <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curP}</td>
                   <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curQ}</td>
+                  <td className="px-6 py-3 text-right font-black text-gray-900 dark:text-slate-100">{teamCumulative.curR}</td>
                 </tr>
               </tfoot>
             )}

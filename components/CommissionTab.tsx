@@ -10,6 +10,17 @@ import IdentifierChip from './ui/IdentifierChip';
 import ProfileAvatar from './ui/ProfileAvatar';
 import { formatDollars } from '../utils/formatNumber';
 import IpsCommissionsPanel from './commission/IpsCommissionsPanel';
+import { buildCommissionStatement, statementRowsFor, type StatementFilter } from '../utils/commissionStatement';
+import { canEditPolicyStatus, type PolicyStatusOptions } from '../utils/policyStatus';
+import { isPublicDemoMode, notifyDemoBlocked } from '../utils/publicDemoMode';
+
+const STATEMENT_FILTERS: { value: StatementFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'issued', label: 'Issued' },
+  { value: 'pending', label: 'Pending' },
+];
+const fmtMoney = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+const fmtMoney2 = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // manual_bonuses.client_description is a single `text` column (see
 // 20260901040000_manual_bonuses_freeform_description.sql), but AES-GCM needs both the
@@ -64,7 +75,8 @@ export default function CommissionTab({
   addManualBonus, deleteManualBonus, 
   commissionMonth, setCommissionMonth, 
   team, selectedProducer, setSelectedProducer, teamCommissions,
-  commissionPolicies, agencySettings, officeId = 'all', officeLabel = 'All Locations', offices
+  commissionPolicies, agencySettings, officeId = 'all', officeLabel = 'All Locations', offices,
+  updatePolicyStatus, canManagePolicies
 }: any) {
   const [ipsPayouts, setIpsPayouts] = useState<Map<string, RepPayout> | null>(null);
   
@@ -264,6 +276,44 @@ export default function CommissionTab({
   // (engine Rule 3), so the rows below always sum to commissionData.issuedComm.
   const calculatePolicyCommission = (pol: any) => policyCommissionAmount(pol, commissionData?.rates, getParentLine, commissionData?.isLocked);
   const statementTotal = userPolicies.reduce((sum: number, pol: any) => sum + Math.round(calculatePolicyCommission(pol) * 100), 0) / 100;
+
+  // All | Issued | Pending audit (same eligibility rules as the engine - see utils/commissionStatement.ts).
+  const [statementFilter, setStatementFilter] = useState<StatementFilter>('all');
+  const [issuingId, setIssuingId] = useState<string | null>(null);
+  const [issueDate, setIssueDate] = useState('');
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const statement = useMemo(
+    () => buildCommissionStatement({
+      policies: commissionPolicies,
+      userId: activeUserId,
+      month: viewedMonth,
+      rates: commissionData?.rates,
+      getParentLine,
+      isLocked: Boolean(commissionData?.isLocked),
+    }),
+    // getParentLine only reads agencySettings.custom_product_lines.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [commissionPolicies, activeUserId, commissionMonth, commissionData, agencySettings]
+  );
+  const visibleStatementRows = statementRowsFor(statement, statementFilter);
+
+  // Same handler the Pipeline uses (app/dashboard/page.tsx updatePolicyStatus), so Pipeline, Scoreboard,
+  // the commission engine and My Gameplan all re-read the one updated row.
+  const runPolicyStatus = async (pol: any, newStatus: 'issued' | 'bound' | 'not_taken', opts?: PolicyStatusOptions) => {
+    if (isPublicDemoMode()) {
+      notifyDemoBlocked();
+      return;
+    }
+    if (!updatePolicyStatus || statusBusyId) return;
+    if (newStatus === 'not_taken' && !window.confirm(`Mark this ${pol.product_line || ''} policy as ${opts?.closedReason === 'withdrawn' ? 'Withdrawn' : 'Declined'}? It leaves Pending and stops counting toward production.`)) return;
+    setStatusBusyId(pol.id);
+    try {
+      const ok = await updatePolicyStatus(pol.id, newStatus, undefined, undefined, undefined, undefined, opts);
+      if (ok) setIssuingId(null);
+    } finally {
+      setStatusBusyId(null);
+    }
+  };
 
   // --- TEAM OVERVIEW CALCS ---
   // Owner/admin production is real payroll and still needs to be tracked - it's just no longer
@@ -797,7 +847,9 @@ export default function CommissionTab({
             ))}
           </div>
 
-          {/* ITEMIZED COMMISSION STATEMENT TABLE */}
+          {/* ITEMIZED COMMISSION STATEMENT TABLE - All | Issued | Pending audit. Issued rows are this month's
+              statement (Total Estimated Payout); Pending rows are still-bound policies priced at this month's
+              rates but never paid until they issue. Status changes go through the Pipeline's updatePolicyStatus. */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden mt-6">
              <div className="p-6 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800 flex flex-col md:flex-row md:items-center gap-4">
                <div className="flex items-center gap-3 flex-1">
@@ -819,6 +871,41 @@ export default function CommissionTab({
                  onExport={exportStatement}
                />
              </div>
+
+             {/* ALL | ISSUED | PENDING */}
+             <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
+               <div role="group" aria-label="Filter statement rows" className="inline-flex rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-1 self-start">
+                 {STATEMENT_FILTERS.map(({ value, label }) => {
+                   const active = statementFilter === value;
+                   return (
+                     <button
+                       key={value}
+                       type="button"
+                       aria-pressed={active}
+                       onClick={() => setStatementFilter(value)}
+                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${active ? 'bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 shadow-sm' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-200'}`}
+                     >
+                       {label}
+                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${value === 'pending' ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300' : value === 'issued' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200'}`}>{statement.totals[value].count}</span>
+                     </button>
+                   );
+                 })}
+               </div>
+               <dl className="grid grid-cols-3 gap-4 text-right" aria-live="polite">
+                 <div>
+                   <dt className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Policies</dt>
+                   <dd className="text-sm font-black text-gray-900 dark:text-slate-100">{statement.totals[statementFilter].count.toLocaleString()}</dd>
+                 </div>
+                 <div>
+                   <dt className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Premium</dt>
+                   <dd className="text-sm font-black text-gray-900 dark:text-slate-100">{fmtMoney(statement.totals[statementFilter].premium)}</dd>
+                 </div>
+                 <div>
+                   <dt className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">{statementFilter === 'pending' ? 'Pending Comm.' : statementFilter === 'issued' ? 'Issued Comm.' : 'Issued + Pending'}</dt>
+                   <dd className={`text-sm font-black ${statementFilter === 'pending' ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{fmtMoney(statement.totals[statementFilter].commission)}</dd>
+                 </div>
+               </dl>
+             </div>
              
              <div className="overflow-x-auto">
                <table className="w-full text-left border-collapse">
@@ -831,15 +918,24 @@ export default function CommissionTab({
                      <th className="p-4 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Premium</th>
                      <th className="p-4 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Rate</th>
                      <th className="p-4 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Estimated Payout</th>
+                     <th className="p-4 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
                    </tr>
                  </thead>
                  <tbody>
-                   {userPolicies.length === 0 && (
+                   {visibleStatementRows.length === 0 && (
                      <tr>
-                       <td colSpan={7} className="p-8 text-center text-gray-400 dark:text-slate-400 font-medium">No policies issued this month yet. Commission is paid in the month a policy is issued.</td>
+                       <td colSpan={8} className="p-8 text-center text-gray-400 dark:text-slate-400 font-medium">
+                         {statementFilter === 'pending'
+                           ? 'No policies awaiting issue.'
+                           : statementFilter === 'issued'
+                             ? 'No policies issued this month yet. Commission is paid in the month a policy is issued.'
+                             : 'No issued or pending policies for this month yet.'}
+                       </td>
                      </tr>
                    )}
-                   {userPolicies.map((pol: any, idx: number) => {
+                   {visibleStatementRows.map((row) => {
+                     const pol: any = row.policy;
+                     const isPending = row.state === 'pending';
                      const parentLine = getParentLine(pol.product_line);
                      // Matches calculatePolicyCommission's own sub-type resolution below so the
                      // displayed Rate always agrees with the displayed Estimated Payout $.
@@ -851,12 +947,16 @@ export default function CommissionTab({
                          ? getRateForLine(healthSubLine)
                          : getRateForLine(parentLine);
                      const isFlatRate = isLineFlat(lifeSubLine || healthSubLine || parentLine);
-                     const comm = calculatePolicyCommission(pol);
                      const isGhost = parentLine === 'Standalone';
+                     const canEdit = !!updatePolicyStatus && canEditPolicyStatus(pol, profile, !!canManagePolicies);
+                     const busy = statusBusyId === pol.id;
                      
                      return (
-                       <tr key={pol.id || idx} className="border-b border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
-                         <td className="p-4 text-sm font-medium text-gray-500 dark:text-slate-400">{new Date(pol.issued_at).toLocaleDateString()}</td>
+                       <tr key={pol.id} className={`border-b border-gray-100 dark:border-slate-800 transition-colors ${isPending ? 'bg-blue-50/40 dark:bg-blue-500/5 hover:bg-blue-50 dark:hover:bg-blue-500/10' : 'hover:bg-gray-50 dark:hover:bg-slate-800/50'}`}>
+                         <td className="p-4 text-sm font-medium text-gray-500 dark:text-slate-400">
+                           {row.date ? new Date(row.date).toLocaleDateString() : '—'}
+                           <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">{isPending ? 'Bound' : 'Issued'}</span>
+                         </td>
                          <td className="p-4 text-sm font-bold text-gray-900 dark:text-slate-100"><IdentifierChip policyId={pol.id} hash={pol.client_identifier_hash} ciphertext={pol.client_identifier_ciphertext} iv={pol.client_identifier_iv} agencyId={profile?.agency_id} /></td>
                          <td className="p-4">
                            <span className="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300">
@@ -864,38 +964,79 @@ export default function CommissionTab({
                            </span>
                          </td>
                          <td className="p-4">
-                           <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${pol.status === 'issued' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300'}`}>
-                             {pol.status === 'issued' ? <CheckCircle2 size={12}/> : <Clock size={12}/>}
-                             {pol.status}
+                           <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${isPending ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'}`}>
+                             {isPending ? <Clock size={12}/> : <CheckCircle2 size={12}/>}
+                             {isPending ? 'Pending' : 'Issued'}
                            </span>
                          </td>
-                         <td className="p-4 text-sm font-bold text-gray-900 dark:text-slate-100 text-right">${Number(pol.premium_amount).toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                         <td className="p-4 text-sm font-bold text-gray-900 dark:text-slate-100 text-right">${row.premium.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
                          <td className="p-4 text-sm font-bold text-gray-500 dark:text-slate-400 text-right">{isFlatRate ? `$${rate.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}/app` : `${rate.toFixed(1)}%`}</td>
                          <td className="p-4 text-sm font-black text-right">
-                           {commissionData.isLocked ? (
+                           {isPending ? (
+                             <span className="text-blue-700 dark:text-blue-300" title="Priced at this month's rates; paid in the month it issues">{`$${row.commission.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}<span className="block text-[10px] font-bold uppercase tracking-wider">pending</span></span>
+                           ) : commissionData.isLocked ? (
                              <span className="text-red-400 flex items-center justify-end gap-1"><Lock size={12}/> Locked</span>
                            ) : (
-                             <span className="text-emerald-600">{`+$${comm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}</span>
+                             <span className="text-emerald-600">{`+$${row.commission.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}</span>
+                           )}
+                         </td>
+                         <td className="p-4 text-right">
+                           {!canEdit ? null : isPending ? (
+                             issuingId === pol.id ? (
+                               <div className="inline-flex items-center gap-1.5">
+                                 <label className="sr-only" htmlFor={`issue-date-${pol.id}`}>Issue date</label>
+                                 <input
+                                   id={`issue-date-${pol.id}`}
+                                   type="date"
+                                   value={issueDate}
+                                   max={todayDateStr()}
+                                   onChange={e => setIssueDate(e.target.value)}
+                                   className="p-1.5 text-xs font-bold rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
+                                 />
+                                 <button type="button" disabled={busy || !issueDate} onClick={() => runPolicyStatus(pol, 'issued', { issuedOn: issueDate })} className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>
+                                 <button type="button" disabled={busy} onClick={() => setIssuingId(null)} aria-label="Cancel" className="p-1.5 rounded-lg text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700"><X size={14}/></button>
+                               </div>
+                             ) : (
+                               <div className="inline-flex items-center gap-1.5">
+                                 <button type="button" disabled={busy} onClick={() => { setIssuingId(pol.id); setIssueDate(todayDateStr()); }} className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 disabled:opacity-50">Issued</button>
+                                 <button type="button" disabled={busy} onClick={() => runPolicyStatus(pol, 'not_taken', { closedReason: 'withdrawn' })} className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-50">Withdrawn</button>
+                                 <button type="button" disabled={busy} onClick={() => runPolicyStatus(pol, 'not_taken', { closedReason: 'declined' })} className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-500/20 disabled:opacity-50">Declined</button>
+                               </div>
+                             )
+                           ) : (
+                             <button type="button" disabled={busy} onClick={() => runPolicyStatus(pol, 'bound')} className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/20 disabled:opacity-50">{busy ? 'Saving…' : 'Revert to Pending'}</button>
                            )}
                          </td>
                        </tr>
                      );
                    })}
                  </tbody>
-                 {userPolicies.length > 0 && (
+                 {visibleStatementRows.length > 0 && (
                    <tfoot>
-                     <tr className="bg-gray-50 dark:bg-slate-800 border-t-2 border-gray-300 dark:border-slate-600">
-                       <td colSpan={4} className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 uppercase tracking-wider">Total Estimated Payout</td>
-                       <td className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 text-right">${userPolicies.reduce((sum: number, pol: any) => sum + (Number(pol.premium_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                       <td className="p-4" />
-                       <td className="p-4 text-sm font-black text-right">
-                         {commissionData.isLocked ? (
-                           <span className="text-red-600 dark:text-red-400 inline-flex items-center justify-end gap-1"><Lock size={12}/> Locked</span>
-                         ) : (
-                           <span className="text-emerald-700 dark:text-emerald-300">{`$${statementTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</span>
-                         )}
-                       </td>
-                     </tr>
+                     {statementFilter !== 'pending' && statement.issued.length > 0 && (
+                       <tr className="bg-gray-50 dark:bg-slate-800 border-t-2 border-gray-300 dark:border-slate-600">
+                         <td colSpan={4} className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 uppercase tracking-wider">Total Estimated Payout</td>
+                         <td className="p-4 text-sm font-black text-gray-900 dark:text-slate-100 text-right">{fmtMoney2(statement.totals.issued.premium)}</td>
+                         <td className="p-4" />
+                         <td className="p-4 text-sm font-black text-right">
+                           {commissionData.isLocked ? (
+                             <span className="text-red-600 dark:text-red-400 inline-flex items-center justify-end gap-1"><Lock size={12}/> Locked</span>
+                           ) : (
+                             <span className="text-emerald-700 dark:text-emerald-300">{fmtMoney2(statementTotal)}</span>
+                           )}
+                         </td>
+                         <td className="p-4" />
+                       </tr>
+                     )}
+                     {statementFilter !== 'issued' && statement.pending.length > 0 && (
+                       <tr className="bg-blue-50 dark:bg-blue-500/10 border-t border-blue-200 dark:border-blue-500/30">
+                         <td colSpan={4} className="p-4 text-sm font-black text-blue-900 dark:text-blue-300 uppercase tracking-wider">Pending Subtotal <span className="normal-case font-semibold tracking-normal text-xs">(paid when issued)</span></td>
+                         <td className="p-4 text-sm font-black text-blue-900 dark:text-blue-300 text-right">{fmtMoney2(statement.totals.pending.premium)}</td>
+                         <td className="p-4" />
+                         <td className="p-4 text-sm font-black text-blue-700 dark:text-blue-300 text-right">{fmtMoney2(statement.totals.pending.commission)}</td>
+                         <td className="p-4" />
+                       </tr>
+                     )}
                    </tfoot>
                  )}
                </table>

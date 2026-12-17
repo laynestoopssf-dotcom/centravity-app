@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../utils/supabase";
-import { isPublicDemoUser, signOutOptions } from "../../utils/publicDemoMode";
+import { isPublicDemoUser, signOutOptions, DEMO_READ_ONLY_CODE } from "../../utils/publicDemoMode";
+import { isReviewAsk } from "../../utils/reviewAsks";
+import { buildPolicyStatusUpdate, policyStatusToastLabel, type PolicyStatusOptions } from "../../utils/policyStatus";
 import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { activeTierLabel, calculateCommission, filterCommissionFeed, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
@@ -16,7 +18,7 @@ import type { LoggingType } from "../../components/dashboard/LogActivityModal";
 import { loadBindCommissionEstimate, type BindEstimateResult } from "../../utils/bindCommissionEstimate";
 import { contactPayload, isMissingContactMethodColumn, writeWithContactFallback, type ContactMethod } from "../../utils/contactMethod";
 import { isLoggerMessage, isLoggerDataChangedMessage } from "../../utils/loggerBridge";
-import { canLogForOthers, memberName, peerRecipients } from "../../utils/peerLogging";
+import { canLogForOthers, canManageAgencyRows, memberName, peerRecipients } from "../../utils/peerLogging";
 import { applyPolicyChange, createBindTracker, forgetPolicies, seedBoundPolicies, type PolicyChangeEvent } from "../../utils/bindCelebration";
 import { isDemoAgency, refreshDemoAgency } from "../../utils/demoAgency";
 import { hashIdentifiersFull } from "../../utils/crypto";
@@ -37,7 +39,7 @@ import { compPlanFetchScope } from '../../utils/gameplanMath';
 import {
   AgentDashboardTab, MyPerformanceTab, CommissionTab, IpsProductionTab, WeeklyRankTab, AgencyOverviewTab, LifeTab, LedgerTab,
   ReportsTab, CoachingTab, SettingsTab, FeedbackTab, TrainingTab, MyProfileTab,
-  LogActivityModal, BindCommissionPopup, PivotModal, AskForReviewModal, warmDashboardChunks,
+  LogActivityModal, BindCommissionPopup, PivotModal, AskForReviewModal, ScheduledIpsApptModal, warmDashboardChunks,
 } from '../../components/dashboard/lazyDashboard';
 import { useDashboardTab } from '../../components/dashboard/DashboardShellContext';
 import { memberYtdBaseline, sumYtdBaselines } from '../../utils/ytdBaseline';
@@ -275,6 +277,7 @@ export default function Home() {
   // sitting right next to "Log Past Data" on the Scoreboard.
   const [isPivotModalOpen, setIsPivotModalOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [isIpsApptModalOpen, setIsIpsApptModalOpen] = useState(false);
 
   const [ledgerActivities, setLedgerActivities] = useState<any[]>([]);
   const [ledgerPolicies, setLedgerPolicies] = useState<any[]>([]);
@@ -1475,7 +1478,7 @@ export default function Home() {
       let activityQuery = supabase.from('activities')
         .select(LEDGER_ACTIVITY_COLUMNS)
         .eq('agency_id', targetAgency)
-        .in('activity_type', ['touchpoint', 'inbound_call', 'contact', 'pivot', 'quote', 'complex_res', 'cross_sell'])
+        .in('activity_type', ['touchpoint', 'inbound_call', 'contact', 'pivot', 'review', 'quote', 'complex_res', 'cross_sell'])
         .gte('logged_at', startDate.toISOString())
         .order('logged_at', { ascending: false })
         .limit(10000); 
@@ -2474,59 +2477,37 @@ export default function Home() {
   // bound_origin is captured here exactly like the modal's own Bound submit does.
   // contactMethod: the one-tap override on a quote -> bound conversion. Omitted = the quote's own
   // saved contact_method stays on the row (carry-forward).
-  const updatePolicyStatus = async (policyId: string, newStatus: string, finalPremium?: number, notes?: string, boundOrigin?: string, contactMethod?: ContactMethod | null) => {
-    if (!profile) return;
+  // statusOpts (Commissions audit controls): an explicit issue day for 'issued', and Withdrawn vs.
+  // Declined for a 'not_taken' close. Date rules live in utils/policyStatus.ts. Resolves true on success.
+  const updatePolicyStatus = async (policyId: string, newStatus: string, finalPremium?: number, notes?: string, boundOrigin?: string, contactMethod?: ContactMethod | null, statusOpts?: PolicyStatusOptions): Promise<boolean> => {
+    if (!profile) return false;
     try {
-      const updateData: any = { 
-        status: newStatus,
-        logged_at: new Date().toISOString() 
-      };
+      const { data: existing } = await supabase.from('policies').select('status, bound_at, issued_at, user_id').eq('id', policyId).maybeSingle();
+      const updateData: any = buildPolicyStatusUpdate(existing, newStatus, statusOpts);
       // Only ever written on the quoted -> not_sold transition (see the inline notes prompt in
       // components/DashboardTab.tsx) - a short "why didn't they buy" note that flows straight into
       // the seeded Sparring Ring context if the producer hits "Send to Coaching" (see
       // sendNotSoldDealToSparring below).
       if (newStatus === 'not_sold' && notes !== undefined) updateData.notes = notes || null;
-      // THREE DISTINCT DATES (see 20260924000000_policy_effective_and_issued_dates.sql):
-      //   bound_at (production) - stamped ONCE, the first time status becomes 'bound' (or when a
-      //     quote jumps straight to 'issued'), never moved afterward - so flipping issued -> bound
-      //     can't shift an agent's production credit to today. Drives Scoreboard/Weekly Rank/pacing.
-      //   issued_at (commission) - stamped when status flips TO 'issued' (kept as-is if it was
-      //     already issued, so re-saving an issued row can't move it to a different commission
-      //     month) and CLEARED (null) on any move away from 'issued' (e.g. back to 'bound').
-      //     Commission statements include a policy only while it is 'issued' and only in the month
-      //     of its issued_at.
-      //   written_at is left untouched.
-      const { data: existing } = await supabase.from('policies').select('status, bound_at, issued_at, user_id').eq('id', policyId).maybeSingle();
-      const nowIso = new Date().toISOString();
-
-      if (newStatus === 'issued') {
-        updateData.issued_at = existing?.status === 'issued' && existing?.issued_at ? existing.issued_at : nowIso;
-      } else {
-        updateData.issued_at = null;
-      }
-
-      // Edge case: the status dropdown allows jumping straight from 'quoted' to 'issued', skipping
-      // 'bound' entirely, so bound_at may never have been set - backfill it (best approximation:
-      // "now") only if it's still missing, so it never overwrites a real bind timestamp.
-      if ((newStatus === 'bound' || newStatus === 'issued') && !existing?.bound_at) {
-        updateData.bound_at = nowIso;
-      }
-      
       if (finalPremium !== undefined && finalPremium !== null) updateData.premium_amount = finalPremium;
       if (boundOrigin && (newStatus === 'bound' || newStatus === 'issued')) updateData.bound_origin = boundOrigin;
       if (contactMethod && (newStatus === 'bound' || newStatus === 'issued')) updateData.contact_method = contactMethod;
 
       const { error: updateErr } = await writeWithContactFallback((strip) => supabase.from('policies').update(contactPayload(updateData, strip)).eq('id', policyId));
       if (updateErr) throw updateErr;
-      const statusLabel = newStatus === 'not_taken' ? 'NOT TAKEN / DECLINED' : newStatus === 'not_sold' ? 'NOT SOLD' : newStatus.toUpperCase();
-      showToast(`Policy marked as ${statusLabel}!`);
+      showToast(`Policy marked as ${policyStatusToastLabel(newStatus, statusOpts?.closedReason)}!`);
       const becameProduction = (newStatus === 'bound' || newStatus === 'issued') && existing && existing.status !== 'bound' && existing.status !== 'issued';
       if (becameProduction && existing.user_id) showBindEstimate(existing.user_id, [policyId]);
       
       fetchDashboardData(selectedProducer, profile.agency_id, agencySettings);
       fetchPipeline(selectedProducer, profile.agency_id);
       refreshAgencyOverview();
-    } catch (error: any) { console.error(error); showToast("Error updating policy: " + error.message, "error"); }
+      return true;
+    } catch (error: any) {
+      console.error(error);
+      if (error?.code !== DEMO_READ_ONLY_CODE) showToast("Error updating policy: " + error.message, "error");
+      return false;
+    }
   };
 
   // One-shot "seed" for the Coaching tab's Sparring Ring, set by DashboardTab's "Send to
@@ -2595,6 +2576,11 @@ export default function Home() {
   // Teammates this user may credit (empty unless peer logging applies to them).
   const peerCreditOptions = useMemo(
     () => (canLogForOthers(profile, agencySettings) ? peerRecipients(team, profile) : []),
+    [profile, agencySettings, team]
+  );
+  // Scheduled IPS Appt: only owners/managers may book on a teammate's behalf (ips_appointments RLS).
+  const ipsApptCreditOptions = useMemo(
+    () => (canManageAgencyRows(profile, agencySettings) ? peerRecipients(team, profile) : []),
     [profile, agencySettings, team]
   );
   // `forUserId` must be a string id: the one-tap loggers are also passed straight to onClick, so a click
@@ -2754,6 +2740,11 @@ export default function Home() {
   // a `policies` row, so nothing there ever changes).
   const openPivotModal = () => setIsPivotModalOpen(true);
   const openReviewModal = () => setIsReviewModalOpen(true);
+  const openIpsApptModal = () => setIsIpsApptModalOpen(true);
+  const handleIpsApptSuccess = (message: string) => {
+    showToast(message);
+    setIsIpsApptModalOpen(false);
+  };
   const handlePivotReviewSuccess = (message: string) => {
     if (!profile) return;
     showToast(message);
@@ -3395,7 +3386,7 @@ export default function Home() {
     // list the rest of the team is compared against.
     const allMemberRows = team.map(member => {
       let wTouches = 0, wQuotes = 0, wBoundApps = 0, prevTouches = 0, prevQuotes = 0, prevBoundApps = 0, pAndCPremium = 0, lAndHPremium = 0;
-      let wContacts = 0, wPivots = 0, prevContacts = 0, prevPivots = 0;
+      let wContacts = 0, wPivots = 0, prevContacts = 0, prevPivots = 0, wReviews = 0, prevReviews = 0;
       let quotesByLine = { Auto: 0, Fire: 0, Life: 0, Health: 0, Commercial: 0 };
       let boundByLine = { Auto: 0, Fire: 0, Life: 0, Health: 0, Commercial: 0 };
 
@@ -3409,11 +3400,13 @@ export default function Home() {
           if (act.activity_type === 'quote' || act.activity_type === 'complex_res') wQuotes++;
           if (act.activity_type === 'contact') wContacts++;
           if (act.activity_type === 'pivot') wPivots++;
+          if (isReviewAsk(act)) wReviews++;
         } else if (logDate >= startOfPrevWeek && logDate <= endOfPrevWeek) {
           if (act.activity_type === 'touchpoint' || act.activity_type === 'inbound_call') prevTouches++;
           if (act.activity_type === 'quote' || act.activity_type === 'complex_res') prevQuotes++;
           if (act.activity_type === 'contact') prevContacts++;
           if (act.activity_type === 'pivot') prevPivots++;
+          if (isReviewAsk(act)) prevReviews++;
         }
       });
 
@@ -3440,7 +3433,7 @@ export default function Home() {
         }
       });
 
-      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine, boundByLine, wContacts, wPivots, prevContacts, prevPivots };
+      return { ...member, wTouches, wQuotes, wBoundApps, prevTouches, prevQuotes, prevBoundApps, pAndCPremium, lAndHPremium, quotesByLine, boundByLine, wContacts, wPivots, prevContacts, prevPivots, wReviews, prevReviews };
     });
 
     const leaderboard = allMemberRows.filter(row => !isOwnerLevelRole(row.role));
@@ -4241,7 +4234,7 @@ export default function Home() {
           reqQuotes={personalWhatIf.reqQuotes} 
           reqApps={personalWhatIf.reqApps} 
           whatIfLoading={personalWhatIf.isLoading} 
-          logTouchpoint={logTouchpoint} logInboundCall={logInboundCall} logContact={logContact} openLogModal={openLogModal} openBackdateModal={openBackdateModal} openPivotModal={openPivotModal} openReviewModal={openReviewModal} 
+          logTouchpoint={logTouchpoint} logInboundCall={logInboundCall} logContact={logContact} openLogModal={openLogModal} openBackdateModal={openBackdateModal} openPivotModal={openPivotModal} openReviewModal={openReviewModal} openIpsApptModal={ipsLicensing.enabled ? openIpsApptModal : undefined} 
           fetchDashboardData={(pId: any, aId: any) => fetchDashboardData(pId, aId, agencySettings)} 
           fetchPipeline={fetchPipeline} updatePolicyStatus={updatePolicyStatus} 
           selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} 
@@ -4274,9 +4267,9 @@ export default function Home() {
           initialOfficeId={globalOfficeFilter} showToast={showToast} agencySettings={agencySettings}
         />}
 
-        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} officeId={commissionOfficeId} officeLabel={commissionOfficeLabel} offices={offices} />}
+        {activeTab === 'commission' && <CommissionTab profile={profile} stats={stats} commissionData={commissionData} manualBonuses={manualBonuses} addManualBonus={addManualBonus} deleteManualBonus={deleteManualBonus} commissionMonth={commissionMonth} setCommissionMonth={setCommissionMonth} team={team} selectedProducer={selectedProducer} setSelectedProducer={setSelectedProducer} teamCommissions={teamCommissions} commissionPolicies={plCommissionPolicies} agencySettings={agencySettings} officeId={commissionOfficeId} officeLabel={commissionOfficeLabel} offices={offices} updatePolicyStatus={updatePolicyStatus} canManagePolicies={canManageAgencyRows(profile, agencySettings)} />}
         
-        {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} offices={offices} agencySettings={agencySettings} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
+        {activeTab === 'ledger' && !isBookkeeper && <LedgerTab profile={profile} team={team} offices={offices} agencySettings={agencySettings} ledgerOfficeId={selectedOffice !== 'all' ? selectedOffice : globalOfficeFilter} showToast={showToast} ledgerActivities={ledgerActivities} ledgerPolicies={ledgerPolicies} ledgerDateFilter={ledgerDateFilter} setLedgerDateFilter={setLedgerDateFilter} ledgerCustomStart={ledgerCustomStart} setLedgerCustomStart={setLedgerCustomStart} ledgerCustomEnd={ledgerCustomEnd} setLedgerCustomEnd={setLedgerCustomEnd} ledgerProducerFilter={ledgerProducerFilter} setLedgerProducerFilter={setLedgerProducerFilter} ledgerLoading={ledgerLoading} fetchLedgerData={fetchLedgerData} deleteActivity={deleteActivity} deletePolicy={deletePolicy} deleteActivitiesBulk={deleteActivitiesBulk} deletePoliciesBulk={deletePoliciesBulk} updateLedgerActivity={updateLedgerActivity} updateLedgerPolicy={updateLedgerPolicy} />}
 
         {activeTab === 'reports' && canViewReports && !isBookkeeper && <ReportsTab team={team} profile={profile} agencySettings={agencySettings} officeFilter={globalOfficeFilter} officeLabel={globalOfficeLabel} />}
 
@@ -4380,6 +4373,18 @@ export default function Home() {
           profile={profile}
           onClose={() => setIsReviewModalOpen(false)}
           onSuccess={handlePivotReviewSuccess}
+          onError={(msg) => showToast(msg, 'error')}
+        />
+      )}
+
+      {isIpsApptModalOpen && profile && ipsLicensing.enabled && (
+        <ScheduledIpsApptModal
+          isOpen={isIpsApptModalOpen}
+          profile={profile}
+          creditOptions={ipsApptCreditOptions}
+          activeOfficeId={selectedOffice !== 'all' ? selectedOffice : globalOfficeFilter}
+          onClose={() => setIsIpsApptModalOpen(false)}
+          onSuccess={handleIpsApptSuccess}
           onError={(msg) => showToast(msg, 'error')}
         />
       )}

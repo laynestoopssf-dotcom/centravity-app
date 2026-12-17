@@ -43,6 +43,7 @@ export const LogActivityModal = dynamic(() => import("./LogActivityModal"), { lo
 export const BindCommissionPopup = dynamic(() => import("./BindCommissionPopup"), { loading: NoFallback });
 export const PivotModal = dynamic(() => import("./PivotReviewModals").then((m) => m.PivotModal), { loading: NoFallback });
 export const AskForReviewModal = dynamic(() => import("./PivotReviewModals").then((m) => m.AskForReviewModal), { loading: NoFallback });
+export const ScheduledIpsApptModal = dynamic(() => import("./ScheduledIpsApptModal"), { loading: NoFallback });
 
 // Warm the chunks after boot so the first click on a tab or "Log" is instant. Most-used first;
 // each import() is cached by the bundler, so repeated calls are free.

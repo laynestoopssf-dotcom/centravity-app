@@ -6,6 +6,9 @@ import FormattedNumberInput from "./ui/FormattedNumberInput";
 import InfoTooltip from "./ui/InfoTooltip";
 import LogIpsAccountModal, { type IpsRepOption } from "./ips/LogIpsAccountModal";
 import IpsCompFields, { toNullableRate, type IpsCompDraft } from "./ips/IpsCompFields";
+import ScheduledIpsAppointmentsTile from "./ips/ScheduledIpsAppointmentsTile";
+import type { LeaderboardSettings } from "../utils/gameplanMath";
+import type { PeerAgencySettings } from "../utils/peerLogging";
 import { addIpsDeposit, deleteIpsAccount, fetchIpsData, setIpsAccountStatus, setIpsMonthlyContribution, updateIpsAccountComp } from "../utils/ipsApi";
 import {
   IPS_COMP_SCHEDULE_LABELS,
@@ -81,7 +84,7 @@ export default function IpsProductionTab({
   team: any[];
   offices: { id: string; name: string }[];
   initialOfficeId?: string;
-  agencySettings: IpsAgencySettings | null;
+  agencySettings: (IpsAgencySettings & LeaderboardSettings & PeerAgencySettings) | null;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
   const [now] = useState(() => new Date());
@@ -276,6 +279,18 @@ export default function IpsProductionTab({
               tooltip={`Active systematic drafts in ${isCurrentYear ? "the current month" : year < currentYear ? `December ${year}` : `January ${year}`}. The carryover preview annualizes it (x12). Already-scheduled ${year + 1} drafts: ${money(kpis.nextYearScheduled)}.`}
             />
           </div>
+
+          {licensing.enabled && (
+            <ScheduledIpsAppointmentsTile
+              profile={profile}
+              members={members}
+              agencySettings={agencySettings}
+              officeFilter={officeFilter}
+              year={year}
+              demo={demo}
+              showToast={showToast}
+            />
+          )}
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
