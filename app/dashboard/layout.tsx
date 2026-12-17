@@ -6,11 +6,13 @@ import { supabase } from "../../utils/supabase";
 import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
 import { resolveIpsLicensing } from "../../utils/ipsCommissionMath";
 import { DashboardShellContext, type DashboardTabId } from "../../components/dashboard/DashboardShellContext";
-import DashboardSidebar, { type DashboardSidebarPermissions } from "../../components/dashboard/DashboardSidebar";
+import DashboardSidebar, { isTabAllowed, type DashboardSidebarPermissions } from "../../components/dashboard/DashboardSidebar";
+import { gameplanAccess, isDashboardTabId, resolveDefaultDashboardTab } from "../../utils/gameplanMath";
 import DashboardTopHeader, { type DashboardShellUser } from "../../components/dashboard/DashboardTopHeader";
 import AiSupportChat from "../../components/dashboard/AiSupportChat";
 import BetaCompleteModal from "../../components/dashboard/BetaCompleteModal";
 import AnnualPlanBanner from "../../components/dashboard/AnnualPlanBanner";
+import DemoModeBanner from "../../components/dashboard/DemoModeBanner";
 import { requestSettingsSection, requestAnnualPlanYear } from "../../utils/settingsDeepLink";
 import { billingGate, type AgencyBetaFields, type BillingGate } from "../../utils/billing";
 import { confirmCheckoutSession } from "../actions/billing";
@@ -59,6 +61,7 @@ const emptyPermissions: DashboardSidebarPermissions = {
   isOwner: false,
   isBookkeeper: false,
   canViewIps: false,
+  gameplan: null,
 };
 
 interface ShellData {
@@ -199,13 +202,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const canViewTeamComm = roleConfig?.permissions?.view_team_comm ?? (isOwnerOrManager || isBookkeeper);
     const canManageSettings = roleConfig?.permissions?.manage_settings ?? isOwnerLevel;
 
+    const permissions: DashboardSidebarPermissions = {
+      canViewAgencyDash,
+      canViewTeamComm,
+      canManageSettings,
+      canViewWeeklyRank: roleConfig?.permissions?.view_weekly_rank ?? canViewAgencyDash,
+      canViewAgencyMtd: roleConfig?.permissions?.view_agency_mtd ?? canViewAgencyDash,
+      canViewLifeModule: roleConfig?.permissions?.view_life_module ?? canViewAgencyDash,
+      canViewReports: roleConfig?.permissions?.view_reports ?? isOwnerOrManager,
+      // Strictly the literal agency owner — no custom_roles override, no
+      // 'admin' inclusion. See DashboardSidebarPermissions.isOwner and
+      // components/AgentDashboardTab.tsx's header comment for why.
+      isOwner: profileRow.role === "owner",
+      isBookkeeper,
+      canViewIps: ipsUnlocked && canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
+      gameplan: gameplanAccess(profileRow.role),
+    };
+
     // Owners land on their Agent Dashboard master command center by default;
     // Bookkeepers land directly on Commissions (the only tab they can see);
-    // everyone else (Team Members, Managers, etc.) lands on the Team
-    // Scoreboard, same as before this tab existed.
+    // Producers land on My Gameplan; everyone else (Managers, Service, etc.)
+    // lands on the Team Scoreboard. A `?tab=` deep link to a tab this user can
+    // open wins over all of them.
     if (!hasSetDefaultTabRef.current) {
       hasSetDefaultTabRef.current = true;
-      setActiveTab(profileRow.role === "owner" ? "agent" : isBookkeeper ? "commission" : "dashboard");
+      const urlTab = new URLSearchParams(window.location.search).get("tab");
+      const allowedUrlTab = isDashboardTabId(urlTab) && isTabAllowed(urlTab, permissions) ? urlTab : null;
+      setActiveTab(resolveDefaultDashboardTab(isBookkeeper ? "bookkeeper" : profileRow.role, allowedUrlTab));
     }
 
     setShellData({
@@ -218,21 +241,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         agencyName: (agencyRow?.name as string) || "",
         avatarUrl: (profileRow as { avatar_url?: string | null }).avatar_url || null,
       },
-      permissions: {
-        canViewAgencyDash,
-        canViewTeamComm,
-        canManageSettings,
-        canViewWeeklyRank: roleConfig?.permissions?.view_weekly_rank ?? canViewAgencyDash,
-        canViewAgencyMtd: roleConfig?.permissions?.view_agency_mtd ?? canViewAgencyDash,
-        canViewLifeModule: roleConfig?.permissions?.view_life_module ?? canViewAgencyDash,
-        canViewReports: roleConfig?.permissions?.view_reports ?? isOwnerOrManager,
-        // Strictly the literal agency owner — no custom_roles override, no
-        // 'admin' inclusion. See DashboardSidebarPermissions.isOwner and
-        // components/AgentDashboardTab.tsx's header comment for why.
-        isOwner: profileRow.role === "owner",
-        isBookkeeper,
-        canViewIps: ipsUnlocked && canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
-      },
+      permissions,
     });
   }, []);
 
@@ -404,6 +413,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className={shell ? "min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col md:flex-row" : "contents"}>
         {shell && <DashboardSidebar permissions={shell.permissions || emptyPermissions} />}
         <div className={shell ? "flex-1 flex flex-col min-w-0" : "contents"}>
+          {shell && <DemoModeBanner />}
           {/* Owner/admin-only (role check lives inside the component) - see AnnualPlanBanner.tsx. */}
           {shell && (
             <AnnualPlanBanner

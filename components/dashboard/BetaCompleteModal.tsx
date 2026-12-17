@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CreditCard, Loader2, LogOut } from "lucide-react";
 import { supabase } from "../../utils/supabase";
+import { signOutOptions } from "../../utils/publicDemoMode";
 import type { BillingGate } from "../../utils/billing";
 import StartTrialPanel from "../billing/StartTrialPanel";
 import Beta1ConvertPanel from "../billing/Beta1ConvertPanel";
@@ -53,7 +54,7 @@ export default function BetaCompleteModal({
   const [error, setError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut(signOutOptions());
     window.location.href = "/";
   };
 

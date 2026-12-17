@@ -491,28 +491,37 @@ export default function LoginPage() {
                 spot opens up for new agencies.
               </p>
             </div>
+          ) : signupOffer !== "waitlist" ? (
+            <div className="space-y-4">
+              <div className="text-center">
+                <h2 className="text-lg font-bold text-white">
+                  {signupOffer === "beta_2" ? "Claim a Beta 2.0 founding spot" : "Bring Centravity to your agency"}
+                </h2>
+                <p className="mt-2 text-sm text-slate-400">
+                  {signupOffer === "beta_2"
+                    ? `Create your owner account now. ${availability?.trial_days || 60}-day free trial, $0 today.`
+                    : "Create your owner account now and set up your agency in minutes."}
+                </p>
+              </div>
+              {availability ? <FoundingOfferCard availability={availability} interval="month" onDark /> : null}
+              <a
+                href="/signup"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-800"
+              >
+                {signupOffer === "beta_2" ? `Start Your ${availability?.trial_days || 60}-Day Free Trial` : "Create Your Agency"}
+              </a>
+              <a href="/demo" className="block text-center text-sm font-medium text-blue-300 transition hover:text-blue-200">
+                Explore the live demo first
+              </a>
+            </div>
           ) : (
             <div>
-              {availability && signupOffer !== "waitlist" ? (
-                <div className="mb-6 space-y-4">
-                  <div className="text-center">
-                    <h2 className="text-lg font-bold text-white">
-                      {signupOffer === "beta_2" ? "Claim a Beta 2.0 founding spot" : "Bring Centravity to your agency"}
-                    </h2>
-                    <p className="mt-2 text-sm text-slate-400">Request your invite and we&apos;ll email your signup link.</p>
-                  </div>
-                  <FoundingOfferCard availability={availability} interval="month" onDark />
-                </div>
-              ) : (
-                <div className="mb-6 text-center">
-                  <h2 className="text-lg font-bold text-white">
-                    Centravity is currently at capacity for new agencies.
-                  </h2>
-                  <p className="mt-2 text-sm text-slate-400">
-                    Join the waitlist and we&apos;ll email you the moment a spot opens up.
-                  </p>
-                </div>
-              )}
+              <div className="mb-6 text-center">
+                <h2 className="text-lg font-bold text-white">Beta 2.0 Cohort Full — Join the Next Cohort Waitlist</h2>
+                <p className="mt-2 text-sm text-slate-400">
+                  Every founding seat is taken. Join the waitlist and we&apos;ll email you the moment the next cohort opens.
+                </p>
+              </div>
 
               {waitlistError && (
                 <div
@@ -617,6 +626,16 @@ export default function LoginPage() {
                 "Sign In"
               )}
             </button>
+            <div className="flex flex-col items-center gap-2 border-t border-slate-700/80 pt-5 text-sm">
+              {signupOffer !== "waitlist" ? (
+                <a href="/signup" className="font-semibold text-blue-300 transition hover:text-blue-200">
+                  New agency? {signupOffer === "beta_2" ? `Start your ${availability?.trial_days || 60}-day free trial` : "Create your account"}
+                </a>
+              ) : null}
+              <a href="/demo" className="font-medium text-slate-300 transition hover:text-white">
+                Explore the live demo (read-only)
+              </a>
+            </div>
           </form>
         )}
       </div>

@@ -9,6 +9,7 @@ import type {
   GenerateObjectionPivotsResult,
   ObjectionStrategy,
 } from "./objectionSandbox.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Action: "Objection Sandbox" (Coaching Suite Feature 5)
@@ -47,6 +48,9 @@ export async function generateObjectionPivots(
     if (authError || !authUser?.user) {
       console.error("[objectionSandbox] failed to authenticate caller", authError);
       return { success: false, error: "Unauthorized: invalid session." };
+    }
+    if (await isPublicDemoViewer(authUser.user)) {
+      return { success: false, error: DEMO_READ_ONLY_MESSAGE };
     }
 
     if (!(await activeMember(authUser.user.id))) {

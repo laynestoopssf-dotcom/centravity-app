@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { Camera, Loader2, Save, KeyRound, User as UserIcon } from "lucide-react";
 import { supabase } from "../utils/supabase";
+import { isPublicDemoMode, notifyDemoBlocked } from "../utils/publicDemoMode";
 import ProfileAvatar from "./ui/ProfileAvatar";
 
 // =============================================================================
@@ -121,6 +122,10 @@ export default function MyProfileTab({
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPublicDemoMode()) {
+      notifyDemoBlocked();
+      return;
+    }
     if (newPassword.length < 6) {
       showToast("Password must be at least 6 characters.", "error");
       return;

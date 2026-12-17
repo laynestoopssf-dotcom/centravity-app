@@ -14,6 +14,7 @@ import {
   rejectedClientPrices,
   type CheckoutOffer,
 } from "../../utils/billingPlans";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Shared Stripe billing core (server-only). Deliberately NOT marked
@@ -104,6 +105,9 @@ export async function resolveBillingContext(
   if (authError || !authUser?.user) {
     console.error("[stripe] failed to authenticate caller", authError);
     return { ok: false, error: "Unauthorized: invalid session." };
+  }
+  if (await isPublicDemoViewer(authUser.user)) {
+    return { ok: false, error: DEMO_READ_ONLY_MESSAGE };
   }
 
   const { data: profile, error: profileError } = await supabaseAdmin

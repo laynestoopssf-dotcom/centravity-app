@@ -4,6 +4,7 @@ import { supabaseAdmin } from "./supabaseAdmin";
 import { isOwnerLevelRole } from "../../utils/roles";
 import { publicError } from "./actionSafety";
 import type { SetTeamMemberPasswordPayload, SetTeamMemberPasswordResult } from "./adminAuth.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Actions: Owner/Admin-triggered account management.
@@ -48,6 +49,9 @@ async function requireOwnerLevelCaller(
   if (authError || !authUser?.user) {
     console.error("[adminAuth] failed to authenticate caller", authError);
     return { ok: false, error: "Unauthorized: invalid session." };
+  }
+  if (await isPublicDemoViewer(authUser.user)) {
+    return { ok: false, error: DEMO_READ_ONLY_MESSAGE };
   }
 
   const { data: profile, error: profileError } = await supabaseAdmin

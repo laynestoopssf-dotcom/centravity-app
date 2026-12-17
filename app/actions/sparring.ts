@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from "./supabaseAdmin";
 import type { SaveSparringSessionPayload, SaveSparringSessionResult } from "./sparring.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 const MAX_SUMMARY_LENGTH = 2000;
 const MAX_TRANSCRIPT_MESSAGES = 200;
@@ -41,6 +42,9 @@ export async function saveSparringSession(
     if (authError || !authUser?.user) {
       console.error("[sparring] failed to authenticate caller", authError);
       return { success: false, error: "Unauthorized: invalid session." };
+    }
+    if (await isPublicDemoViewer(authUser.user)) {
+      return { success: false, error: DEMO_READ_ONLY_MESSAGE };
     }
 
     const { data: profile, error: profileError } = await supabaseAdmin

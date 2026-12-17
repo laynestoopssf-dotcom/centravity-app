@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Building2, LogOut, Loader2 } from "lucide-react";
 import { supabase } from "../../utils/supabase";
+import { signOutOptions } from "../../utils/publicDemoMode";
 import ProfileAvatar from "../ui/ProfileAvatar";
 import ThemeToggle from "../ui/ThemeToggle";
 
@@ -25,7 +26,7 @@ export default function DashboardTopHeader({ user }: { user: DashboardShellUser 
   const handleLogout = async () => {
     setIsSigningOut(true);
     try {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut(signOutOptions());
     } finally {
       // Hard navigation, not next/navigation's router — proxy.ts re-validates
       // sessions from request cookies server-side, and an SPA transition here

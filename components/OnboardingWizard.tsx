@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { supabase } from "../utils/supabase";
+import { signOutOptions } from "../utils/publicDemoMode";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import {
   saveStep1Foundation,
@@ -365,7 +366,7 @@ export default function OnboardingWizard({
             "[OnboardingWizard] stale/invalid session detected during hydration — signing out",
             result.error
           );
-          await supabase.auth.signOut();
+          await supabase.auth.signOut(signOutOptions());
           return;
         }
 

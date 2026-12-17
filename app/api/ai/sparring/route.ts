@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "../../../actions/supabaseAdmin";
 import { activeMember } from "../../../actions/actionSafety";
 import { getGemini, GEMINI_MODEL } from "../geminiClient";
+import { DEMO_READ_ONLY, DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "../../../actions/publicDemo";
 
 // =============================================================================
 // POST /api/ai/sparring — Coaching Suite Feature 3 ("AI Objection Simulator /
@@ -94,6 +95,9 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
     if (authError || !authData?.user) {
       return NextResponse.json({ error: "Unauthorized: invalid session." }, { status: 401 });
+    }
+    if (await isPublicDemoViewer(authData.user)) {
+      return NextResponse.json({ error: DEMO_READ_ONLY_MESSAGE, code: DEMO_READ_ONLY }, { status: 403 });
     }
     if (!(await activeMember(authData.user.id))) {
       return NextResponse.json({ error: "Your account isn't an active member of an agency." }, { status: 403 });

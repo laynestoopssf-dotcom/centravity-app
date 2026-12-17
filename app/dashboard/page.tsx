@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../utils/supabase";
+import { isPublicDemoUser, signOutOptions } from "../../utils/publicDemoMode";
 import { resolveParentLine, isVariableUniversalLife } from "../../utils/productLines";
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { activeTierLabel, calculateCommission, filterCommissionFeed, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
@@ -31,6 +32,8 @@ import {
 } from "lucide-react";
 
 import DashboardTab from '../../components/DashboardTab';
+import GameplanTab from '../../components/gameplan/GameplanTab';
+import { compPlanFetchScope } from '../../utils/gameplanMath';
 import {
   AgentDashboardTab, MyPerformanceTab, CommissionTab, IpsProductionTab, WeeklyRankTab, AgencyOverviewTab, LifeTab, LedgerTab,
   ReportsTab, CoachingTab, SettingsTab, FeedbackTab, TrainingTab, MyProfileTab,
@@ -110,10 +113,12 @@ export default function Home() {
   const [compPlans, setCompPlans] = useState<CompPlan[]>([]);
   // RACE-CONDITION GUARD: `compPlans.length === 0` can't distinguish "still fetching" from "this
   // agency genuinely has zero comp plans configured" - both look identical to every commissionPerApp
-  // consumer below. This flips true once fetchCompPlans() has settled at least once, so the What-If
+  // consumer below. This flips true once the scoped comp_plans read has settled at least once, so the What-If
   // engines (personalWhatIf, agencyOverviewData) can defer their math until it's safe to tell a real
   // "no plan assigned" apart from "haven't loaded yet".
   const [compPlansLoaded, setCompPlansLoaded] = useState(false);
+  const [compPlansReload, setCompPlansReload] = useState(0);
+  const [agencySettingsFailed, setAgencySettingsFailed] = useState(false);
   const [agencyOverviewLoaded, setAgencyOverviewLoaded] = useState(false);
   const [manualBonuses, setManualBonuses] = useState<any[]>([]); 
   
@@ -578,7 +583,6 @@ export default function Home() {
     }
 
     fetchOffices(data.agency_id);
-    fetchCompPlans(data.agency_id);
     fetchAgencySettings(data.agency_id);
     // Pending Invites is an owner/admin-only surface (RLS in
     // scripts/add_agency_invites_table.sql already scopes it that way too) —
@@ -629,16 +633,6 @@ export default function Home() {
       return;
     }
     if (data) setOffices(data);
-  };
-
-  const fetchCompPlans = async (agencyId: string) => {
-    const { data, error } = await supabase.from('comp_plans').select('*').eq('agency_id', agencyId).order('created_at', { ascending: true });
-    console.log('[Settings] fetchCompPlans', { agencyId, error, count: data?.length ?? 0 });
-    if (error) console.error('[Settings] fetchCompPlans failed', error);
-    if (data) setCompPlans(data);
-    // Mark the fetch settled regardless of success/empty/error, so `compPlansLoaded` reliably means
-    // "safe to trust compPlans.length now" instead of spinning forever on a failed request.
-    setCompPlansLoaded(true);
   };
 
   // Office filtering must key off each team member's CURRENT assigned office (team.office_id),
@@ -1082,7 +1076,7 @@ export default function Home() {
         await supabase.from('comp_plans').insert([{ agency_id: profile?.agency_id, name: plan.name, rules: plan.rules }]);
         showToast("New compensation plan created!", "success");
       }
-      if (profile) fetchCompPlans(profile.agency_id);
+      setCompPlansReload(n => n + 1);
     } catch (error: any) {
       console.error(error);
       showToast("Failed to save plan", "error");
@@ -1094,7 +1088,7 @@ export default function Home() {
     try {
       await supabase.from('comp_plans').delete().eq('id', id);
       showToast("Compensation plan deleted.", "success");
-      if (profile) fetchCompPlans(profile.agency_id);
+      setCompPlansReload(n => n + 1);
     } catch (error: any) {
       console.error(error);
       showToast("Failed to delete plan", "error");
@@ -1154,6 +1148,7 @@ export default function Home() {
       // whenever agencySettings is null — that's a silent, misleading "$0-ish" render
       // rather than an obvious failure, so surface it instead of failing quietly.
       showToast('Failed to load agency settings — revenue and AEC numbers may be inaccurate.', 'error');
+      setAgencySettingsFailed(true);
       return;
     }
     if (data) setAgencySettings(data);
@@ -1191,11 +1186,15 @@ export default function Home() {
       return;
     }
     if (data) {
-      setTeam(data);
+      // The public demo login never appears on its own rosters or leaderboards (others can't see it at all).
+      const { data: sessionData } = await supabase.auth.getSession();
+      const viewerId = isPublicDemoUser(sessionData.session?.user) ? sessionData.session?.user.id : null;
+      const members = viewerId ? data.filter((m: any) => m.id !== viewerId) : data;
+      setTeam(members);
       // Refresh the diffing baseline alongside `team` itself every time we get a fresh read from
       // the DB (initial load, or after handleSaveTeamTargets's own post-save refetch below) - see
       // teamBaselineRef's declaration for why this exists.
-      teamBaselineRef.current = data;
+      teamBaselineRef.current = members;
     }
   };
 
@@ -2996,6 +2995,33 @@ export default function Home() {
     });
   }, [activeTab, profile?.agency_id, profile?.role, agencySettingsLoaded]);
 
+  // Teammates' comp plans (tiers, rates) are only ever loaded with team-commission access; everyone else
+  // gets just their own row (RLS comp_plans_select_scoped enforces the same). Waits for agencySettings
+  // because custom_roles can grant or revoke view_team_comm.
+  useEffect(() => {
+    const agencyId = profile?.agency_id;
+    if (!agencyId || (!agencySettingsLoaded && !agencySettingsFailed)) return;
+    const scope = compPlanFetchScope({ canViewTeamComm, compPlanId: profile?.comp_plan_id });
+    let cancelled = false;
+    (async () => {
+      let rows: CompPlan[] | null = [];
+      if (scope.kind !== 'none') {
+        let query = supabase.from('comp_plans').select('*').eq('agency_id', agencyId);
+        if (scope.kind === 'own') query = query.eq('id', scope.planId);
+        const { data, error } = await query.order('created_at', { ascending: true });
+        console.log('[Settings] fetchCompPlans', { agencyId, scope: scope.kind, error, count: data?.length ?? 0 });
+        if (error) console.error('[Settings] fetchCompPlans failed', error);
+        rows = data;
+      }
+      if (cancelled) return;
+      if (rows) setCompPlans(rows);
+      // Settled regardless of success/empty/error, so `compPlansLoaded` reliably means
+      // "safe to trust compPlans.length now" instead of spinning forever on a failed request.
+      setCompPlansLoaded(true);
+    })();
+    return () => { cancelled = true; };
+  }, [profile?.agency_id, profile?.comp_plan_id, canViewTeamComm, agencySettingsLoaded, agencySettingsFailed, compPlansReload]);
+
   // Powers Settings -> Conversion Metrics (see SettingsTab.tsx). Reuses the same
   // agency-wide YTD `agencyPolicies` fetch that feeds Agency MTD (fetchAgencyOverview)
   // instead of issuing a dedicated query - same trade-off as that tab: if an owner has
@@ -3992,7 +4018,7 @@ export default function Home() {
             Try Again
           </button>
           <button
-            onClick={async () => { await supabase.auth.signOut(); }}
+            onClick={async () => { await supabase.auth.signOut(signOutOptions()); }}
             className="px-4 py-2 rounded-lg border border-gray-200 dark:border-slate-800 text-gray-600 dark:text-slate-400 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-slate-800 transition"
           >
             Sign Out
@@ -4224,6 +4250,13 @@ export default function Home() {
           customTargets={scoreboardCustomTargets}
           onSendToSparring={sendNotSoldDealToSparring}
           peerCreditOptions={peerCreditOptions} logForUserId={logForUserId} setLogForUserId={setLogForUserId}
+        />}
+
+        {activeTab === 'gameplan' && !isBookkeeper && profile && <GameplanTab
+          profile={profile} team={team} agencySettings={agencySettings} offices={offices} officeId={globalOfficeFilter}
+          canViewTeamComm={canViewTeamComm} canManageSettings={canManageSettings} excludeVul={ipsLicensing.vulSplit}
+          onSaveTargets={saveProducerGoals} showToast={showToast}
+          onStartSpar={(seed) => { setPendingSparringSeed(seed); setActiveTab('coaching'); }}
         />}
 
         {activeTab === 'agent' && isStrictOwner && <AgentDashboardTab globalOfficeId={globalOfficeFilter} />}

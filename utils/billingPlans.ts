@@ -251,3 +251,20 @@ export function currentOffer(a: Beta2Availability | null): CheckoutOffer | "wait
   if (!a.is_full) return "beta_2";
   return a.overflow_behavior === "retail" ? "retail" : "waitlist";
 }
+
+export type SignupGate =
+  | { mode: "invite" }
+  | { mode: "self_serve"; offer: "beta_2" | "retail" }
+  | { mode: "cohort_full" };
+
+/**
+ * Who may create an owner account at /signup. An approved waitlist invite always may. Without one, self-serve is
+ * open while Beta 2.0 seats remain, once retail is active, or when a full cohort overflows to retail. A full cohort
+ * that overflows to the waitlist closes it. Seats are only ever held at checkout (reserve_beta2_checkout), so this
+ * gate is about the funnel, not the cap.
+ */
+export function signupGate(a: Beta2Availability | null, hasValidInvite: boolean): SignupGate {
+  if (hasValidInvite) return { mode: "invite" };
+  const offer = currentOffer(a);
+  return offer === "waitlist" ? { mode: "cohort_full" } : { mode: "self_serve", offer: offer === "retail" ? "retail" : "beta_2" };
+}

@@ -21,8 +21,10 @@ import {
   UserCircle,
   GraduationCap,
   PiggyBank,
+  Target,
 } from "lucide-react";
 import { useDashboardTab, type DashboardTabId } from "./DashboardShellContext";
+import type { GameplanAccess } from "../../utils/gameplanMath";
 
 export interface DashboardSidebarPermissions {
   canViewAgencyDash: boolean;
@@ -46,6 +48,25 @@ export interface DashboardSidebarPermissions {
   isBookkeeper: boolean;
   // owner/admin or profiles.is_registered_rep (utils/roles.ts canAccessIps) - no custom_roles override.
   canViewIps: boolean;
+  // utils/gameplanMath.ts gameplanAccess: "self" (producer: "My Gameplan", pinned first), "switcher"
+  // (owner/admin/manager: "Gameplan" with the producer switcher), null (no tab).
+  gameplan: GameplanAccess;
+}
+
+/** Whether a `?tab=` deep link may land on this tab - the same gates the nav below applies. */
+export function isTabAllowed(tab: DashboardTabId, p: DashboardSidebarPermissions): boolean {
+  if (p.isBookkeeper) return tab === "commission" || tab === "profile";
+  switch (tab) {
+    case "agent": return p.isOwner;
+    case "gameplan": return p.gameplan !== null;
+    case "ips": return p.canViewIps;
+    case "weekly": return p.canViewWeeklyRank;
+    case "agency": return p.canViewAgencyMtd;
+    case "life": return p.canViewLifeModule;
+    case "reports": return p.canViewReports;
+    case "settings": return p.canManageSettings;
+    default: return true;
+  }
 }
 
 interface NavItem {
@@ -99,9 +120,12 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
     isOwner,
     isBookkeeper,
     canViewIps,
+    gameplan,
   } = permissions;
 
   const primaryItems: NavItem[] = [
+    // Producers' daily landing tab, pinned first.
+    { tab: "gameplan", label: "My Gameplan", icon: Target, show: gameplan === "self" && !isBookkeeper },
     {
       tab: "dashboard",
       label: canViewAgencyDash ? "Team Scoreboard" : "My Scoreboard",
@@ -110,6 +134,7 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
       // flags at all - see DashboardSidebarPermissions.isBookkeeper.
       show: !isBookkeeper,
     },
+    { tab: "gameplan", label: "Gameplan", icon: Target, show: gameplan === "switcher" && !isBookkeeper },
     // Directly under the Scoreboard and above Commissions. Absent entirely (not just disabled) without IPS access.
     { tab: "ips", label: "IPS Production", icon: PiggyBank, show: canViewIps && !isBookkeeper },
     {

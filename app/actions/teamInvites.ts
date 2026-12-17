@@ -14,6 +14,7 @@ import type {
   AcceptTeamInviteResult,
   TeamInviteRole,
 } from "./teamInvites.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Actions: Team Member Invite system.
@@ -67,6 +68,9 @@ async function requireOwnerLevelCaller(
   if (authError || !authUser?.user) {
     console.error("[teamInvites] failed to authenticate caller", authError);
     return { ok: false, error: "Unauthorized: invalid session." };
+  }
+  if (await isPublicDemoViewer(authUser.user)) {
+    return { ok: false, error: DEMO_READ_ONLY_MESSAGE };
   }
 
   const { data: profile, error: profileError } = await supabaseAdmin

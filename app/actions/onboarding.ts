@@ -23,6 +23,7 @@ import type {
   TeamMemberRole,
   YtdMatrixFields,
 } from "./onboarding.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Actions: Agency Onboarding ("save-as-you-go")
@@ -165,6 +166,9 @@ async function authenticateCaller(
   if (error || !authUser?.user) {
     console.error("[onboarding] failed to authenticate caller", error);
     return { ok: false, error: "Unauthorized: invalid session." };
+  }
+  if (await isPublicDemoViewer(authUser.user)) {
+    return { ok: false, error: DEMO_READ_ONLY_MESSAGE };
   }
 
   return { ok: true, ownerId: authUser.user.id, email: authUser.user.email ?? null };

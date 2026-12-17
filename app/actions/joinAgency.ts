@@ -4,6 +4,7 @@ import { supabaseAdmin, splitName, isMissingColumnError } from "./supabaseAdmin"
 import type { JoinAgencyPayload, JoinAgencyResult } from "./joinAgency.types";
 import { isDemoAgency } from "../../utils/demoAgency";
 import { publicError } from "./actionSafety";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Action: Join Existing Team (invite code)
@@ -41,6 +42,9 @@ export async function joinAgencyWithInviteCode(
     if (authError || !authUser?.user) {
       console.error("[joinAgency] failed to authenticate caller", authError);
       return { success: false, error: "Unauthorized: invalid session." };
+    }
+    if (await isPublicDemoViewer(authUser.user)) {
+      return { success: false, error: DEMO_READ_ONLY_MESSAGE };
     }
 
     const userId = authUser.user.id;

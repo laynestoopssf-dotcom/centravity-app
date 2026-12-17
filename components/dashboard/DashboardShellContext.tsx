@@ -32,6 +32,7 @@ import { createContext, useContext } from "react";
 
 export type DashboardTabId =
   | "dashboard"
+  | "gameplan"
   | "agent"
   | "ips"
   | "performance"

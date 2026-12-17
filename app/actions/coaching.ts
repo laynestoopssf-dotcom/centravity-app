@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { activeMember, clampText } from "./actionSafety";
 import type { CoachingInsightPayload, CoachingInsightResult } from "./coaching.types";
+import { DEMO_READ_ONLY_MESSAGE, isPublicDemoViewer } from "./publicDemo";
 
 // =============================================================================
 // Server Action: Generate Coaching Insight ("Smart Manager AI")
@@ -132,6 +133,9 @@ export async function generateCoachingInsight(
     if (authError || !authUser?.user) {
       console.error("[coaching] failed to authenticate caller", authError);
       return { success: false, error: "Unauthorized: invalid session." };
+    }
+    if (await isPublicDemoViewer(authUser.user)) {
+      return { success: false, error: DEMO_READ_ONLY_MESSAGE };
     }
 
     if (!(await activeMember(authUser.user.id))) {
