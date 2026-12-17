@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, CalendarClock, DollarSign, Loader2, PiggyBank, Plus, Repeat, Trash2, TrendingUp, Users, Wallet, X } from "lucide-react";
 import FormattedNumberInput from "./ui/FormattedNumberInput";
 import InfoTooltip from "./ui/InfoTooltip";
@@ -36,6 +36,7 @@ import {
 } from "../utils/ipsMath";
 import { isOwnerLevelRole } from "../utils/roles";
 import { formatDollars, formatNumber } from "../utils/formatNumber";
+import { isPublicDemoMode, rosterWithViewer, subscribePublicDemoMode } from "../utils/publicDemoMode";
 
 // =============================================================================
 // IPS Production - investment New Money (lump sums + monthly systematic drafts) for Registered Reps.
@@ -124,11 +125,8 @@ export default function IpsProductionTab({
   const officeNameById = useMemo(() => new Map(offices.map((o) => [o.id, o.name])), [offices]);
 
   // Creditable reps (mirrors ips_accounts_enforce_comp_rules): the Owner and active, non-bookkeeper Registered Reps.
-  const members = useMemo(() => {
-    const list = [...(team || [])];
-    if (profile && !list.some((m: any) => m.id === profile.id)) list.push(profile);
-    return list;
-  }, [team, profile]);
+  const demo = useSyncExternalStore(subscribePublicDemoMode, isPublicDemoMode, () => false);
+  const members = useMemo(() => rosterWithViewer<any>(team, profile, demo), [team, profile, demo]);
   const reps: IpsRepOption[] = useMemo(
     () =>
       members

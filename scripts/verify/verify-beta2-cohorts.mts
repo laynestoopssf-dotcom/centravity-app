@@ -363,6 +363,7 @@ const rpcCalls: string[] = [];
   },
 };
 const stripeCalls: { create: any[]; expire: string[]; customers: number } = { create: [], expire: [], customers: 0 };
+const portalCalls: string[] = [];
 let stripeFails = false;
 const subscriptions = new Map<string, any>();
 (globalThis as any).__stripe = {
@@ -373,7 +374,7 @@ const subscriptions = new Map<string, any>();
     retrieve: async (id: string) => ({ id, metadata: { agency_id: NEW[23] }, subscription: "sub_confirm" }),
   } },
   subscriptions: { retrieve: async (id: string) => subscriptions.get(id) },
-  billingPortal: { sessions: { create: async (p: any) => ({ url: `https://billing.stripe.test/${p.customer}` }) } },
+  billingPortal: { sessions: { create: async (p: any) => { portalCalls.push(p.customer); return { url: `https://billing.stripe.test/${p.customer}` }; } } },
 };
 const sa = await import(`${APP}/app/actions/stripeAdmin.ts`);
 const ORIGINS = ["https://app.centravity.test"];
@@ -464,8 +465,47 @@ const ctx = await sa.resolveBillingContext(owner(NEW[23]));
 eq(await sa.confirmAgencyCheckout(ctx, "cs_confirm_1"), "trialing", "return leg confirms the caller's own session immediately");
 eq(await sa.confirmAgencyCheckout(await sa.resolveBillingContext(owner(NEW[22])), "cs_confirm_1"), null, "another agency's session id is refused");
 eq(await sa.confirmAgencyCheckout(ctx, "javascript:alert(1)"), null, "malformed session ids are refused");
-eq([await sa.createPortalSession(ctx, "https://app.centravity.test/dashboard"), await sa.createPortalSession(await sa.resolveBillingContext(owner(NEW[21])), "https://app.centravity.test/dashboard")],
-  ["https://billing.stripe.test/cus_1", null], "Manage Billing opens the portal for the agency's own customer; none without one");
+const RET = "https://app.centravity.test/dashboard";
+eq([await sa.createPortalSession(ctx, RET), await sa.createPortalSession(await sa.resolveBillingContext(owner(NEW[21])), RET)],
+  [{ ok: true, url: "https://billing.stripe.test/cus_1" }, { ok: false, status: 400, code: "NO_STRIPE_CUSTOMER", error: "No billing account yet. Use Set Up Billing to start your subscription." }],
+  "Manage Billing opens the portal for the agency's own customer; a clean 400 NO_STRIPE_CUSTOMER without one");
+
+console.log("\nBilling CTA by agency state (Settings -> Billing)");
+eq([plans.isStripeCustomerId("cus_PqR123abcXYZ"), plans.isStripeCustomerId("jjjk"), plans.isStripeCustomerId(""), plans.isStripeCustomerId(null), plans.isStripeCustomerId(" cus_1 ")], [true, false, false, false, true], "only a real cus_ id counts as a Stripe customer (Stoops' 4-character placeholder does not)");
+eq([
+  plans.billingCta({ cohort_tier: "internal", subscription_status: null, stripe_customer_id: "jjjk" }),
+  plans.billingCta({ cohort_tier: "internal", subscription_status: "active", stripe_customer_id: "cus_PqR123abcXYZ" }),
+  plans.billingCta({ cohort_tier: "vip_comp", subscription_status: "active", stripe_customer_id: null }),
+], ["exempt", "exempt", "exempt"], "Internal / VIP comp: no billing button at all (the managed-by-Centravity banner covers it)");
+eq([
+  plans.billingCta({ cohort_tier: "beta_1", subscription_status: "active", stripe_customer_id: "cus_PqR123abcXYZ" }),
+  plans.billingCta({ cohort_tier: "beta_2", subscription_status: "trialing", stripe_customer_id: "cus_PqR123abcXYZ" }),
+  plans.billingCta({ cohort_tier: "retail", subscription_status: "canceled", stripe_customer_id: "cus_PqR123abcXYZ" }),
+], ["portal", "portal", "portal"], "beta_1 / beta_2 / retail with a cus_ id: Manage Billing opens the Customer Portal");
+eq([
+  plans.billingCta({ cohort_tier: "beta_1", subscription_status: null, stripe_customer_id: null }),
+  plans.billingCta({ cohort_tier: "beta_2", subscription_status: "canceled", stripe_customer_id: "" }),
+  plans.billingCta({ cohort_tier: "retail", subscription_status: null, stripe_customer_id: "jjjk" }),
+  plans.billingCta(null),
+], ["checkout", "checkout", "checkout", "checkout"], "no Stripe customer and no live subscription: Set Up Billing starts Checkout");
+eq(plans.billingCta({ cohort_tier: "beta_2", subscription_status: "active", stripe_customer_id: null }), "support", "a live subscription with no customer id never opens Checkout (no duplicate subscription)");
+const portalBefore = portalCalls.length;
+eq([
+  await sa.createPortalSession({ ...ctx, cohortTier: "internal", stripeCustomerId: "jjjk" }, RET),
+  await sa.createPortalSession({ ...ctx, cohortTier: "beta_1", stripeCustomerId: "jjjk" }, RET),
+  await sa.createPortalSession({ ...ctx, cohortTier: "internal", stripeCustomerId: "cus_PqR123abcXYZ" }, RET),
+].map((r: any) => [r.ok, r.status, r.code]), [[false, 400, "BILLING_EXEMPT"], [false, 400, "NO_STRIPE_CUSTOMER"], [false, 400, "BILLING_EXEMPT"]], "the portal action answers 400 for exempt plans and placeholder customer ids");
+eq(portalCalls.length - portalBefore, 0, "...without ever calling Stripe's billingPortal.sessions.create");
+eq((await sa.createPortalSession({ ...ctx, cohortTier: "beta_1", stripeCustomerId: " cus_PqR123abcXYZ " }, RET) as any).url, "https://billing.stripe.test/cus_PqR123abcXYZ", "a beta_1 agency with a real customer opens its own portal");
+const customersBefore = stripeCalls.customers;
+eq([await sa.ensureStripeCustomer({ agencyId: "00000000-0000-0000-0000-00000000dead", agencyName: "X", email: null, existingCustomerId: "jjjk" }), stripeCalls.customers - customersBefore], [`cus_${customersBefore + 1}`, 1], "Checkout never reuses a placeholder customer id - it mints a real one");
+const settingsSrc = fs.readFileSync(`${APP}/components/SettingsTab.tsx`, "utf8");
+ok(/const cta = billingCta\(agencySettings\)/.test(settingsSrc)
+  && /cta === 'portal' && <ManageBillingButton/.test(settingsSrc)
+  && /cta === 'checkout' && <SetUpBillingButton/.test(settingsSrc)
+  && /\{cta === 'exempt' && \(/.test(settingsSrc)
+  && (settingsSrc.match(/<ManageBillingButton/g) || []).length === 1, "Settings -> Billing renders Manage Billing only for portal, Set Up Billing only for checkout, the banner only for exempt");
+ok(/onAgencyTierChanged\?\.\(agencyId, tier\)/.test(fs.readFileSync(`${APP}/components/settings/CohortControlCard.tsx`, "utf8")) && /onAgencyTierChanged=\{/.test(settingsSrc), "re-tiering your own agency refreshes the Billing view (no stale Internal label)");
 
 console.log("\nBeta 1.0 self-checkout ($50/mo, beta_1 owners only)");
 const B1 = LEGACY[2];

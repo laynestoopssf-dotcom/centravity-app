@@ -5,10 +5,10 @@ import { CalendarRange, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../utils/supabase";
 import { makeParentLineResolver, type CompPlanRules } from "../../utils/commissionMath";
 import { isVariableUniversalLife } from "../../utils/productLines";
-import { rankLineColumns } from "../../utils/teamPremiumRank";
-import { isPublicDemoMode, notifyDemoBlocked, subscribePublicDemoMode } from "../../utils/publicDemoMode";
+import { isPublicDemoMode, notifyDemoBlocked, rosterWithViewer, subscribePublicDemoMode } from "../../utils/publicDemoMode";
 import {
-  buildContribution,
+  GAMEPLAN_LINES,
+  buildFloorStandings,
   buildGameplanCommission,
   buildGameplanGoals,
   buildPackLeaderboard,
@@ -43,11 +43,11 @@ import {
 
 type GameplanAgencySettings = AgencyGoalSettings & NonNullable<LeaderboardSettings> & { custom_product_lines?: { name?: string; parent?: string }[] | null };
 import GameplanSwitcher from "./GameplanSwitcher";
-import PaceOverview from "./PaceOverview";
-import CommissionVoucherCard from "./CommissionVoucherCard";
-import FocusToday from "./FocusToday";
-import LineGoals from "./LineGoals";
-import OfficePanel from "./OfficePanel";
+import KpiRibbon from "./KpiRibbon";
+import ActivityFunnel, { type FunnelRow } from "./ActivityFunnel";
+import ProductLinePacing from "./ProductLinePacing";
+import TodaysPlaybook from "./TodaysPlaybook";
+import FloorStandings from "./FloorStandings";
 import CustomizeTargetsModal from "./CustomizeTargetsModal";
 import { MUTED } from "./gameplanUi";
 
@@ -107,14 +107,11 @@ export default function GameplanTab({
 
   const monthStart = useMemo(() => monthStartOf(monthKey), [monthKey]);
   const getParentLine = useMemo(() => makeParentLineResolver(agencySettings?.custom_product_lines), [agencySettings?.custom_product_lines]);
-  const lines = useMemo(() => rankLineColumns(agencySettings?.custom_product_lines), [agencySettings?.custom_product_lines]);
+  const lines = useMemo(() => [...GAMEPLAN_LINES], []);
   const workdaysPerWeek = sanitizeWorkdaysPerWeek(agencySettings?.production_days_per_week);
   const pace = useMemo(() => workdayPace(monthKey, new Date(), workdaysPerWeek), [monthKey, workdaysPerWeek]);
 
-  const roster: (GameplanMember & TargetProfile)[] = useMemo(() => {
-    const rows = [...(team || [])];
-    return profile && !rows.some((m) => m.id === profile.id) ? [...rows, profile] : rows;
-  }, [team, profile]);
+  const roster: (GameplanMember & TargetProfile)[] = useMemo(() => rosterWithViewer(team, profile, demo), [team, profile, demo]);
 
   // Agency production for the month (Pack Leaderboard, Office Contribution, switcher, the producer's own goals).
   // Same read Summit Pack already makes for every role; a bind can trail its quote, so the logged_at net is wide.
@@ -228,7 +225,7 @@ export default function GameplanTab({
     () => buildGameplanGoals({ targets, production: mine, activity: { touches: sd?.touches ?? 0, quotes: sd?.quotes ?? 0 }, lines, pace }),
     [targets, mine, sd?.touches, sd?.quotes, lines, pace]
   );
-  const { funnel, lineBars } = goals;
+  const { funnel, lineBars, lineRows } = goals;
 
   const commission = useMemo(() => {
     if (!sd || !showCommission || !subjectId) return null;
@@ -243,14 +240,11 @@ export default function GameplanTab({
     });
   }, [sd, showCommission, subjectId, monthStart, getParentLine]);
 
-  const viewer = { id: viewerId, role: profile?.role };
   const leaderboard = useMemo(
     () => buildPackLeaderboard({ team: roster, production: officeProduction, viewer: { id: viewerId, role: profile?.role }, focusId: subjectId ?? "", settings: agencySettings ?? {}, officeId }),
     [roster, officeProduction, viewerId, profile?.role, subjectId, agencySettings, officeId]
   );
-  const contributionArgs = { team: roster, production: officeProduction, viewer, focusId: subjectId ?? "", settings: agencySettings ?? {}, lines };
-  const byProducer = buildContribution({ ...contributionArgs, mode: "producer" });
-  const byLine = buildContribution({ ...contributionArgs, mode: "line" });
+  const standings = useMemo(() => buildFloorStandings({ leaderboard, production: officeProduction }), [leaderboard, officeProduction]);
 
   if (!access) return null;
 
@@ -265,10 +259,10 @@ export default function GameplanTab({
   const premiumNote = funnel.premium
     ? `${formatMoney(funnel.premium.current)} of ${formatMoney(funnel.premium.target)} premium (${Math.round(funnel.premium.pct)}%)`
     : `${formatMoney(premiumCurrent)} premium bound • no premium target`;
-  const paceRows = [
-    { key: "touches", label: "Activities (Outbound)", unit: "count" as const, current: sd?.touches ?? 0, bar: funnel.touches },
-    { key: "quotes", label: "Quotes", unit: "count" as const, current: sd?.quotes ?? 0, bar: funnel.quotes },
-    { key: "apps", label: "Bound Production", unit: "count" as const, current: mine?.apps ?? 0, bar: funnel.apps, sub: premiumNote },
+  const funnelRows: FunnelRow[] = [
+    { key: "touches", label: "Outbound Activity", unit: "count", current: sd?.touches ?? 0, bar: funnel.touches },
+    { key: "quotes", label: "Quotes Logged", unit: "count", current: sd?.quotes ?? 0, bar: funnel.quotes },
+    { key: "apps", label: "Bound Production", unit: "count", current: mine?.apps ?? 0, bar: funnel.apps, sub: premiumNote },
   ];
   const officeLabel = officeId === "all" ? "All Locations" : offices?.find((o) => o.id === officeId)?.name || "Selected Location";
   const monthLabel = monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -335,26 +329,35 @@ export default function GameplanTab({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
-            <PaceOverview overall={overall} rows={paceRows} pace={pace} subjectLabel={subjectLabel} />
-            <CommissionVoucherCard commission={commission} loading={!sd} restricted={!showCommission} possessive={possessive} monthLabel={monthLabel} />
-          </div>
-
-          <FocusToday
-            summary={summary}
-            gate={commission?.gate ?? null}
-            gateHidden={!showCommission || !commission}
-            catchUp={catchUp}
-            win={win}
-            conversion={conversion}
+          <KpiRibbon
+            overall={overall}
+            pace={pace}
+            commission={commission}
+            loading={!sd}
+            restricted={!showCommission}
             possessive={possessive}
-            workdays={pace.catchUpWorkdays}
-            onSpar={startSpar}
+            monthLabel={monthLabel}
           />
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <LineGoals bars={lineBars} mix={goals.lineMix} hasLines={lines.length > 0} workdays={pace.catchUpWorkdays} />
-            <OfficePanel byProducer={byProducer} byLine={byLine} leaderboard={leaderboard} officeLabel={officeLabel} />
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-6 items-start">
+            <div className="space-y-6 min-w-0">
+              <ActivityFunnel rows={funnelRows} pace={pace} conversion={conversion} />
+              <ProductLinePacing rows={lineRows} pace={pace} />
+            </div>
+            <div className="space-y-6 min-w-0">
+              <TodaysPlaybook
+                summary={summary}
+                gate={commission?.gate ?? null}
+                gateHidden={!showCommission || !commission}
+                catchUp={catchUp}
+                win={win}
+                conversion={conversion}
+                possessive={possessive}
+                workdays={pace.catchUpWorkdays}
+                onSpar={startSpar}
+              />
+              <FloorStandings standings={standings} officeLabel={officeLabel} />
+            </div>
           </div>
         </>
       )}

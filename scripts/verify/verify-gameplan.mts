@@ -1,8 +1,9 @@
 // My Gameplan (verify:phase14): workday pace (mid-month, past month, last day, weekend month-end, future
 // month - never NaN / Infinity), goal status bands, smart goal resolution (explicit targets, comp-plan
 // gates, agency share, starter fallback) and Customize Targets overrides, exact reconciliation of the
-// Commission Voucher with calculateCommission (Earned, 90-Day Pending, unlock / tier upside, momentum),
-// Pack Leaderboard / Office Contribution privacy (Stealth Mode, owner_visible_on_leaderboards), role
+// Comp & Tier Potential tiles with calculateCommission (Issued Pay, 90-Day Pending Hopper, Uncaptured Tier
+// Bonus, momentum), the 60/40 P&C split, all five Product Line Pacing rows (Commercial / Health Bonus /
+// Uncapped), Floor Standings & Office Share privacy (Stealth Mode, owner_visible_on_leaderboards), role
 // isolation (a producer only ever resolves to their own Gameplan and commission math) and the public demo
 // viewer (switcher across the demo producers, target edits blocked read-only), and comp plan scoping (the
 // dashboard payload and RLS comp_plans_select_scoped: teammates' plans only with team-commission access).
@@ -100,7 +101,7 @@ const summary = gp.focusSummary([
   gp.buildGoalBar({ key: "c", label: "C", unit: "count", current: 4, target: 10, source: "custom" }, mid),
   gp.buildGoalBar({ key: "d", label: "D", unit: "count", current: 1, target: 10, source: "custom" }, mid),
 ]);
-eq(summary, { onTrack: 2, total: 4, needPush: 2, closeToAchieving: 1 }, "Focus subhead counts: on track, need a push, close to achieving");
+eq(summary, { onTrack: 2, total: 4, needPush: 2, closeToAchieving: 1 }, "Playbook subhead counts: paced targets on track (plus the internal behind / near-done tallies)");
 const goals = [
   gp.buildGoalBar({ key: "c", label: "Quotes", unit: "count", current: 40, target: 100, source: "custom" }, mid),
   gp.buildGoalBar({ key: "p", label: "Premium", unit: "currency", current: 5000, target: 34000, source: "custom" }, mid),
@@ -149,7 +150,7 @@ const custom = resolve(CUSTOM, { rules: { thresholds: { required_apps_to_unlock:
 eq([custom.apps, custom.premium, custom.quotes, custom.touches, custom.lines.Life], [
   { value: 30, source: "custom" }, { value: 40000, source: "custom" }, { value: 276, source: "custom" }, { value: 1380, source: "custom" }, { value: 2, source: "custom" },
 ], "explicit per-producer targets win over every fallback (incl. a higher comp-plan gate)");
-eq(Object.keys(custom.lines), ["Life"], "manual targets: only the saved Life goal becomes a line quota");
+eq(Object.fromEntries(Object.entries(custom.lines).map(([k, v]: any) => [k, [v.value, v.source]])), { Life: [2, "custom"], Auto: [17, "pc_split"], Fire: [11, "pc_split"] }, "manual targets: saved Life plus the 60/40 P&C split of Total Apps - Life (30 - 2 = 28 -> 17 / 11); no Commercial / Health quota");
 
 console.log("\n[4] Customize Targets overrides");
 const draft = gp.draftFromTargets(share, 23);
@@ -164,7 +165,7 @@ const migrations = fs.readdirSync(`${APP}/supabase/migrations`);
 ok(!migrations.some((f) => /gameplan/i.test(f)), "no new migration: targets persist in the existing profiles columns");
 
 // ---------------------------------------------------------------------------------------------------
-console.log("\n[5] Commission Voucher reconciles with calculateCommission");
+console.log("\n[5] Comp & Tier Potential reconciles with calculateCommission");
 const ASOF = new Date(2026, 11, 17, 15, 0, 0);
 const DEC = new Date(2026, 11, 1);
 const RULES = {
@@ -197,7 +198,7 @@ const otherOnly = gp.buildGameplanCommission({ policies: ROWS.filter((p) => p.us
 eq([otherOnly.earned, otherOnly.pending, otherOnly.changes.length], [0, 0, 0], "a teammate's rows contribute nothing to this producer's voucher");
 
 eq(voucher.gate && { kind: voucher.gate.kind, needs: voucher.gate.needs, upside: r2(voucher.gate.upside), label: voucher.gate.label }, { kind: "tier", needs: [{ metric: "pnc_premium", needed: 1500 }], upside: 70, label: "Tier 2 of 2" }, "next tier: $1,500 more Auto/Fire premium bumps P&C +2% retroactively on 3,500 issued (+$70)");
-eq(gp.formatGateCopy(voucher.gate!, "Ava's"), "$1,500 more Auto/Fire premium unlocks Ava's next tier", "Left on the Table copy");
+eq(gp.formatGateCopy(voucher.gate!, "Ava's"), "$1,500 more Auto/Fire premium unlocks Ava's next tier", "Uncaptured Tier Bonus copy");
 const tierEngine = math.calculateCommission({ policies: [...math.filterCommissionFeed(ROWS, DEC, ASOF), pol(PID, "issued", "Auto", 1500, iso(2026, 11, 17, 9))], commissionMonth: DEC, userId: PID, rules: RULES, manualBonusTotal: 150, getParentLine, asOf: ASOF });
 eq(r2(tierEngine.issuedComm - engine.issuedComm - 1500 * 0.12), 70, "upside matches calculateCommission once the tier is actually crossed (minus the new policy's own payout)");
 
@@ -217,9 +218,9 @@ const quiet = gp.buildGameplanCommission({ policies: ROWS, monthStart: DEC, user
 eq([quiet.momentum.window, quiet.momentum.label, r2(quiet.momentum.amount)], ["week", "last 7 days", 150], "yesterday was $0: falls back to the last 7 days, labeled as such");
 const earlyMonth = gp.buildGameplanCommission({ policies: ROWS, monthStart: DEC, userId: PID, rules: RULES, manualBonusTotal: 0, getParentLine, asOf: new Date(2026, 11, 5, 12) });
 eq([earlyMonth.momentum.window, earlyMonth.momentum.label], ["week", "since Dec 1"], "a 7-day window that crosses the month start is clipped and labeled honestly");
-eq(voucher.changes.map((c: any) => [c.kind, c.productLine, r2(c.commission)]), [["issued", "Fire", 150]], "What Changed: an issued policy is listed once (as issued), not again as bound");
+eq(voucher.changes.map((c: any) => [c.kind, c.productLine, r2(c.commission)]), [["issued", "Fire", 150]], "Recent Policy Activity: an issued policy is listed once (as issued), not again as bound");
 const dec12 = gp.buildGameplanCommission({ policies: ROWS, monthStart: DEC, userId: PID, rules: RULES, manualBonusTotal: 0, getParentLine, asOf: new Date(2026, 11, 12, 12) });
-eq(dec12.changes.map((c: any) => [c.kind, c.productLine, r2(c.commission)]), [["bound", "Life", 600]], "What Changed: a recent bind shows its pending estimate at this month's rates");
+eq(dec12.changes.map((c: any) => [c.kind, c.productLine, r2(c.commission)]), [["bound", "Life", 600]], "Recent Policy Activity: a recent bind shows its pending estimate at this month's rates");
 const pastV = gp.buildGameplanCommission({ policies: ROWS, monthStart: new Date(2026, 10, 1), userId: PID, rules: RULES, manualBonusTotal: 0, getParentLine, asOf: ASOF });
 const pastEngine = math.calculateCommission({ policies: math.filterCommissionFeed(ROWS, new Date(2026, 10, 1), ASOF), commissionMonth: new Date(2026, 10, 1), userId: PID, rules: RULES, manualBonusTotal: 0, getParentLine, asOf: ASOF });
 eq([r2(pastV.earned), r2(pastV.pending)], [r2(pastEngine.earnedTotal), r2(pastEngine.pipelineComm)], "past month (Nov) reconciles too");
@@ -351,9 +352,10 @@ ok(/public_demo_viewer_no_update/.test(demoMig), "the database also rejects demo
 console.log("\n[9] Formatting & OBA-clean labels");
 eq([gp.formatMoney(1850), gp.formatMoney(-12.4), gp.formatCompactMoney(2400), gp.formatCompactMoney(1250000), gp.formatCompactMoney(850)], ["$1,850", "-$12", "$2.4K", "$1.3M", "$850"], "money formats");
 eq(gp.formatGoalValue("count", 2.25), "2.3", "fractional counts render with one decimal");
-const ui = ["GameplanTab", "PaceOverview", "CommissionVoucherCard", "FocusToday", "LineGoals", "OfficePanel", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"].map((f) => src(`components/gameplan/${f}.tsx`)).join("\n");
+const GAMEPLAN_UI = ["GameplanTab", "KpiRibbon", "ActivityFunnel", "ProductLinePacing", "TodaysPlaybook", "FloorStandings", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"];
+const ui = GAMEPLAN_UI.map((f) => src(`components/gameplan/${f}.tsx`)).join("\n");
 ok(!/clock[- ]?in|time ?clock/i.test(ui), "no time-clock / clock-in widgets");
-ok(/lineLabel\(/.test(tab) && /rankLineColumns\(/.test(tab), "line labels come from the agency's configured parent lines");
+ok(/lineLabel\(/.test(tab) && /\[\.\.\.GAMEPLAN_LINES\]/.test(tab), "Product Line Pacing always paces the five parent lines (GAMEPLAN_LINES), labeled through lineLabel");
 
 // ---------------------------------------------------------------------------------------------------
 console.log("\n[10] Comp plan scope (dashboard payload + RLS)");
@@ -444,47 +446,47 @@ const expectPlans: [string, string | null, string[], "anon" | "authenticated"][]
 for (const [label, uid, want, role] of expectPlans) eq(await plansAs(role, uid), want, `RLS: ${label}`);
 
 // ---------------------------------------------------------------------------------------------------
-console.log("\n[11] Polish: Fire label, no invented line quotas, trimmed possessives, US office holidays");
-const gpUi = ["GameplanTab", "PaceOverview", "CommissionVoucherCard", "FocusToday", "LineGoals", "OfficePanel", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"].map((f) => src(`components/gameplan/${f}.tsx`)).join("\n");
+console.log("\n[11] Fire label, 60/40 P&C split (no other invented line quotas), trimmed possessives, US office holidays");
+const gpUi = ui;
 ok(!/Property/.test(src("utils/gameplanMath.ts")) && !/Property/.test(gpUi), "no \"Property\" alias left in gameplanMath.ts or components/gameplan/*");
 eq([gp.lineLabel("Fire"), gp.GATE_METRIC_NOUN.pnc_premium.one], ["Fire", "Auto/Fire premium"], "Fire everywhere, incl. the P&C gate noun");
-eq(gp.GOAL_SOURCE_LABEL, { custom: "Custom target", comp_plan: "Comp plan target", agency_share: "Agency share", baseline: "Starter target" }, "source labels");
+eq(gp.GOAL_SOURCE_LABEL, { custom: "Custom target", comp_plan: "Comp plan target", agency_share: "Agency share", baseline: "Starter target", pc_split: "60/40 P&C target" }, "source labels");
 
 const MANUAL_TWO = { monthly_target_bound: 30, monthly_target_premium: 0, daily_target_touchpoints: 0, daily_target_quotes: 0, annual_target_life_apps: 24, is_manual_goals: true };
 const two = resolve(MANUAL_TWO);
 eq([two.manual, two.apps, two.premium, two.quotes, two.touches], [true, { value: 30, source: "custom" }, null, null, null], "manual Total Apps + Life: no premium / quote / activity target is invented");
-eq(two.lines, { Life: { value: 2, source: "custom" } }, "manual Total Apps + Life: zero Auto / Fire / Commercial / Health quotas");
+eq(two.lines, { Life: { value: 2, source: "custom" }, Auto: { value: 17, source: "pc_split" }, Fire: { value: 11, source: "pc_split" } }, "manual Total Apps 30 + Life 2: P&C pool 28 splits 60/40 -> Auto 17 / Fire 11; zero Commercial / Health quotas");
 const prodMix = { apps: 6, premium: 9100, byLine: { Auto: { apps: 3, premium: 4200 }, Fire: { apps: 2, premium: 2400 }, Life: { apps: 1, premium: 2500 } } };
 const twoGoals = gp.buildGameplanGoals({ targets: two, production: prodMix, activity: { touches: 40, quotes: 9 }, lines: LINES, pace: mid });
-eq(twoGoals.lineBars.map((b: any) => [b.label, b.current, b.target, b.source]), [["Life", 1, 2, "custom"]], "Goals by Line: only Life gets a pace bar");
-eq(twoGoals.lineMix, [{ key: "mix:Auto", label: "Auto", apps: 3, premium: 4200 }, { key: "mix:Fire", label: "Fire", apps: 2, premium: 2400 }], "untargeted lines with production show as MTD Production Mix (count + premium)");
-ok(!twoGoals.lineBars.concat(twoGoals.lineMix as any).some((r: any) => /Commercial|Health/.test(r.label)), "empty untargeted Commercial / Health rows are hidden");
-eq(twoGoals.focusGoals.map((g: any) => g.key), ["apps", "line:Life"], "Your Focus Today only sees targeted goals (bound items + Life)");
+eq(twoGoals.lineBars.map((b: any) => [b.label, b.current, b.target, b.source]), [["Auto", 3, 17, "pc_split"], ["Fire", 2, 11, "pc_split"], ["Life", 1, 2, "custom"]], "Product Line Pacing: Auto / Fire (60/40 split) and Life get paced bars");
+eq(twoGoals.lineRows.map((r: any) => [r.line, r.apps, r.premium, !!r.bar, Math.round(r.fillPct)]), [["Auto", 3, 4200, true, 0], ["Fire", 2, 2400, true, 0], ["Commercial", 0, 0, false, 0], ["Life", 1, 2500, true, 0], ["Health", 0, 0, false, 0]], "all five line rows are present; empty untargeted Commercial / Health keep an empty track (never hidden)");
+eq(twoGoals.focusGoals.map((g: any) => g.key), ["apps", "line:Auto", "line:Fire", "line:Life"], "Today's Playbook only sees paced targets (bound items + Auto / Fire / Life), never an uncapped line");
 const twoSummary = gp.focusSummary(twoGoals.focusGoals);
 const twoCatch = gp.catchUpFocus(twoGoals.focusGoals, mid);
 const twoWin = gp.closestWin(twoGoals.focusGoals);
-eq(twoSummary.total, 2, "\"X of Y goals on track\" counts 2 targeted goals, not 9");
-ok(!!twoCatch && ["apps", "line:Life"].includes(twoCatch.goal.key) && (!twoWin || ["apps", "line:Life"].includes(twoWin.key)), "Daily Catch-Up / Closest Win never pick an untargeted line", { catch: twoCatch?.goal.key, win: twoWin?.key });
-eq(gp.overallProgress([twoGoals.funnel.apps, twoGoals.funnel.premium], mid).basis, "items", "overall gauge averages only the production goals that have a target");
+eq(twoSummary.total, 4, "\"X of Y paced targets on track\" counts the 4 paced targets, not 9");
+const PACED = ["apps", "line:Auto", "line:Fire", "line:Life"];
+ok(!!twoCatch && PACED.includes(twoCatch.goal.key) && (!twoWin || PACED.includes(twoWin.key)), "Daily Pace Recovery / Closest Target never pick an uncapped line", { catch: twoCatch?.goal.key, win: twoWin?.key });
+eq(gp.overallProgress([twoGoals.funnel.apps, twoGoals.funnel.premium], mid).basis, "items", "Workday Pace Index averages only the production goals that have a target");
 const noProd = gp.overallProgress([null, null], mid);
-ok(noProd.basis === null && noProd.pct === 0 && allFinite(noProd), "no production target: basis null (the gauge renders its empty state), all finite", noProd);
+ok(noProd.basis === null && noProd.pct === 0 && allFinite(noProd), "no production target: basis null (the Pace Index renders its empty state), all finite", noProd);
 
 const ALEX = { monthly_target_bound: 32, monthly_target_premium: 31500, daily_target_touchpoints: 13, daily_target_quotes: 4, annual_target_life_apps: 25, is_manual_goals: false };
 const alex = resolve(ALEX);
-ok(alex.manual && Object.keys(alex.lines).join() === "Life" && [alex.apps, alex.premium, alex.quotes, alex.touches].every((t: any) => t?.source === "custom"), "saved non-default targets (Evergreen's Alex) count as manual: Custom target on each saved metric, only Life as a line quota", alex);
+ok(alex.manual && [alex.apps, alex.premium, alex.quotes, alex.touches].every((t: any) => t?.source === "custom"), "saved non-default targets (Evergreen's Alex) count as manual: Custom target on each saved metric", alex);
+eq(Object.fromEntries(Object.entries(alex.lines).map(([k, v]: any) => [k, [v.value, v.source]])), { Life: [2, "custom"], Auto: [18, "pc_split"], Fire: [12, "pc_split"] }, "Alex: Total Apps 32 - Life 2 = 30 P&C apps -> Auto 18 / Fire 12; no Commercial / Health quota");
 const gated = resolve(MANUAL_TWO, { rules: { thresholds: { required_premium_to_unlock: 30000, required_life_health_apps_to_unlock: 5 } } });
-eq([gated.premium, gated.lines.Life, Object.keys(gated.lines)], [{ value: 30000, source: "comp_plan" }, { value: 5, source: "comp_plan" }, ["Life"]], "manual mode still honors real comp-plan gates (premium unlock, Financial Services unlock), labeled Comp plan target");
+eq([gated.premium, gated.lines.Life, gated.lines.Auto?.value, gated.lines.Fire?.value, Object.keys(gated.lines).sort()], [{ value: 30000, source: "comp_plan" }, { value: 5, source: "comp_plan" }, 15, 10, ["Auto", "Fire", "Life"]], "manual mode honors real comp-plan gates (labeled Comp plan target); the P&C pool subtracts the gated Life target (30 - 5 = 25 -> 15 / 10)");
 eq(gp.draftFromTargets(two, 22, MANUAL_TWO), { monthlyApps: 30, monthlyPremium: 0, dailyTouches: 0, dailyQuotes: 0, annualLifeApps: 24 }, "Customize Targets prefills saved targets only (blank = no target), never a synthesized value");
 const STORMY = { monthly_target_bound: 0, monthly_target_premium: 0, daily_target_touchpoints: 0, daily_target_quotes: 0, annual_target_life_apps: 0, is_manual_goals: false };
 const stormy = gp.resolveGameplanTargets({ member: STORMY, agency: { monthly_target_apps: 20, annual_target_premium: 1000000, annual_target_auto_apps: 500, annual_target_fire_apps: 250, annual_target_commercial_apps: 50, annual_target_life_apps: 100, annual_target_health_apps: 50 }, rules: null, activeProducerCount: 3, totalWorkdays: 22, lines: LINES });
 ok(!stormy.manual && Object.keys(stormy.lines).length === 5 && stormy.apps?.source === "agency_share" && !!stormy.touches && !!stormy.quotes, "Evergreen producer with no saved targets stays fully populated from Agency share (all 5 lines, funnel targets)", stormy);
-ok(/goals\.focusGoals/.test(tab) && !/allGoals/.test(tab), "GameplanTab feeds Your Focus Today from focusGoals only");
-ok(/pill="No line quota"/.test(src("components/gameplan/LineGoals.tsx")) && /MTD Production Mix/.test(src("components/gameplan/LineGoals.tsx")), "Goals by Line renders the neutral No line quota pill under MTD Production Mix");
+ok(/goals\.focusGoals/.test(tab) && !/allGoals/.test(tab), "GameplanTab feeds Today's Playbook from focusGoals only");
 
 eq([gp.possessiveOf("Alex "), gp.possessiveOf("  Ava"), gp.possessiveOf(""), gp.memberFirstName({ id: "x", first_name: "Alex ", last_name: "Lee" }), gp.memberName({ id: "x", first_name: "Alex ", last_name: " Lee" })], ["Alex's", "Ava's", "Teammate's", "Alex", "Alex Lee"], "\"Alex \" formats as \"Alex's\" (never \"Alex 's\")");
 const lbTrim = gp.buildPackLeaderboard({ team: [{ id: "t1", first_name: "Alex ", last_name: "Lee", role: "producer", office_id: "o" }], production: new Map(), viewer: { id: "v", role: "manager" }, focusId: "t1", settings: {}, officeId: "all" });
 eq(lbTrim.rows[0].shortName, "Alex", "Pack Leaderboard chase copy uses the trimmed first name");
-ok(/possessiveOf\(memberFirstName\(subject\)\)/.test(tab) && !/\$\{firstName\}'s/.test(tab), "subtitle, <NAME>'S PACE, Left on the Table and Next Tier all use the trimmed possessive");
+ok(/possessiveOf\(memberFirstName\(subject\)\)/.test(tab) && !/\$\{firstName\}'s/.test(tab), "subtitle, Uncaptured Tier Bonus and Tier Unlock all use the trimmed possessive");
 
 const d = (m: number, day: number, y = 2026) => new Date(y, m, day, 12);
 eq([d(0, 1), d(4, 25), d(6, 4), d(8, 7), d(10, 26), d(11, 25)].map((x) => gp.isUsOfficeHoliday(x)), [true, true, true, true, true, true], "2026 holidays: New Year's, Memorial Day (May 25), July 4, Labor Day (Sep 7), Thanksgiving (Nov 26), Christmas (Dec 25)");
@@ -501,7 +503,91 @@ for (let day = new Date(2026, 0, 1); day < new Date(2028, 0, 1); day = new Date(
   if (!allFinite(p) || !allFinite(b) || p.totalWorkdays <= 0) { paceFinite = false; break; }
 }
 ok(paceFinite, "every day of 2026-2027: pace and bars finite (no NaN / Infinity), every month has workdays");
-ok(!fs.readdirSync(`${APP}/supabase/migrations`).some((f) => f.slice(0, 14) > "20261217020000"), "no new migration in this polish pass");
+ok(!fs.readdirSync(`${APP}/supabase/migrations`).some((f) => f.slice(0, 14) > "20261217020000"), "no new migration (targets stay in the existing profiles columns)");
+
+// ---------------------------------------------------------------------------------------------------
+console.log("\n[12] Executive Cockpit: 60/40 edges, Bonus / Uncapped lines, benchmark copy, Floor Standings");
+eq(gp.GAMEPLAN_LINES, ["Auto", "Fire", "Life", "Commercial", "Health"], "Product Line Pacing order: Auto, Fire, Life, Commercial, Health");
+eq(gp.benchmarkLabel(mid), "Day 13 Benchmark (59%)", "benchmark copy: Day N Benchmark (X%)");
+const lifeHeavy = resolve({ ...MANUAL_TWO, monthly_target_bound: 2, annual_target_life_apps: 36 });
+eq(Object.keys(lifeHeavy.lines), ["Life"], "Life target >= Total Apps: the P&C pool is 0, so no Auto / Fire quota is invented");
+const autoOnly = gp.resolveGameplanTargets({ member: MANUAL_TWO, agency: AGENCY, rules: null, activeProducerCount: 4, totalWorkdays: 22, lines: ["Auto", "Life"] });
+eq(autoOnly.lines.Auto, { value: 28, source: "pc_split" }, "an agency without Fire puts the whole P&C pool on Auto");
+const noLife = resolve({ ...MANUAL_TWO, annual_target_life_apps: 0 });
+eq([noLife.lines.Auto?.value, noLife.lines.Fire?.value, noLife.lines.Life], [18, 12, undefined], "no Life target: the whole Total Apps splits 60/40 (30 -> 18 / 12)");
+eq([stormy.lines.Auto?.source, stormy.lines.Fire?.source], ["agency_share", "agency_share"], "the 60/40 split only applies to a saved Total Apps; fallback producers keep the agency's own line mix");
+const splitSum = [7, 10, 23, 31, 99].every((n) => { const t = resolve({ ...MANUAL_TWO, monthly_target_bound: n, annual_target_life_apps: 12 }); return (t.lines.Auto?.value ?? 0) + (t.lines.Fire?.value ?? 0) === n - 1; });
+ok(splitSum, "Auto + Fire always add back to Total Apps - Life (no rounding drift)");
+
+const commMix = { apps: 10, premium: 20000, byLine: { Auto: { apps: 3, premium: 4200 }, Fire: { apps: 2, premium: 2400 }, Commercial: { apps: 4, premium: 12000 }, Life: { apps: 1, premium: 1400 } } };
+const commGoals = gp.buildGameplanGoals({ targets: two, production: commMix, activity: { touches: 0, quotes: 0 }, lines: [...gp.GAMEPLAN_LINES], pace: mid });
+const comm = commGoals.lineRows.find((r: any) => r.line === "Commercial");
+const health = commGoals.lineRows.find((r: any) => r.line === "Health");
+eq([comm.bar, comm.apps, comm.premium, Math.round(comm.fillPct), health.bar, health.fillPct], [null, 4, 12000, 100, null, 0], "untargeted Commercial: no quota, X bound • $Y premium, filled against the producer's best line; Health at 0 renders an empty track");
+ok(commGoals.lineRows.every((r: any) => r.bar || !commGoals.focusGoals.some((g: any) => g.key === r.key)), "uncapped lines never reach pace penalties or catch-up (focusGoals)");
+ok(!commGoals.lineBars.some((b: any) => /Commercial|Health/.test(b.label)), "untargeted Commercial / Health never get a status (so never Behind)");
+eq(gp.UNCAPPED_LINE_LABEL, "Bonus / Uncapped", "uncapped pill label");
+const pacingSrc = src("components/gameplan/ProductLinePacing.tsx");
+const uiSrc = src("components/gameplan/gameplanUi.tsx");
+const openTrack = uiSrc.slice(uiSrc.indexOf("export function OpenTrackRow"));
+ok(/pill=\{UNCAPPED_LINE_LABEL\}/.test(pacingSrc) && /row\.bar \?/.test(pacingSrc), "Product Line Pacing renders untargeted rows with the Bonus / Uncapped pill");
+ok(!/StatusPill|BenchmarkTick|STATUS_FILL/.test(openTrack), "the uncapped track has no status pill and no benchmark tick");
+
+const FS_TEAM = [
+  { id: "s1", first_name: "Ana", last_name: "Diaz", role: "producer", office_id: "o" },
+  { id: "s2", first_name: "Ben", last_name: "Ruiz", role: "producer", office_id: "o" },
+  { id: "s3", first_name: "Cal", last_name: "Park", role: "producer", office_id: "o" },
+  { id: "ow", first_name: "Olga", last_name: "Stone", role: "owner", office_id: "o" },
+];
+const fsProd = new Map([["s1", { apps: 5, premium: 5000, byLine: {} }], ["s2", { apps: 3, premium: 3000, byLine: {} }], ["s3", { apps: 3, premium: 2000, byLine: {} }], ["ow", { apps: 2, premium: 10000, byLine: {} }]]);
+const fsArgs = { team: FS_TEAM, production: fsProd, focusId: "s1", officeId: "o" };
+const fsOff = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ ...fsArgs, viewer: { id: "s1", role: "producer" }, settings: SETTINGS_OFF }), production: fsProd });
+eq(fsOff.rows.map((r: any) => [r.name, r.rank, r2(r.itemShare), r2(r.premiumShare), r.gap]), [
+  ["Ana Diaz", 1, 38.46, 25, "+2 items ahead of #2"],
+  ["Ben Ruiz", 2, 23.08, 15, "3 items to pass #1"],
+  ["Cal Park", 3, 23.08, 10, "1 item to pass #2"],
+], "Floor Standings: rank, office share (items / premium) and rank-gap callouts");
+eq([fsOff.totalApps, fsOff.totalPremium, r2(fsOff.otherShare.items), r2(fsOff.otherShare.premium)], [13, 20000, 15.38, 50], "a hidden owner stays in the office totals and shows only as the Others share");
+const fsOwner = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ ...fsArgs, viewer: { id: "s1", role: "producer" }, settings: { ...SETTINGS_OFF, owner_visible_on_leaderboards: true } }), production: fsProd });
+eq([fsOwner.rows.map((r: any) => [r.name, r.rank, r.gap]).pop(), fsOwner.otherShare], [["Olga Stone", null, null], { items: 0, premium: 0 }], "owner_visible_on_leaderboards: the owner is listed unranked with no gap, nothing left in Others");
+const fsStealth = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ ...fsArgs, viewer: { id: "s1", role: "producer" }, settings: STEALTH }), production: fsProd });
+ok(fsStealth.stealth && fsStealth.rows[0].name === "Ana Diaz" && fsStealth.rows.slice(1).every((r: any) => !/Ben|Ruiz|Cal|Park/.test(r.name)), "Stealth Mode: teammates stay anonymized in Floor Standings", fsStealth.rows.map((r: any) => r.name));
+const fsTie = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ ...fsArgs, production: new Map([["s1", { apps: 4, premium: 900, byLine: {} }], ["s2", { apps: 4, premium: 900, byLine: {} }]]), viewer: { id: "s1", role: "producer" }, settings: SETTINGS_OFF }), production: new Map() });
+eq([fsTie.rows[0].gap, fsTie.rows[1].gap, fsTie.rows[2].gap, fsTie.totalApps, fsTie.rows[0].itemShare], ["Tied for #1", "Tied for #1", null, 0, 0], "ties read Tied for #1; zero production has no gap and no divide-by-zero share");
+ok(/buildFloorStandings\(\{ leaderboard, production: officeProduction \}\)/.test(tab), "Floor Standings is built from the privacy-filtered Pack Leaderboard");
+
+const NEW_COPY = ["Producer Desk Preview", "Workday Pace Index", "Issued Pay MTD", "90-Day Pending Hopper", "Uncaptured Tier Bonus", "Comp &amp; Tier Potential", "Recent Policy Activity", "Activity-to-Bind Funnel", "Product Line Pacing", "Today&apos;s Playbook", "paced targets on track", "Floor Standings &amp; Office Share", "Launch 2-Min AI Spar →"];
+eq(NEW_COPY.filter((c) => !ui.includes(c)), [], "Executive Cockpit copy present");
+const OLD_COPY = [/See what each producer sees/, /Should be [^"]*by now/, /Today(&apos;|')s Pace/, /Commission Voucher/i, /Left on the Table/, /What Changed/, /Your Focus Today/, /need a push/, /close to achieving/];
+eq(OLD_COPY.filter((r) => r.test(ui)).map(String), [], "retired copy is gone from components/gameplan/*");
+ok(modal.includes("P&C app target splits 60% Auto / 40% Fire automatically after subtracting Monthly Life target."), "Customize Targets explains the 60/40 split under Monthly Total Apps");
+ok(/<KpiRibbon[\s\S]*xl:grid-cols-\[minmax\(0,58fr\)_minmax\(0,42fr\)\][\s\S]*<ActivityFunnel[\s\S]*<ProductLinePacing[\s\S]*<TodaysPlaybook[\s\S]*<FloorStandings/.test(tab), "layout: KPI ribbon, then a 58/42 workspace (Funnel + Line Pacing | Playbook + Standings)");
+ok(/onSpar=\{startSpar\}/.test(tab) && /onStartSpar\(\{ productLine, premiumAmount: avg, notes \}\)/.test(tab), "the AI Spar bridge is preserved");
+
+// ---------------------------------------------------------------------------------------------------
+console.log("\n[13] Public Demo Viewer never appears on rosters, standings, switchers or leaderboards");
+const VIEWER = { id: "affbeaf3-64d0-41df-84fd-ab672a800465", first_name: "Demo", last_name: "Visitor", role: "manager", office_id: "o" };
+const realTeam = [...FS_TEAM];
+const viewerRoster = demoMode.rosterWithViewer(realTeam, VIEWER, true);
+eq(viewerRoster.map((m: any) => m.id), ["s1", "s2", "s3", "ow"], "signed in via /demo: the viewer is not added to its own roster");
+eq(demoMode.rosterWithViewer([...realTeam, VIEWER], VIEWER, true).map((m: any) => m.id), ["s1", "s2", "s3", "ow"], "...and is dropped even if a stale read included it");
+const zeroMgr = { id: "m0", first_name: "Day", last_name: "One", role: "manager", office_id: "o" };
+eq(demoMode.rosterWithViewer(realTeam, zeroMgr, false).map((m: any) => m.id), ["s1", "s2", "s3", "ow", "m0"], "a real manager at 0 on Day 1 is still listed (only the synthetic viewer is excluded)");
+eq(demoMode.rosterWithViewer(realTeam, realTeam[0], false).length, 4, "a signed-in member already on the roster is not duplicated");
+const demoStandings = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ team: viewerRoster, production: fsProd, viewer: { id: VIEWER.id, role: "manager" }, focusId: "s1", settings: SETTINGS_OFF, officeId: "o" }), production: fsProd });
+ok(!demoStandings.rows.some((r: any) => r.id === VIEWER.id || /Demo Visitor/.test(r.name)) && demoStandings.rows.length === 3, "Floor Standings has no Demo Visitor row", demoStandings.rows.map((r: any) => r.name));
+eq(demoStandings.totalApps, 13, "% Office Share denominator is the real office's production only");
+ok(!gp.switcherMembers({ team: viewerRoster, officeId: "all", production: fsProd }).some((m: any) => m.id === VIEWER.id), "the Showing: [Producer] switcher never offers the viewer");
+const day1 = gp.buildPackLeaderboard({ team: [...realTeam, zeroMgr], production: new Map(), viewer: { id: "ow", role: "owner" }, focusId: "s1", settings: SETTINGS_OFF, officeId: "o" });
+ok(day1.rows.some((r: any) => r.id === "s1" && r.apps === 0), "Day 1 (all producers at 0): real producers stay on the leaderboard");
+ok(/rosterWithViewer\(team, profile, demo\)/.test(tab) && !/\[\.\.\.rows, profile\]/.test(tab), "GameplanTab builds its roster through rosterWithViewer");
+for (const f of ["components/IpsProductionTab.tsx", "components/commission/IpsCommissionsPanel.tsx"]) {
+  const s = src(f);
+  ok(/rosterWithViewer<any>\(team, profile, demo\)/.test(s) && !/list\.push\(profile\)/.test(s), `${f.split("/").pop()} builds its roster through rosterWithViewer`);
+}
+ok(/isPublicDemoUser\(sessionData\.session\?\.user\)[\s\S]{0,200}data\.filter\(\(m: any\) => m\.id !== viewerId\)/.test(page), "dashboard fetchTeam (Team Scoreboard, Weekly Rank, Team Commissions, Agency MTD) drops the viewer from its own team read");
+const hideMig = src("supabase/migrations/20261217010000_public_signup_waitlist_and_demo.sql");
+ok(/create policy profiles_hide_public_demo_viewers\s+on public\.profiles as restrictive for select to authenticated/.test(hideMig), "RLS hides the viewer's profile from every other member (Jordan Price never sees it)");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

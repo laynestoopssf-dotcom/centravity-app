@@ -70,7 +70,7 @@ export default function GameplanSwitcher({
         ))}
       </div>
       <span className={`ml-auto flex items-center gap-1.5 text-xs font-semibold ${MUTED}`}>
-        <Eye size={14} aria-hidden /> See what each producer sees
+        <Eye size={14} aria-hidden /> Producer Desk Preview
       </span>
     </div>
   );

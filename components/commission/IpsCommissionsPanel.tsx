@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Briefcase, Loader2, Pencil, X } from "lucide-react";
 import InfoTooltip from "../ui/InfoTooltip";
 import FormattedNumberInput from "../ui/FormattedNumberInput";
 import { isOwnerLevelRole } from "../../utils/roles";
+import { isPublicDemoMode, rosterWithViewer, subscribePublicDemoMode } from "../../utils/publicDemoMode";
 import type { IpsData } from "../../utils/ipsMath";
 import {
   DEFAULT_REP_COMP_PLAN,
@@ -95,11 +96,8 @@ export default function IpsCommissionsPanel({
   const [editing, setEditing] = useState<any | null>(null);
   const canEditPlans = isOwnerLevelRole(profile?.role);
 
-  const members = useMemo(() => {
-    const list = [...(team || [])];
-    if (profile && !list.some((m: any) => m.id === profile.id)) list.push(profile);
-    return list.filter((m: any) => isIpsEligibleRep(m));
-  }, [team, profile]);
+  const demo = useSyncExternalStore(subscribePublicDemoMode, isPublicDemoMode, () => false);
+  const members = useMemo(() => rosterWithViewer<any>(team, profile, demo).filter((m: any) => isIpsEligibleRep(m)), [team, profile, demo]);
 
   const relevant = licensing.enabled && (mode === "team" ? members.length > 0 : isIpsEligibleRep(member));
   const feed = useIpsPayrollFeed(profile?.agency_id, year, relevant, reloadKey);

@@ -216,6 +216,32 @@ export function hasSubscriptionAccess(status: string | null | undefined): boolea
 /** Statuses that still hold a subscription (and, for beta_2, a founding seat). */
 export const LIVE_SUBSCRIPTION_STATUSES = ["trialing", "active", "past_due", "unpaid", "paused", "incomplete"] as const;
 
+/** Centravity-managed plans: never billed through Stripe, so there is no Checkout or Customer Portal for them. */
+export const BILLING_EXEMPT_TIERS: readonly CohortTier[] = ["internal", "vip_comp"];
+
+/** A real Stripe customer id. Anything else in stripe_customer_id (blank, placeholder text) has no portal. */
+export function isStripeCustomerId(value: unknown): value is string {
+  return typeof value === "string" && /^cus_[A-Za-z0-9]+$/.test(value.trim());
+}
+
+/**
+ * The single billing button Settings -> Billing shows:
+ *   exempt   - Internal / VIP comp: no button, the "managed by Centravity" banner covers it.
+ *   portal   - a real Stripe customer: Manage Billing opens the Customer Portal.
+ *   checkout - no Stripe customer and no live subscription: Set Up Billing starts Checkout (the server prices it
+ *              from the stored cohort_tier: $50 Beta 1.0, Beta 2.0 founding or Retail).
+ *   support  - a live subscription without a usable customer id (data problem): neither flow can work.
+ */
+export type BillingCta = "exempt" | "portal" | "checkout" | "support";
+
+export function billingCta(agency: { cohort_tier?: string | null; subscription_status?: string | null; stripe_customer_id?: string | null } | null | undefined): BillingCta {
+  const tier = (agency?.cohort_tier || null) as CohortTier | null;
+  if (tier && BILLING_EXEMPT_TIERS.includes(tier)) return "exempt";
+  if (isStripeCustomerId(agency?.stripe_customer_id)) return "portal";
+  const live = (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(agency?.subscription_status || "");
+  return live ? "support" : "checkout";
+}
+
 export interface Beta2Availability {
   active_cohort: "beta_2" | "retail";
   cap: number;

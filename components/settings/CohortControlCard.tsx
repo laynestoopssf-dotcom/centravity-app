@@ -20,7 +20,14 @@ interface Overview {
 
 const inputCls = 'w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none';
 
-export default function CohortControlCard({ showToast }: { showToast: (message: string, type?: 'success' | 'error') => void }) {
+export default function CohortControlCard({
+  showToast,
+  onAgencyTierChanged,
+}: {
+  showToast: (message: string, type?: 'success' | 'error') => void;
+  /** Lets the page refresh its own agency's billing view when a super-admin re-tiers it. */
+  onAgencyTierChanged?: (agencyId: string, tier: CohortTier) => void;
+}) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState({ cap: '20', trialDays: '60', requireCard: true, overflow: 'waitlist' as 'waitlist' | 'retail' });
@@ -81,7 +88,7 @@ export default function CohortControlCard({ showToast }: { showToast: (message: 
     const { error } = await supabase.rpc('admin_set_agency_cohort', { p_agency_id: agencyId, p_cohort_tier: tier });
     setTierBusy(null);
     if (error) showToast('Could not change that agency\'s cohort.', 'error');
-    else { showToast(`Cohort set to ${COHORT_LABELS[tier]}.`, 'success'); load(); }
+    else { showToast(`Cohort set to ${COHORT_LABELS[tier]}.`, 'success'); onAgencyTierChanged?.(agencyId, tier); load(); }
   };
 
   if (loadError) {

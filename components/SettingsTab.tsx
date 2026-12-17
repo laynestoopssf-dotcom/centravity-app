@@ -7,8 +7,9 @@ import { DEFAULT_COMMISSION_RATES, resolveCommissionRates, type LifeSubType, typ
 import StartTrialPanel from './billing/StartTrialPanel';
 import Beta1ConvertPanel from './billing/Beta1ConvertPanel';
 import ManageBillingButton from './billing/ManageBillingButton';
+import SetUpBillingButton from './billing/SetUpBillingButton';
 import CohortControlCard from './settings/CohortControlCard';
-import { COHORT_LABELS, LIVE_SUBSCRIPTION_STATUSES, type CohortTier } from '../utils/billingPlans';
+import { COHORT_LABELS, LIVE_SUBSCRIPTION_STATUSES, billingCta, type CohortTier } from '../utils/billingPlans';
 import { createTeamInvite, resendTeamInviteEmail } from '../app/actions/teamInvites';
 import type { TeamInviteRole } from '../app/actions/teamInvites.types';
 import { CUSTOM_TARGET_METRICS, CUSTOM_TARGET_PERIODS, getMetricDef, type CustomTargetRow } from '../utils/customTargets';
@@ -2915,7 +2916,12 @@ export default function SettingsTab({
       {/* --- SECTION: PLATFORM ADMIN (super-admin only) --- */}
       {activeSettingsSection === 'platform' && isPlatformAdmin && (
         <div className="space-y-6 animate-in fade-in duration-200 max-w-4xl">
-          <CohortControlCard showToast={showToast} />
+          <CohortControlCard
+            showToast={showToast}
+            onAgencyTierChanged={(agencyId, tier) => {
+              if (agencySettings && agencyId === agencySettings.id) setAgencySettings({ ...agencySettings, cohort_tier: tier });
+            }}
+          />
         </div>
       )}
 
@@ -2937,6 +2943,7 @@ export default function SettingsTab({
                 const tier = agencySettings?.cohort_tier as CohortTier | undefined;
                 const hasLiveSubscription = (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(status || '');
                 const legacyTier = tier === 'internal' || tier === 'beta_1' || tier === 'vip_comp';
+                const cta = billingCta(agencySettings);
                 const trialEnds = status === 'trialing' && agencySettings?.trial_ends_at ? new Date(agencySettings.trial_ends_at) : null;
                 return (
                   <>
@@ -2959,9 +2966,8 @@ export default function SettingsTab({
                           </div>
                         )}
                       </div>
-                      {(hasLiveSubscription || (legacyTier && agencySettings?.stripe_customer_id)) && (
-                        <ManageBillingButton onError={(message) => showToast(message, 'error')} />
-                      )}
+                      {cta === 'portal' && <ManageBillingButton onError={(message) => showToast(message, 'error')} />}
+                      {cta === 'checkout' && <SetUpBillingButton officeCount={Math.max(offices?.length || 1, 1)} onError={(message) => showToast(message, 'error')} />}
                     </div>
 
                     {agencySettings?.plan_id && (
@@ -2978,7 +2984,7 @@ export default function SettingsTab({
                       <Beta1ConvertPanel officeCount={Math.max(offices?.length || 1, 1)} betaExpiresAt={agencySettings?.beta_expires_at ?? null} />
                     )}
 
-                    {!hasLiveSubscription && legacyTier && tier !== 'beta_1' && (
+                    {cta === 'exempt' && (
                       <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
                         <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                         <p className="text-sm text-blue-900 dark:text-blue-300">
@@ -2987,7 +2993,16 @@ export default function SettingsTab({
                       </div>
                     )}
 
-                    {hasLiveSubscription && (
+                    {cta === 'support' && (
+                      <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-4 flex items-start gap-3">
+                        <AlertCircle size={18} className="text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                        <p className="text-sm text-amber-900 dark:text-amber-300">
+                          Your subscription isn&apos;t linked to a Stripe billing account yet. Contact support and we&apos;ll connect it.
+                        </p>
+                      </div>
+                    )}
+
+                    {hasLiveSubscription && cta === 'portal' && (
                       <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 flex items-start gap-3">
                         <AlertCircle size={18} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                         <p className="text-sm text-blue-900 dark:text-blue-300">

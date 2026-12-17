@@ -7,9 +7,10 @@
 //   - Smart goal resolution: once any target is saved on `profiles`, only saved targets and real comp-plan gates
 //     count (nothing is split or derived). With none saved: the comp plan's unlock thresholds and the producer's
 //     share of the agency's monthly / annual line goals, then the funnel ratios.
-//   - Commission voucher: Earned and 90-Day Pending are calculateCommission's own figures (never re-derived), plus
-//     the next unlock / tier gate, recent momentum and the "What Changed" movements.
-//   - Focus cards, Pack Leaderboard chase and Office Contribution, honoring Stealth Mode and
+//   - Comp & Tier Potential: Issued Pay and the 90-Day Pending Hopper are calculateCommission's own figures (never
+//     re-derived), plus the Uncaptured Tier Bonus at the next unlock / tier gate, recent momentum and the Recent
+//     Policy Activity movements.
+//   - Today's Playbook, Floor Standings & Office Share (rank gaps, office share), honoring Stealth Mode and
 //     owner_visible_on_leaderboards exactly like Summit Pack / Weekly Rank / Team Performance.
 //   - Role access: producers are locked to their own Gameplan; owner / admin / manager (incl. the public demo
 //     viewer) get the "Showing: [Producer]" switcher.
@@ -92,7 +93,7 @@ export interface WorkdayPace {
   remainingWorkdays: number;
   /** Workdays still available to close a gap: the remaining ones plus today when today is a workday. */
   catchUpWorkdays: number;
-  /** "Should be X% by now" - the share of the month's workdays done by the end of today. */
+  /** The Day N Benchmark - the share of the month's workdays done by the end of today. */
   expectedPacePct: number;
   isCurrentMonth: boolean;
   isPastMonth: boolean;
@@ -163,14 +164,23 @@ export function goalStatus(pct: number, expectedPacePct: number): GoalStatus {
   return "behind";
 }
 
-export type GoalSource = "custom" | "comp_plan" | "agency_share" | "baseline";
+export type GoalSource = "custom" | "comp_plan" | "agency_share" | "baseline" | "pc_split";
 
 export const GOAL_SOURCE_LABEL: Record<GoalSource, string> = {
   custom: "Custom target",
   comp_plan: "Comp plan target",
   agency_share: "Agency share",
   baseline: "Starter target",
+  pc_split: "60/40 P&C target",
 };
+
+/** Auto's share of the P&C app pool (saved monthly apps minus the monthly Life quota); Fire gets the rest. */
+export const PC_SPLIT_AUTO = 0.6;
+
+/** "Day 13 Benchmark (59%)": where every paced bar should be by the end of today. */
+export function benchmarkLabel(pace: WorkdayPace): string {
+  return `Day ${pace.elapsedWorkdays} Benchmark (${Math.round(pace.expectedPacePct)}%)`;
+}
 
 export interface GoalBar {
   key: string;
@@ -179,7 +189,7 @@ export interface GoalBar {
   current: number;
   target: number;
   pct: number;
-  /** Where the bar should be by the end of today (the "Today's Pace" tick), as % of target. */
+  /** Where the bar should be by the end of today (the Day N Benchmark tick), as % of target. */
   pacePct: number;
   paceValue: number;
   status: GoalStatus;
@@ -374,8 +384,9 @@ export function resolveGameplanTargets(input: {
     : !manual && quotes ? { value: Math.ceil(quotes.value / callToQuote), source: quotes.source } : null;
 
   // Line quotas exist only where they are real: the producer's saved annual Life goal, the plan's Financial
-  // Services unlock, or - with no saved targets - a line the agency set an annual goal for (the producer's app
-  // target split by that mix). A line without one is production only, never "Behind".
+  // Services unlock, the 60/40 P&C split of a saved monthly apps target, or - with no saved targets - a line the
+  // agency set an annual goal for (the producer's app target split by that mix). A line without one is
+  // "Bonus / Uncapped" production, never "Behind".
   const lines: Record<string, ResolvedTarget> = {};
   if (!manual && apps && annualLineApps > 0) {
     for (const line of input.lines) {
@@ -390,6 +401,20 @@ export function resolveGameplanTargets(input: {
     const fs = (lines.Life?.value || 0) + (lines.Health?.value || 0);
     const key = hasLine("Life") ? "Life" : "Health";
     if (fs < fsUnlock) lines[key] = { value: (lines[key]?.value || 0) + Math.ceil(fsUnlock - fs), source: "comp_plan" };
+  }
+
+  // A saved monthly apps target splits its P&C remainder (after the monthly Life quota) 60% Auto / 40% Fire, so
+  // Auto + Fire + Life adds back up to the saved total. Commercial and Health never get a derived quota.
+  if (manual && explicitApps !== null) {
+    const pcAppPool = Math.max(0, explicitApps - (lines.Life?.value || 0));
+    if (pcAppPool > 0 && hasLine("Auto") && hasLine("Fire")) {
+      const autoTarget = Math.round(pcAppPool * PC_SPLIT_AUTO);
+      const fireTarget = pcAppPool - autoTarget;
+      if (autoTarget > 0) lines.Auto = { value: autoTarget, source: "pc_split" };
+      if (fireTarget > 0) lines.Fire = { value: fireTarget, source: "pc_split" };
+    } else if (pcAppPool > 0 && (hasLine("Auto") || hasLine("Fire"))) {
+      lines[hasLine("Auto") ? "Auto" : "Fire"] = { value: pcAppPool, source: "pc_split" };
+    }
   }
 
   return { manual, touches, quotes, apps, premium, lines, ratios: { quoteToApp, callToQuote } };
@@ -518,21 +543,34 @@ export function productionByMember(
   return out;
 }
 
-/** An untargeted line with bound production this month: shown as production mix, never paced or graded. */
-export interface LineMixRow {
+/**
+ * One row per configured product line in Product Line Pacing. `bar` is set when the line has a real quota (paced,
+ * graded, eligible for the Playbook). Without one the line is "Bonus / Uncapped": a track filled against the
+ * producer's best line this month, no benchmark tick, no status, never a pace penalty.
+ */
+export interface LineRow {
   key: string;
+  line: string;
   label: string;
   apps: number;
   premium: number;
+  bar: GoalBar | null;
+  /** Uncapped rows only: apps as % of the producer's highest line count (0 when nothing is bound). */
+  fillPct: number;
 }
+
+/** Product Line Pacing always shows all five parent lines, in this order, even at zero. */
+export const GAMEPLAN_LINES: readonly string[] = ["Auto", "Fire", "Life", "Commercial", "Health"];
+
+export const UNCAPPED_LINE_LABEL = "Bonus / Uncapped";
 
 export interface GameplanGoals {
   funnel: { touches: GoalBar | null; quotes: GoalBar | null; apps: GoalBar | null; premium: GoalBar | null };
   /** Lines with a quota (full pace bar + status). */
   lineBars: GoalBar[];
-  /** Lines without a quota that have bound production; empty untargeted lines are left out. */
-  lineMix: LineMixRow[];
-  /** The only goals "Your Focus Today" may count, catch up on or call a win: every one has a real target. */
+  /** Every configured line, in agency order - never hidden, even at 0. */
+  lineRows: LineRow[];
+  /** The only goals Today's Playbook may count, catch up on or call a win: every one has a real target. */
   focusGoals: GoalBar[];
 }
 
@@ -547,25 +585,28 @@ export function buildGameplanGoals(input: {
   const bar = (key: string, label: string, unit: "count" | "currency", current: number, t: ResolvedTarget | null) =>
     t ? buildGoalBar({ key, label, unit, current, target: t.value, source: t.source }, pace) : null;
   const funnel = {
-    touches: bar("touches", "Activities (Outbound)", "count", input.activity.touches, targets.touches),
-    quotes: bar("quotes", "Quotes", "count", input.activity.quotes, targets.quotes),
+    touches: bar("touches", "Outbound Activity", "count", input.activity.touches, targets.touches),
+    quotes: bar("quotes", "Quotes Logged", "count", input.activity.quotes, targets.quotes),
     apps: bar("apps", "Bound Production", "count", production?.apps ?? 0, targets.apps),
     premium: bar("premium", "Bound Premium", "currency", production?.premium ?? 0, targets.premium),
   };
-  const lineBars: GoalBar[] = [];
-  const lineMix: LineMixRow[] = [];
-  for (const line of input.lines) {
-    const made = production?.byLine[line] ?? { apps: 0, premium: 0 };
+  const made = (line: string) => production?.byLine[line] ?? { apps: 0, premium: 0 };
+  const bestLine = Math.max(0, ...input.lines.map((line) => made(line).apps));
+  const lineRows: LineRow[] = input.lines.map((line) => {
+    const { apps, premium } = made(line);
     const quota = targets.lines[line];
-    if (quota && quota.value > 0) lineBars.push(buildGoalBar({ key: `line:${line}`, label: lineLabel(line), unit: "count", current: made.apps, target: quota.value, source: quota.source }, pace));
-    else if (made.apps > 0) lineMix.push({ key: `mix:${line}`, label: lineLabel(line), apps: made.apps, premium: made.premium });
-  }
+    const goal = quota && quota.value > 0
+      ? buildGoalBar({ key: `line:${line}`, label: lineLabel(line), unit: "count", current: apps, target: quota.value, source: quota.source }, pace)
+      : null;
+    return { key: `line:${line}`, line, label: lineLabel(line), apps, premium, bar: goal, fillPct: !goal && bestLine > 0 ? finite((apps / bestLine) * 100) : 0 };
+  });
+  const lineBars = lineRows.flatMap((r) => (r.bar ? [r.bar] : []));
   const focusGoals = [funnel.touches, funnel.quotes, funnel.apps, funnel.premium, ...lineBars].filter((g): g is GoalBar => !!g && g.target > 0);
-  return { funnel, lineBars, lineMix, focusGoals };
+  return { funnel, lineBars, lineRows, focusGoals };
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Commission voucher
+// Comp & Tier Potential
 // ---------------------------------------------------------------------------------------------------
 
 export type GateMetric = "total_apps" | "total_premium" | "life_health_apps" | "life_premium" | "pnc_premium";
@@ -696,6 +737,8 @@ export interface GameplanCommission {
   tierLabel: string;
   /** calculateCommission().earnedTotal - issued commission plus bonuses. */
   earned: number;
+  /** New-business policies issued this month (the ones Issued Pay is paid on). */
+  issuedApps: number;
   /** calculateCommission().pipelineComm - 90-Day Pending, awaiting issue. */
   pending: number;
   pendingApps: number;
@@ -774,6 +817,7 @@ export function buildGameplanCommission(input: {
     planName: input.rules ? input.planName ?? null : null,
     tierLabel: activeTierLabel(input.rules, result),
     earned: result.earnedTotal,
+    issuedApps: issuedHere.length,
     pending: result.pipelineComm,
     pendingApps: result.pendingApps,
     pendingExcludedApps: result.pendingExcludedApps,
@@ -784,7 +828,7 @@ export function buildGameplanCommission(input: {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// "Your Focus Today"
+// Today's Playbook
 // ---------------------------------------------------------------------------------------------------
 
 export interface FocusSummary {
@@ -1025,6 +1069,61 @@ export function buildContribution(input: {
   others += named.slice(max).reduce((s, x) => s + x.value, 0);
   if (others > 0) kept.push({ id: "others", label: "Others", value: others, pct: pct(others), isFocus: false });
   return { slices: kept.filter((s) => s.value > 0), total };
+}
+
+export interface StandingRow extends LeaderRow {
+  /** Share of the Location's bound items / premium this month (0-100). */
+  itemShare: number;
+  premiumShare: number;
+  /** "+2 items ahead of #2" / "2 items to pass #1" / "Tied for #1"; null for owner rows. */
+  gap: string | null;
+}
+
+export interface FloorStandings {
+  rows: StandingRow[];
+  stealth: boolean;
+  chase: string | null;
+  totalApps: number;
+  totalPremium: number;
+  /** Production not shown as a row (owners hidden by owner_visible_on_leaderboards). */
+  otherShare: { items: number; premium: number };
+}
+
+const itemsCopy = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
+
+/**
+ * Floor Standings & Office Share: the Pack Leaderboard rows (Stealth Mode and owner visibility already applied)
+ * with each row's share of the Location's bound items and premium and its gap to the next rank.
+ */
+export function buildFloorStandings(input: { leaderboard: PackLeaderboard; production: Map<string, MemberProduction> }): FloorStandings {
+  const all = [...input.production.values()];
+  const totalApps = all.reduce((s, p) => s + p.apps, 0);
+  const totalPremium = all.reduce((s, p) => s + p.premium, 0);
+  const share = (v: number, total: number) => (total > 0 ? finite((v / total) * 100) : 0);
+  const ranked = input.leaderboard.rows.filter((r) => r.rank !== null);
+  const gapFor = (r: LeaderRow): string | null => {
+    if (r.rank === null || r.apps + r.premium <= 0) return null;
+    if (r.rank === 1) {
+      if (ranked.some((o) => o.id !== r.id && o.rank === 1)) return "Tied for #1";
+      const runnerUp = ranked.find((o) => (o.rank as number) > 1);
+      if (!runnerUp) return null;
+      const lead = r.apps - runnerUp.apps;
+      return lead > 0 ? `+${itemsCopy(lead)} ahead of #${runnerUp.rank}` : `Leads #${runnerUp.rank} on premium`;
+    }
+    const above = ranked.filter((o) => (o.rank as number) < (r.rank as number)).pop();
+    return above ? `${itemsCopy(Math.max(1, above.apps - r.apps + 1))} to pass #${above.rank}` : null;
+  };
+  const rows = input.leaderboard.rows.map((r) => ({ ...r, itemShare: share(r.apps, totalApps), premiumShare: share(r.premium, totalPremium), gap: gapFor(r) }));
+  const shownApps = rows.reduce((s, r) => s + r.apps, 0);
+  const shownPremium = rows.reduce((s, r) => s + r.premium, 0);
+  return {
+    rows,
+    stealth: input.leaderboard.stealth,
+    chase: input.leaderboard.chase,
+    totalApps,
+    totalPremium,
+    otherShare: { items: share(Math.max(0, totalApps - shownApps), totalApps), premium: share(Math.max(0, totalPremium - shownPremium), totalPremium) },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------

@@ -34,6 +34,19 @@ export function isPublicDemoUser(user: { app_metadata?: Record<string, unknown> 
   return user?.app_metadata?.public_demo_viewer === true;
 }
 
+/**
+ * The agency roster plus the signed-in user (owner-level and manager logins aren't always part of their own
+ * team read), except the public demo viewer: a synthetic login that never appears on rosters, standings,
+ * leaderboards or switchers. Its profile row is already hidden from everyone else by RLS
+ * (profiles_hide_public_demo_viewers); this keeps the viewer from re-adding itself.
+ */
+export function rosterWithViewer<T extends { id: string }>(team: readonly T[] | null | undefined, viewer: T | null | undefined, demo: boolean): T[] {
+  const list = [...(team || [])];
+  if (!viewer) return list;
+  if (demo) return list.filter((m) => m.id !== viewer.id);
+  return list.some((m) => m.id === viewer.id) ? list : [...list, viewer];
+}
+
 let lastNotice = 0;
 /** Asks the demo banner to show the read-only toast (at most one every 2.5 s). */
 export function notifyDemoBlocked(): void {

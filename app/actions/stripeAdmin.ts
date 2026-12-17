@@ -4,9 +4,11 @@ import { supabaseAdmin } from "./supabaseAdmin";
 import { publicError, sameOriginUrl } from "./actionSafety";
 import type { CheckoutResult, CheckoutRequestBody } from "./billing.types";
 import {
+  billingCta,
   buildCheckoutSessionParams,
   cohortAfterSubscription,
   extraOfficeCount,
+  isStripeCustomerId,
   LIVE_SUBSCRIPTION_STATUSES,
   missingPriceEnv,
   normalizeInterval,
@@ -182,7 +184,7 @@ export async function ensureStripeCustomer({
   email: string | null;
   existingCustomerId: string | null;
 }): Promise<string> {
-  if (existingCustomerId) return existingCustomerId;
+  if (isStripeCustomerId(existingCustomerId)) return existingCustomerId.trim();
 
   const stripe = getStripe();
   const customer = await stripe.customers.create({
@@ -424,10 +426,21 @@ export async function confirmAgencyCheckout(context: BillingContext, sessionId: 
   return subscription.status;
 }
 
-export async function createPortalSession(context: BillingContext, returnUrl: string): Promise<string | null> {
-  if (!context.stripeCustomerId) return null;
-  const session = await getStripe().billingPortal.sessions.create({ customer: context.stripeCustomerId, return_url: returnUrl });
-  return session.url;
+export type PortalSessionResult =
+  | { ok: true; url: string }
+  | { ok: false; status: 400; code: "BILLING_EXEMPT" | "NO_STRIPE_CUSTOMER"; error: string };
+
+/** Customer Portal for the caller's agency. Never calls Stripe without a real cus_ id (400 instead). */
+export async function createPortalSession(context: BillingContext, returnUrl: string): Promise<PortalSessionResult> {
+  const cta = billingCta({ cohort_tier: context.cohortTier, stripe_customer_id: context.stripeCustomerId });
+  if (cta === "exempt") {
+    return { ok: false, status: 400, code: "BILLING_EXEMPT", error: "Your plan is managed by Centravity. Contact support for any billing changes." };
+  }
+  if (!isStripeCustomerId(context.stripeCustomerId)) {
+    return { ok: false, status: 400, code: "NO_STRIPE_CUSTOMER", error: "No billing account yet. Use Set Up Billing to start your subscription." };
+  }
+  const session = await getStripe().billingPortal.sessions.create({ customer: context.stripeCustomerId.trim(), return_url: returnUrl });
+  return { ok: true, url: session.url };
 }
 
 export { getStripe };

@@ -28,6 +28,11 @@ export interface CheckoutRequestBody {
 
 export type SimpleResult = { success: true; url?: string; status?: string | null } | { success: false; error: string };
 
+/** Customer Portal answer. A 400 code means the agency has no portal (exempt plan, or no Stripe customer yet). */
+export type PortalResult =
+  | { success: true; url: string }
+  | { success: false; error: string; code?: "BILLING_EXEMPT" | "NO_STRIPE_CUSTOMER"; status?: number };
+
 export interface BillingDiagnostics {
   stripeSecretKey: boolean;
   webhookSecret: boolean;

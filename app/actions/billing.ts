@@ -11,7 +11,7 @@ import {
 import { appOrigins, publicError, sameOriginUrl } from "./actionSafety";
 import { billingEnvDiagnostics } from "../../utils/billingPlans";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../utils/supabaseEnv";
-import type { BillingDiagnostics, CheckoutRequestBody, CheckoutResult, SimpleResult } from "./billing.types";
+import type { BillingDiagnostics, CheckoutRequestBody, CheckoutResult, PortalResult, SimpleResult } from "./billing.types";
 
 // Called from the dashboard's Settings/Billing UI and the subscription gate when an owner starts their trial or
 // subscribes. Never touches the Stripe secret key from the client — this Server Action is the only thing that
@@ -38,16 +38,16 @@ export async function confirmCheckoutSession(payload: { accessToken: string; ses
   }
 }
 
-/** Stripe Customer Portal (update card, switch interval, cancel, invoices). Owner only. */
-export async function createBillingPortalSession(payload: { accessToken: string; returnUrl?: string }): Promise<SimpleResult> {
+/** Stripe Customer Portal (update card, switch interval, cancel, invoices). Owner only; 400 without a cus_ id. */
+export async function createBillingPortalSession(payload: { accessToken: string; returnUrl?: string }): Promise<PortalResult> {
   try {
     const context = await resolveBillingContext(payload.accessToken);
     if (!context.ok) return { success: false, error: context.error };
     const fallback = resolveDefaultRedirectUrls()?.cancelUrl.replace("?checkout=cancelled", "");
     const returnUrl = sameOriginUrl(payload.returnUrl, appOrigins(), fallback);
     if (!returnUrl) return { success: false, error: "Missing return URL and NEXT_PUBLIC_APP_URL is not configured." };
-    const url = await createPortalSession(context, returnUrl);
-    return url ? { success: true, url } : { success: false, error: "No billing account yet. Start your subscription first." };
+    const portal = await createPortalSession(context, returnUrl);
+    return portal.ok ? { success: true, url: portal.url } : { success: false, error: portal.error, code: portal.code, status: portal.status };
   } catch (err: unknown) {
     return { success: false, error: publicError("billing", err, "Couldn't open billing management. Please try again or contact support.") };
   }
