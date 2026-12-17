@@ -22,6 +22,13 @@ export const STATUS_FILL: Record<GoalStatus, string> = {
   behind: "bg-red-500",
 };
 
+export const STATUS_STROKE: Record<GoalStatus, string> = {
+  achieved: "stroke-emerald-500",
+  on_track: "stroke-emerald-500",
+  at_risk: "stroke-amber-500",
+  behind: "stroke-red-500",
+};
+
 export const NEUTRAL_PILL = "bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300";
 export const BONUS_PILL = "bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300";
 
@@ -45,6 +52,18 @@ export function BenchmarkTick({ pct, title }: { pct: number; title: string }) {
       title={title}
       aria-hidden
     />
+  );
+}
+
+export function CardHeader({ icon, title, children }: { icon: React.ReactNode; title: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        {icon}
+        <h3 className={CARD_TITLE}>{title}</h3>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -77,14 +96,14 @@ export function goalGapCopy(bar: GoalBar, workdays: number): string {
 export function GoalRow({ bar, workdays, benchmark, sub }: { bar: GoalBar; workdays: number; benchmark: string; sub?: string }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-baseline gap-2 min-w-0">
-          <span className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate">{bar.label}</span>
-          <span className={`text-xs font-semibold tabular-nums ${MUTED}`}>
+          <span className="text-sm font-bold text-gray-900 dark:text-slate-100 whitespace-nowrap">{bar.label}</span>
+          <span className={`text-xs font-semibold tabular-nums truncate ${MUTED}`}>
             {formatGoalValue(bar.unit, bar.current)} of {formatGoalValue(bar.unit, bar.target)} • {Math.round(bar.pct)}%
           </span>
         </div>
-        <StatusPill status={bar.status} />
+        <StatusPill status={bar.status} className="shrink-0" />
       </div>
       <PaceBar bar={bar} benchmark={benchmark} />
       <div className={`flex flex-wrap justify-between gap-x-3 text-[11px] font-semibold ${MUTED}`}>

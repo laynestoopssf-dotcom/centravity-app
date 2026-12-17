@@ -1,24 +1,23 @@
 "use client";
 
 import React from "react";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Rocket, Swords, Target } from "lucide-react";
 import { formatGateCopy, formatGoalValue, formatMoney, type CommissionGate, type FocusSummary, type GoalBar } from "../../utils/gameplanMath";
-import { CARD, CARD_TITLE, EYEBROW, MUTED, goalGapCopy } from "./gameplanUi";
+import { CARD, CardHeader, EYEBROW, MUTED, goalGapCopy } from "./gameplanUi";
 
-function Step({ n, title, tone, children }: { n: string; title: string; tone: string; children: React.ReactNode }) {
+const TILE = "rounded-2xl border p-4 flex flex-col gap-2";
+const HEAD = "text-sm font-bold text-gray-900 dark:text-slate-100";
+
+function Tile({ icon, title, tone, surface, children }: { icon: React.ReactNode; title: string; tone: string; surface: string; children: React.ReactNode }) {
   return (
-    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
-      <span className={`shrink-0 w-9 text-2xl font-black tabular-nums leading-none ${tone}`}>{n}</span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className={`${EYEBROW} ${tone}`}>{title}</p>
-        {children}
-      </div>
-    </li>
+    <div className={`${TILE} ${surface}`}>
+      <p className={`flex items-center gap-1.5 ${EYEBROW} ${tone}`}>
+        {icon} {title}
+      </p>
+      {children}
+    </div>
   );
 }
-
-const HEAD = "text-sm font-bold text-gray-900 dark:text-slate-100";
-const DETAIL = `text-xs font-semibold ${MUTED}`;
 
 export default function TodaysPlaybook({
   summary,
@@ -43,50 +42,56 @@ export default function TodaysPlaybook({
   onSpar: () => void;
 }) {
   const hasGoals = summary.total > 0;
+  const indigo = "text-indigo-700 dark:text-indigo-300";
+  const amber = "text-amber-700 dark:text-amber-300";
+  const emerald = "text-emerald-700 dark:text-emerald-300";
   return (
     <section aria-label="Today's Playbook" className={`${CARD} p-5 space-y-4`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <ClipboardList size={16} className="text-emerald-600 dark:text-emerald-400" aria-hidden />
-          <h3 className={CARD_TITLE}>Today&apos;s Playbook</h3>
-        </div>
+      <CardHeader icon={<ClipboardList size={16} className="text-emerald-600 dark:text-emerald-400" aria-hidden />} title="Today's Playbook">
         <p className={`text-xs font-semibold ${MUTED}`}>{hasGoals ? `${summary.onTrack} of ${summary.total} paced targets on track` : "No paced targets set yet"}</p>
-      </div>
+      </CardHeader>
 
-      <ol className="divide-y divide-gray-200 dark:divide-slate-800">
-        <Step n="01" title={gate?.kind === "unlock" ? "Commission Unlock" : "Tier Unlock"} tone="text-indigo-700 dark:text-indigo-300">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Tile icon={<Rocket size={13} aria-hidden />} title="Next Tier" tone={indigo} surface="border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10">
           {gateHidden ? (
-            <p className={DETAIL}>Commission tiers are private to this producer.</p>
+            <p className={`text-sm font-semibold ${indigo}`}>Commission tiers are private to this producer.</p>
           ) : gate ? (
             <>
               <p className={HEAD}>{formatGateCopy(gate, possessive)}</p>
-              <p className={DETAIL}>{gate.upside > 0 ? `+${formatMoney(gate.upside)} upside on this month's issued book` : gate.label}</p>
+              <p className={`text-xs font-semibold ${indigo}`}>{gate.upside > 0 ? `+${formatMoney(gate.upside)} upside on this month's issued book` : gate.label}</p>
             </>
           ) : (
             <p className={HEAD}>Every commission gate is unlocked this month — keep stacking issued business.</p>
           )}
-        </Step>
+        </Tile>
 
-        <Step n="02" title="Daily Pace Recovery" tone="text-amber-700 dark:text-amber-300">
+        <Tile icon={<Target size={13} aria-hidden />} title="Daily Pace Recovery" tone={amber} surface="border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10">
           {catchUp ? (
             <>
               <p className={HEAD}>{catchUp.goal.label}</p>
-              <p className={DETAIL}>{goalGapCopy(catchUp.goal, catchUp.workdays)}</p>
+              <p className={`text-xs font-semibold ${amber}`}>{goalGapCopy(catchUp.goal, catchUp.workdays)}</p>
             </>
           ) : !hasGoals ? (
             <>
               <p className={HEAD}>No targets to pace yet</p>
-              <p className={DETAIL}>Targets set in Customize Targets show up here with per-workday recovery math.</p>
+              <p className={`text-xs font-semibold ${amber}`}>Targets set in Customize Targets show up here with per-workday recovery math.</p>
             </>
           ) : (
             <>
               <p className={HEAD}>Every paced target is at or above its benchmark</p>
-              <p className={DETAIL}>{workdays > 0 ? "Hold today's cadence to stay ahead of the benchmark." : "The month is closed — review it and set next month's targets."}</p>
+              <p className={`text-xs font-semibold ${amber}`}>
+                {workdays > 0 ? "Hold today's cadence to stay ahead of the benchmark." : "The month is closed — review it and set next month's targets."}
+              </p>
             </>
           )}
-        </Step>
+        </Tile>
 
-        <Step n="03" title={conversion.lagging ? "Quote-to-Bind" : "Closest Target"} tone="text-emerald-700 dark:text-emerald-300">
+        <Tile
+          icon={<Swords size={13} aria-hidden />}
+          title={conversion.lagging ? "Quote-to-Bind" : "Closest Target"}
+          tone={emerald}
+          surface="border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10"
+        >
           {conversion.lagging && conversion.rate !== null ? (
             <p className={HEAD}>{Math.round(conversion.rate * 100)}% of quotes are binding this month — sharpen the close.</p>
           ) : win ? (
@@ -99,12 +104,12 @@ export default function TodaysPlaybook({
           <button
             type="button"
             onClick={onSpar}
-            className="mt-1 inline-flex rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+            className="mt-auto self-start rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900"
           >
-            Launch 2-Min AI Spar →
+            Run 2-Min AI Spar →
           </button>
-        </Step>
-      </ol>
+        </Tile>
+      </div>
     </section>
   );
 }

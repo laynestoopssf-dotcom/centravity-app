@@ -352,7 +352,7 @@ ok(/public_demo_viewer_no_update/.test(demoMig), "the database also rejects demo
 console.log("\n[9] Formatting & OBA-clean labels");
 eq([gp.formatMoney(1850), gp.formatMoney(-12.4), gp.formatCompactMoney(2400), gp.formatCompactMoney(1250000), gp.formatCompactMoney(850)], ["$1,850", "-$12", "$2.4K", "$1.3M", "$850"], "money formats");
 eq(gp.formatGoalValue("count", 2.25), "2.3", "fractional counts render with one decimal");
-const GAMEPLAN_UI = ["GameplanTab", "KpiRibbon", "ActivityFunnel", "ProductLinePacing", "TodaysPlaybook", "FloorStandings", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"];
+const GAMEPLAN_UI = ["GameplanTab", "CompPotentialCard", "PaceCard", "TodaysPlaybook", "ProductLinePacing", "OfficeContribution", "FloorStandings", "GameplanSwitcher", "CustomizeTargetsModal", "gameplanUi"];
 const ui = GAMEPLAN_UI.map((f) => src(`components/gameplan/${f}.tsx`)).join("\n");
 ok(!/clock[- ]?in|time ?clock/i.test(ui), "no time-clock / clock-in widgets");
 ok(/lineLabel\(/.test(tab) && /\[\.\.\.GAMEPLAN_LINES\]/.test(tab), "Product Line Pacing always paces the five parent lines (GAMEPLAN_LINES), labeled through lineLabel");
@@ -556,12 +556,26 @@ const fsTie = gp.buildFloorStandings({ leaderboard: gp.buildPackLeaderboard({ ..
 eq([fsTie.rows[0].gap, fsTie.rows[1].gap, fsTie.rows[2].gap, fsTie.totalApps, fsTie.rows[0].itemShare], ["Tied for #1", "Tied for #1", null, 0, 0], "ties read Tied for #1; zero production has no gap and no divide-by-zero share");
 ok(/buildFloorStandings\(\{ leaderboard, production: officeProduction \}\)/.test(tab), "Floor Standings is built from the privacy-filtered Pack Leaderboard");
 
-const NEW_COPY = ["Producer Desk Preview", "Workday Pace Index", "Issued Pay MTD", "90-Day Pending Hopper", "Uncaptured Tier Bonus", "Comp &amp; Tier Potential", "Recent Policy Activity", "Activity-to-Bind Funnel", "Product Line Pacing", "Today&apos;s Playbook", "paced targets on track", "Floor Standings &amp; Office Share", "Launch 2-Min AI Spar →"];
-eq(NEW_COPY.filter((c) => !ui.includes(c)), [], "Executive Cockpit copy present");
-const OLD_COPY = [/See what each producer sees/, /Should be [^"]*by now/, /Today(&apos;|')s Pace/, /Commission Voucher/i, /Left on the Table/, /What Changed/, /Your Focus Today/, /need a push/, /close to achieving/];
+const NEW_COPY = ["Producer Desk Preview", "Issued Pay MTD", "90-Day Pending Hopper", "Uncaptured Tier Bonus", "Comp & Tier Potential", "Recent Policy Activity", "Activity-to-Bind Funnel", "Product Line Pacing", "Today's Playbook", "paced targets on track", "Next Tier", "Daily Pace Recovery", "Closest Target", "Office Contribution", "By Producer", "By Line", "Floor Standings", "Run 2-Min AI Spar →", "Of Goal"];
+eq(NEW_COPY.filter((c) => !ui.includes(c)), [], "Gameplan v3 copy present");
+const OLD_COPY = [/See what each producer sees/, /Should be [^"]*by now/, /Today(&apos;|')s Pace/, /Commission Voucher/i, /Left on the Table/, /What Changed/, /Your Focus Today/, /need a push/, /close to achieving/, /Workday Pace Index/, /Office Share/, /Launch 2-Min/];
 eq(OLD_COPY.filter((r) => r.test(ui)).map(String), [], "retired copy is gone from components/gameplan/*");
 ok(modal.includes("P&C app target splits 60% Auto / 40% Fire automatically after subtracting Monthly Life target."), "Customize Targets explains the 60/40 split under Monthly Total Apps");
-ok(/<KpiRibbon[\s\S]*xl:grid-cols-\[minmax\(0,58fr\)_minmax\(0,42fr\)\][\s\S]*<ActivityFunnel[\s\S]*<ProductLinePacing[\s\S]*<TodaysPlaybook[\s\S]*<FloorStandings/.test(tab), "layout: KPI ribbon, then a 58/42 workspace (Funnel + Line Pacing | Playbook + Standings)");
+ok(
+  /xl:grid-cols-\[minmax\(0,42fr\)_minmax\(0,58fr\)\][\s\S]*<CompPotentialCard[\s\S]*<PaceCard[\s\S]*<TodaysPlaybook[\s\S]*xl:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][\s\S]*<ProductLinePacing[\s\S]*<OfficeContribution[\s\S]*<FloorStandings/.test(tab),
+  "layout: hero row (Comp & Tier Potential 42 | Pace 58), full-width Today's Playbook, then Line Pacing 55 | Office Contribution + Floor Standings 45"
+);
+const paceSrc = src("components/gameplan/PaceCard.tsx");
+ok(/2 \* Math\.PI \* R/.test(paceSrc) && /rotate\(-90/.test(paceSrc) && !/ A \$\{R\}/.test(paceSrc), "the pace dial is a full 360° ring (no half-circle speedometer arc)");
+ok(/pointAt\(benchmarkPct\)/.test(paceSrc) && /benchmarkLabel\(pace\)/.test(paceSrc), "the Day N Benchmark sits on the ring as a dot and is captioned below it");
+ok(/rows\.map\(\(row\)/.test(paceSrc) && /<GoalRow/.test(paceSrc), "the three funnel bars (benchmark tick, status, per-workday need) share the Pace card");
+const officeSrc = src("components/gameplan/OfficeContribution.tsx");
+ok(!/<circle|Donut/.test(officeSrc) && /data\.slices\.map[\s\S]*width: `\$\{Math\.max\(0, s\.pct\)\}%`/.test(officeSrc), "Office Contribution uses a stacked share bar, not a donut");
+ok(/buildContribution\(\{ \.\.\.args, mode: "producer" \}\)/.test(tab) && /team: roster/.test(tab), "Office Contribution is built from the viewer-filtered roster");
+const standingsSrc = src("components/gameplan/FloorStandings.tsx");
+ok(/r\.isFocus \? "bg-emerald-500"/.test(standingsSrc) && /r\.apps \/ maxApps/.test(standingsSrc) && /standings\.chase/.test(standingsSrc), "Floor Standings: comparison bars (emerald for the viewed producer) with the rank-gap callout");
+const playbookSrc = src("components/gameplan/TodaysPlaybook.tsx");
+ok(/md:grid-cols-3/.test(playbookSrc) && (playbookSrc.match(/<Tile/g) || []).length === 3, "Today's Playbook is a 3-across band");
 ok(/onSpar=\{startSpar\}/.test(tab) && /onStartSpar\(\{ productLine, premiumAmount: avg, notes \}\)/.test(tab), "the AI Spar bridge is preserved");
 
 // ---------------------------------------------------------------------------------------------------

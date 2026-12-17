@@ -8,6 +8,7 @@ import { isVariableUniversalLife } from "../../utils/productLines";
 import { isPublicDemoMode, notifyDemoBlocked, rosterWithViewer, subscribePublicDemoMode } from "../../utils/publicDemoMode";
 import {
   GAMEPLAN_LINES,
+  buildContribution,
   buildFloorStandings,
   buildGameplanCommission,
   buildGameplanGoals,
@@ -43,10 +44,11 @@ import {
 
 type GameplanAgencySettings = AgencyGoalSettings & NonNullable<LeaderboardSettings> & { custom_product_lines?: { name?: string; parent?: string }[] | null };
 import GameplanSwitcher from "./GameplanSwitcher";
-import KpiRibbon from "./KpiRibbon";
-import ActivityFunnel, { type FunnelRow } from "./ActivityFunnel";
-import ProductLinePacing from "./ProductLinePacing";
+import CompPotentialCard from "./CompPotentialCard";
+import PaceCard, { type FunnelRow } from "./PaceCard";
 import TodaysPlaybook from "./TodaysPlaybook";
+import ProductLinePacing from "./ProductLinePacing";
+import OfficeContribution from "./OfficeContribution";
 import FloorStandings from "./FloorStandings";
 import CustomizeTargetsModal from "./CustomizeTargetsModal";
 import { MUTED } from "./gameplanUi";
@@ -245,6 +247,10 @@ export default function GameplanTab({
     [roster, officeProduction, viewerId, profile?.role, subjectId, agencySettings, officeId]
   );
   const standings = useMemo(() => buildFloorStandings({ leaderboard, production: officeProduction }), [leaderboard, officeProduction]);
+  const contribution = useMemo(() => {
+    const args = { team: roster, production: officeProduction, viewer: { id: viewerId, role: profile?.role }, focusId: subjectId ?? "", settings: agencySettings ?? {}, lines };
+    return { byProducer: buildContribution({ ...args, mode: "producer" }), byLine: buildContribution({ ...args, mode: "line" }) };
+  }, [roster, officeProduction, viewerId, profile?.role, subjectId, agencySettings, lines]);
 
   if (!access) return null;
 
@@ -329,33 +335,27 @@ export default function GameplanTab({
         </div>
       ) : (
         <>
-          <KpiRibbon
-            overall={overall}
-            pace={pace}
-            commission={commission}
-            loading={!sd}
-            restricted={!showCommission}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] gap-6 items-stretch">
+            <CompPotentialCard commission={commission} loading={!sd} restricted={!showCommission} possessive={possessive} monthLabel={monthLabel} />
+            <PaceCard overall={overall} rows={funnelRows} pace={pace} conversion={conversion} subjectLabel={subjectLabel} />
+          </div>
+
+          <TodaysPlaybook
+            summary={summary}
+            gate={commission?.gate ?? null}
+            gateHidden={!showCommission || !commission}
+            catchUp={catchUp}
+            win={win}
+            conversion={conversion}
             possessive={possessive}
-            monthLabel={monthLabel}
+            workdays={pace.catchUpWorkdays}
+            onSpar={startSpar}
           />
 
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-6 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-6 items-start">
+            <ProductLinePacing rows={lineRows} pace={pace} />
             <div className="space-y-6 min-w-0">
-              <ActivityFunnel rows={funnelRows} pace={pace} conversion={conversion} />
-              <ProductLinePacing rows={lineRows} pace={pace} />
-            </div>
-            <div className="space-y-6 min-w-0">
-              <TodaysPlaybook
-                summary={summary}
-                gate={commission?.gate ?? null}
-                gateHidden={!showCommission || !commission}
-                catchUp={catchUp}
-                win={win}
-                conversion={conversion}
-                possessive={possessive}
-                workdays={pace.catchUpWorkdays}
-                onSpar={startSpar}
-              />
+              <OfficeContribution byProducer={contribution.byProducer} byLine={contribution.byLine} stealth={leaderboard.stealth} officeLabel={officeLabel} />
               <FloorStandings standings={standings} officeLabel={officeLabel} />
             </div>
           </div>

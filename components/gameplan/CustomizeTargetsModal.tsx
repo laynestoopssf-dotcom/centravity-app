@@ -11,7 +11,7 @@ const FIELD =
 
 const ROWS: { key: keyof TargetDraft; label: string; hint: string; step: number }[] = [
   { key: "monthlyApps", label: "Monthly Total Apps", hint: "P&C app target splits 60% Auto / 40% Fire automatically after subtracting Monthly Life target.", step: 1 },
-  { key: "monthlyPremium", label: "Monthly bound premium ($)", hint: "Drives the Workday Pace Index with Total Apps", step: 100 },
+  { key: "monthlyPremium", label: "Monthly bound premium ($)", hint: "Drives the Pace ring with Total Apps", step: 100 },
   { key: "dailyTouches", label: "Daily outbound activities", hint: "Calls + texts per workday", step: 1 },
   { key: "dailyQuotes", label: "Daily quotes", hint: "Quotes per workday", step: 1 },
   { key: "annualLifeApps", label: "Annual Life items", hint: "Monthly Life quota = annual ÷ 12", step: 1 },
