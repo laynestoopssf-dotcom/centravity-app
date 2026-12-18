@@ -1183,7 +1183,7 @@ export function compPlanFetchScope(input: { canViewTeamComm: boolean; compPlanId
 }
 
 const DASHBOARD_TAB_IDS: readonly DashboardTabId[] = [
-  "dashboard", "gameplan", "agent", "ips", "performance", "commission", "weekly", "agency", "life", "ledger", "reports", "coaching", "settings", "feedback", "training", "profile",
+  "dashboard", "gameplan", "agent", "ips", "performance", "commission", "weekly", "agency", "life", "ledger", "reports", "coaching", "settings", "feedback", "whatsnew", "training", "profile",
 ];
 
 export function isDashboardTabId(v: unknown): v is DashboardTabId {

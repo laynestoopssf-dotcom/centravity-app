@@ -62,11 +62,14 @@ export function notifyDemoBlocked(): void {
 // ensure_my_agency_encryption_key) and must keep working.
 const MUTATING_RPCS = new Set([
   "deploy_annual_business_plan",
+  "dismiss_platform_update_spotlights",
   "ips_create_account",
   "ips_set_account_status",
   "ips_set_monthly_contribution",
+  "mark_platform_updates_read",
   "register_agency_owner",
   "register_agency_producer",
+  "set_platform_update_helpful",
   "set_profile_iar_authorized",
   "set_profile_registered_rep",
   "force_profile_setup",

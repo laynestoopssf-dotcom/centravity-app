@@ -39,7 +39,7 @@ import GameplanTab from '../../components/gameplan/GameplanTab';
 import { compPlanFetchScope } from '../../utils/gameplanMath';
 import {
   AgentDashboardTab, MyPerformanceTab, CommissionTab, IpsProductionTab, WeeklyRankTab, AgencyOverviewTab, LifeTab, LedgerTab,
-  ReportsTab, CoachingTab, SettingsTab, FeedbackTab, TrainingTab, MyProfileTab,
+  ReportsTab, CoachingTab, SettingsTab, FeedbackTab, TrainingTab, WhatsNewTab, MyProfileTab,
   LogActivityModal, BindCommissionPopup, PivotModal, AskForReviewModal, ScheduledIpsApptModal, warmDashboardChunks,
 } from '../../components/dashboard/lazyDashboard';
 import { useDashboardTab } from '../../components/dashboard/DashboardShellContext';
@@ -4292,6 +4292,7 @@ export default function Home() {
         )}
         {activeTab === 'training' && !isBookkeeper && <TrainingTab profile={profile} />}
         {activeTab === 'feedback' && !isBookkeeper && <FeedbackTab profile={profile} showToast={showToast} />}
+        {activeTab === 'whatsnew' && !isBookkeeper && <WhatsNewTab showToast={showToast} />}
         {activeTab === 'profile' && profile && (
           <MyProfileTab
             profile={profile}

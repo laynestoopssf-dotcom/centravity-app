@@ -45,6 +45,7 @@ export type DashboardTabId =
   | "coaching"
   | "settings"
   | "feedback"
+  | "whatsnew"
   | "training"
   | "profile";
 

@@ -16,6 +16,9 @@ import DemoModeBanner from "../../components/dashboard/DemoModeBanner";
 import { requestSettingsSection, requestAnnualPlanYear } from "../../utils/settingsDeepLink";
 import { billingGate, type AgencyBetaFields, type BillingGate } from "../../utils/billing";
 import { confirmCheckoutSession } from "../actions/billing";
+import { isPublicDemoUser } from "../../utils/publicDemoMode";
+import { canViewWhatsNew } from "../../utils/platformUpdates";
+import { WhatsNewProvider } from "../../components/whatsnew/WhatsNewContext";
 
 // =============================================================================
 // Persistent App Shell for everything under /dashboard.
@@ -62,11 +65,16 @@ const emptyPermissions: DashboardSidebarPermissions = {
   isBookkeeper: false,
   canViewIps: false,
   gameplan: null,
+  canViewWhatsNew: false,
 };
 
 interface ShellData {
   user: DashboardShellUser;
   permissions: DashboardSidebarPermissions;
+  userId: string;
+  // Centravity staff (is_godmode_admin): authors What's New posts.
+  isStaff: boolean;
+  demoUser: boolean;
   // profiles.role / agency_id of the signed-in user, straight from loadShellData()'s profiles read.
   // Used by <AnnualPlanBanner> to decide (owner/admin only) whether to render at all.
   role: string | null;
@@ -200,6 +208,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // to the default).
     const canViewTeamComm = roleConfig?.permissions?.view_team_comm ?? (isOwnerOrManager || isBookkeeper);
     const canManageSettings = canManageAgencySettings(profileRow, agencyRow);
+    const { data: staffFlag } = await supabase.rpc("is_godmode_admin");
+    const isStaff = staffFlag === true;
 
     const permissions: DashboardSidebarPermissions = {
       canViewAgencyDash,
@@ -216,6 +226,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       isBookkeeper,
       canViewIps: ipsUnlocked && canAccessIps({ role: profileRow.role, is_registered_rep: isRegisteredRep }),
       gameplan: gameplanAccess(profileRow.role),
+      canViewWhatsNew: !isBookkeeper && canViewWhatsNew(profileRow.role, isStaff),
     };
 
     // Owners land on their Agent Dashboard master command center by default;
@@ -231,6 +242,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     setShellData({
+      userId: user.id,
+      isStaff,
+      demoUser: isPublicDemoUser(user),
       role: (profileRow.role as string | null) ?? null,
       agencyId: (profileRow.agency_id as string | null) ?? null,
       user: {
@@ -354,6 +368,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => subscription.unsubscribe();
   }, []);
 
+  const shellPermissions = shellData?.permissions;
+  const canOpenTab = React.useCallback(
+    (tab: DashboardTabId) => !!shellPermissions && isTabAllowed(tab, shellPermissions),
+    [shellPermissions]
+  );
+
   const contextValue = useMemo(
     () => ({ activeTab, setActiveTab, refreshShellUser: loadShellData }),
     [activeTab, loadShellData]
@@ -409,6 +429,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const shell = isShellRoute ? shellData : null;
   return (
     <DashboardShellContext.Provider value={contextValue}>
+      <WhatsNewProvider
+        enabled={!!shell?.permissions.canViewWhatsNew}
+        isStaff={!!shell?.isStaff}
+        demoUser={!!shell?.demoUser}
+        userId={shell?.userId ?? null}
+        canOpenTab={canOpenTab}
+      >
       <div className={shell ? "min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col md:flex-row" : "contents"}>
         {shell && <DashboardSidebar permissions={shell.permissions || emptyPermissions} />}
         <div className={shell ? "flex-1 flex flex-col min-w-0" : "contents"}>
@@ -431,6 +458,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className={shell ? "flex-1" : "contents"}>{children}</div>
         </div>
       </div>
+      </WhatsNewProvider>
       {showAiChat && <AiSupportChat />}
     </DashboardShellContext.Provider>
   );

@@ -16,6 +16,7 @@ import {
   HeartPulse,
   Crosshair,
   MessageSquare,
+  Megaphone,
   LifeBuoy,
   Crown,
   UserCircle,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { useDashboardTab, type DashboardTabId } from "./DashboardShellContext";
 import type { GameplanAccess } from "../../utils/gameplanMath";
+import { useWhatsNew } from "../whatsnew/WhatsNewContext";
 
 export interface DashboardSidebarPermissions {
   canViewAgencyDash: boolean;
@@ -51,6 +53,8 @@ export interface DashboardSidebarPermissions {
   // utils/gameplanMath.ts gameplanAccess: "self" (producer: "My Gameplan", pinned first), "switcher"
   // (owner/admin/manager: "Gameplan" with the producer switcher), null (no tab).
   gameplan: GameplanAccess;
+  // utils/platformUpdates.ts canViewWhatsNew: literal owner/admin/manager or Centravity staff.
+  canViewWhatsNew: boolean;
 }
 
 /** Whether a `?tab=` deep link may land on this tab - the same gates the nav below applies. */
@@ -65,6 +69,7 @@ export function isTabAllowed(tab: DashboardTabId, p: DashboardSidebarPermissions
     case "life": return p.canViewLifeModule;
     case "reports": return p.canViewReports;
     case "settings": return p.canManageSettings;
+    case "whatsnew": return p.canViewWhatsNew;
     default: return true;
   }
 }
@@ -121,7 +126,9 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
     isBookkeeper,
     canViewIps,
     gameplan,
+    canViewWhatsNew,
   } = permissions;
+  const whatsNewUnread = useWhatsNew()?.unread ?? 0;
 
   const primaryItems: NavItem[] = [
     // Producers' daily landing tab, pinned first.
@@ -271,6 +278,21 @@ export default function DashboardSidebar({ permissions }: { permissions: Dashboa
             }`}
           >
             <MessageSquare size={18} /> Community Board
+          </button>
+        )}
+        {canViewWhatsNew && (
+          <button
+            onClick={() => goToTab("whatsnew")}
+            className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
+              isOnTabbedShell && activeTab === "whatsnew" ? "bg-emerald-500/15 text-emerald-300" : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+            }`}
+          >
+            <Megaphone size={18} /> What&apos;s New
+            {whatsNewUnread > 0 && (
+              <span className="ml-auto min-w-[1.25rem] rounded-full bg-emerald-500 px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white" aria-label={`${whatsNewUnread} unread`}>
+                {whatsNewUnread > 9 ? "9+" : whatsNewUnread}
+              </span>
+            )}
           </button>
         )}
         {/* Role-based video academies (Manager/Owner vs Producer) - see components/TrainingTab.tsx. */}

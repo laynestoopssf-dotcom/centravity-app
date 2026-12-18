@@ -37,6 +37,7 @@ export const CoachingTab = dynamic(() => import("../CoachingTab"), { loading: Ta
 export const SettingsTab = dynamic(() => import("../SettingsTab"), { loading: TabSkeleton });
 export const FeedbackTab = dynamic(() => import("../FeedbackTab"), { loading: TabSkeleton });
 export const TrainingTab = dynamic(() => import("../TrainingTab"), { loading: TabSkeleton });
+export const WhatsNewTab = dynamic(() => import("../whatsnew/WhatsNewTab"), { loading: TabSkeleton });
 export const MyProfileTab = dynamic(() => import("../MyProfileTab"), { loading: TabSkeleton });
 
 export const LogActivityModal = dynamic(() => import("./LogActivityModal"), { loading: NoFallback });
@@ -63,6 +64,7 @@ const WARM_ORDER: (() => Promise<unknown>)[] = [
   () => import("../SettingsTab"),
   () => import("../TrainingTab"),
   () => import("../FeedbackTab"),
+  () => import("../whatsnew/WhatsNewTab"),
   () => import("../MyProfileTab"),
   () => import("../AgentDashboardTab"),
 ];
