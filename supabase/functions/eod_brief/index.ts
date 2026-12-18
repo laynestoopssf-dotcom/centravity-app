@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { summarizeEodDay, hasEodActivity, renderEodHtml, renderEodText } from "./brief.ts";
+import { summarizeEodDay, hasEodActivity, renderEodHtml, renderEodText, eodSkipReason } from "./brief.ts";
 
 serve(async (req) => {
   // Logged unconditionally, before anything else can throw, specifically so a real invocation
@@ -63,6 +63,9 @@ serve(async (req) => {
     // The public demo viewer never appears in per-producer breakdowns (it can't write, but stay explicit).
     const { data: demoViewers } = await supabase.from('public_demo_viewers').select('user_id');
     const demoViewerIds = (demoViewers || []).map((v: { user_id: string }) => v.user_id);
+    const { data: demoAgencies, error: demoAgenciesErr } = await supabase.from('demo_agency_registry').select('agency_id');
+    if (demoAgenciesErr) throw demoAgenciesErr;
+    const demoAgencyIds = (demoAgencies || []).map((d: { agency_id: string }) => d.agency_id);
 
     // Scoped to bound/issued only (the only statuses this function ever reads below), so every
     // matching row is guaranteed a `bound_at` (set once, the moment status first became bound;
@@ -115,10 +118,22 @@ serve(async (req) => {
         // the one agency a manual debug-test call is forcing through, per the override above)
         if (!isDebugTarget && localHour !== targetHour) continue; 
 
+        // Demo agencies and reserved recipient domains (*.invalid) only ever bounce - skip them, even for a debug run.
+        const demoSkip = eodSkipReason({ agencyId: owner.agency_id, demoAgencyIds });
+        if (demoSkip) {
+          results.push({ agency: owner.agency_id, status: `skipped_${demoSkip}` });
+          continue;
+        }
+
         // B. Grab this owner's email
         const { data: authData, error: authError } = await supabase.auth.admin.getUserById(owner.id);
         if (authError || !authData.user?.email) continue; 
         const targetEmail = authData.user.email;
+        const recipientSkip = eodSkipReason({ agencyId: owner.agency_id, email: targetEmail, demoAgencyIds });
+        if (recipientSkip) {
+          results.push({ agency: owner.agency_id, status: `skipped_${recipientSkip}` });
+          continue;
+        }
 
         // C. What is "Today" in their local timezone? (e.g. "7/15/2026")
         const dateFormatter = new Intl.DateTimeFormat('en-US', { timeZone: agencyTimezone, year: 'numeric', month: 'numeric', day: 'numeric' });

@@ -75,6 +75,32 @@ export function summarizeEodDay({
   return { totalTouches, totalQuotes, totalBoundApps, totalPremium, totalReviewAsks, reviewAsksByProducer };
 }
 
+// RFC 2606 / 6761 reserved TLDs never resolve, so a send there always bounces.
+const UNDELIVERABLE_TLDS = new Set(["invalid", "test", "example", "localhost"]);
+
+export type EodSkipReason = "demo_agency" | "undeliverable_recipient";
+
+/**
+ * Demo agencies (demo_agency_registry) and owners on a reserved domain such as `*.invalid` get no email:
+ * every such send bounces and costs Resend sender reputation. Pass `email` once it is known.
+ */
+export function eodSkipReason({
+  agencyId,
+  email,
+  demoAgencyIds,
+}: {
+  agencyId: string;
+  email?: string | null;
+  demoAgencyIds: readonly string[];
+}): EodSkipReason | null {
+  if (demoAgencyIds.includes(agencyId)) return "demo_agency";
+  if (email === undefined) return null;
+  const domain = (email || "").trim().toLowerCase().replace(/\.$/, "").split("@")[1] || "";
+  const tld = domain.split(".").pop() || "";
+  if (!domain || UNDELIVERABLE_TLDS.has(tld)) return "undeliverable_recipient";
+  return null;
+}
+
 /** An agency that did nothing today gets no email. */
 export function hasEodActivity(s: EodSummary): boolean {
   return s.totalTouches > 0 || s.totalQuotes > 0 || s.totalBoundApps > 0 || s.totalReviewAsks > 0;

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../../utils/supabase";
-import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
+import { isOwnerLevelRole, isManagerLevelRole, canAccessIps, canManageAgencySettings } from "../../utils/roles";
 import { resolveIpsLicensing } from "../../utils/ipsCommissionMath";
 import { DashboardShellContext, type DashboardTabId } from "../../components/dashboard/DashboardShellContext";
 import DashboardSidebar, { isTabAllowed, type DashboardSidebarPermissions } from "../../components/dashboard/DashboardSidebar";
@@ -191,7 +191,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       (r) => r.id === profileRow.role
     );
     const isOwnerOrManager = isManagerLevelRole(profileRow.role);
-    const isOwnerLevel = isOwnerLevelRole(profileRow.role);
     const isBookkeeper = profileRow.role === "bookkeeper";
     const canViewAgencyDash = roleConfig?.permissions?.view_agency_dash ?? isOwnerOrManager;
     // Bookkeeper needs the Agency Payroll view (Commission tab) even though
@@ -200,7 +199,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // 'bookkeeper' role (so roleConfig is undefined and this falls through
     // to the default).
     const canViewTeamComm = roleConfig?.permissions?.view_team_comm ?? (isOwnerOrManager || isBookkeeper);
-    const canManageSettings = roleConfig?.permissions?.manage_settings ?? isOwnerLevel;
+    const canManageSettings = canManageAgencySettings(profileRow, agencyRow);
 
     const permissions: DashboardSidebarPermissions = {
       canViewAgencyDash,

@@ -192,6 +192,20 @@ async function getCallerAgencyContext(
   return { agencyId: data.agency_id as string, officeId: (data.office_id as string) || null };
 }
 
+// The YTD / book baseline (Steps 3-4, reused by Manage Historical Data) also honors the agency's "Manage
+// Historical Data" switch - profile_can_edit_historical() in
+// supabase/migrations/20261218010000_align_role_switch_permissions.sql. Fails closed.
+async function callerCanEditHistorical(ownerId: string, agencyId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc("profile_can_edit_historical", { p_profile_id: ownerId, p_agency_id: agencyId });
+  if (error) {
+    console.error("[onboarding] edit_historical check failed", error);
+    return false;
+  }
+  return data === true;
+}
+
+const HISTORICAL_FORBIDDEN = "Manage Historical Data is turned off for your role. Ask the agency owner to enable it in Roles & Permissions.";
+
 // Advances the owner's "resume here next time" pointer — never regresses it,
 // so re-saving an earlier step after already being further along doesn't
 // bounce a returning user backwards. Tolerant of profiles.onboarding_step not
@@ -570,6 +584,9 @@ export async function saveStep3YTD(payload: Step3Payload): Promise<Step3Result> 
       return { success: false, error: "Finish Step 1 (Agency Setup) first." };
     }
     const { agencyId } = context;
+    if (!(await callerCanEditHistorical(auth.ownerId, agencyId))) {
+      return { success: false, error: HISTORICAL_FORBIDDEN };
+    }
 
     const touchedIds: string[] = [];
 
@@ -667,6 +684,9 @@ export async function saveStep4Baseline(payload: Step4Payload): Promise<Step4Res
     const context = await getCallerAgencyContext(auth.ownerId);
     if (!context || !context.officeId) {
       return { success: false, error: "Finish Step 1 (Agency Setup) first." };
+    }
+    if (!(await callerCanEditHistorical(auth.ownerId, context.agencyId))) {
+      return { success: false, error: HISTORICAL_FORBIDDEN };
     }
 
     // Auto/Fire premium + count + retention, and Life/Health premium, all map

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import ProfileAvatar from "../ui/ProfileAvatar";
 import { memberName, type GameplanMember } from "../../utils/gameplanMath";
 import { MUTED } from "./gameplanUi";
+import { rosterRoleSuffix } from "../../utils/roles";
 
 const NAV_BTN =
   "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-emerald-500";
@@ -47,7 +48,7 @@ export default function GameplanSwitcher({
           {members.map((m) => (
             <option key={m.id} value={m.id}>
               {memberName(m)}
-              {m.id === viewerId ? " (You)" : m.role !== "producer" ? " (Owner/Manager)" : ""}
+              {rosterRoleSuffix(m, viewerId)}
             </option>
           ))}
         </select>

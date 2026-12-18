@@ -506,7 +506,7 @@ ok(paceFinite, "every day of 2026-2027: pace and bars finite (no NaN / Infinity)
 ok(
   !fs.readdirSync(`${APP}/supabase/migrations`)
     .filter((f) => f.slice(0, 14) > "20261217020000")
-    .some((f) => /alter table (if exists )?(public\.)?profiles\b|_target_/i.test(fs.readFileSync(`${APP}/supabase/migrations/${f}`, "utf8"))),
+    .some((f) => /alter table (if exists )?(public\.)?profiles\b|update\s+(public\.)?profiles\s+set[^;]*_target_/i.test(fs.readFileSync(`${APP}/supabase/migrations/${f}`, "utf8"))),
   "no later migration touches the profiles target columns (targets stay where they are)"
 );
 

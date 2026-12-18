@@ -9,7 +9,8 @@ import { resolveParentLine, isVariableUniversalLife } from "../../utils/productL
 import { resolveIpsLicensing, type IpsAgencySettings } from "../../utils/ipsCommissionMath";
 import { activeTierLabel, calculateCommission, filterCommissionFeed, makeParentLineResolver, resolveAccelerators, resolveRates, emptyCommissionLineTotals } from "../../utils/commissionMath";
 import { customTargetProgressFrom, enrichCustomTargets, type CustomTargetRow } from "../../utils/customTargets";
-import { isOwnerLevelRole, isManagerLevelRole, canAccessIps } from "../../utils/roles";
+import { isOwnerLevelRole, isManagerLevelRole, canAccessIps, canManageAgencySettings } from "../../utils/roles";
+import { importHistoricalRows } from "../../utils/historicalImport";
 import { parseImportedDate, resolveDateRange, type DateRangeKey } from "../../utils/dateRanges";
 import { generateCoachingInsight as generateCoachingInsightAction } from "../actions/coaching";
 import type { CoachingInsightPayload } from "../actions/coaching.types";
@@ -1803,23 +1804,8 @@ export default function Home() {
          }
       });
 
-      const chunkArray = (arr: any[], size: number) => Array.from({ length: Math.ceil(arr.length / size) }, (v, i) => arr.slice(i * size, i * size + size));
-      
-      if (activitiesToLog.length > 0) {
-        const actChunks = chunkArray(activitiesToLog, 500);
-        for (const chunk of actChunks) {
-          const { error } = await supabase.from('activities').insert(chunk);
-          if (error) throw error;
-        }
-      }
-
-      if (policiesToLog.length > 0) {
-        const polChunks = chunkArray(policiesToLog, 500);
-        for (const chunk of polChunks) {
-          const { error } = await supabase.from('policies').insert(chunk);
-          if (error) throw error;
-        }
-      }
+      await importHistoricalRows('activities', activitiesToLog);
+      await importHistoricalRows('policies', policiesToLog);
 
       showToast(`Successfully scattered & imported data for ${bulkMonth}!`, "success");
       
@@ -2137,23 +2123,8 @@ export default function Home() {
          }
       });
 
-      const chunkArray = (arr: any[], size: number) => Array.from({ length: Math.ceil(arr.length / size) }, (v, i) => arr.slice(i * size, i * size + size));
-      
-      if (activitiesToLog.length > 0) {
-          const actChunks = chunkArray(activitiesToLog, 500);
-          for (const chunk of actChunks) {
-            const { error } = await supabase.from('activities').insert(chunk);
-            if (error) throw error;
-          }
-      }
-
-      if (policiesToLog.length > 0) {
-        const polChunks = chunkArray(policiesToLog, 500);
-        for (const chunk of polChunks) {
-          const { error } = await supabase.from('policies').insert(chunk);
-          if (error) throw error;
-        }
-      }
+      await importHistoricalRows('activities', activitiesToLog);
+      await importHistoricalRows('policies', policiesToLog);
 
       showToast(`Successfully imported ${policiesToLog.length} pure new business policies!`, "success");
       
@@ -2924,7 +2895,7 @@ export default function Home() {
   // and components/CommissionTab.tsx; keep all three in sync.
   const isBookkeeper = profile?.role === 'bookkeeper';
   const canViewTeamComm = userRoleConfig?.permissions?.view_team_comm ?? (isManagerLevelRole(profile?.role) || isBookkeeper);
-  const canManageSettings = userRoleConfig?.permissions?.manage_settings ?? isOwnerLevelRole(profile?.role);
+  const canManageSettings = canManageAgencySettings(profile, agencySettings);
   // Strictly the literal agency owner (no custom_roles override, no 'admin'
   // carve-out) — gates the "Agent Dashboard" tab. See
   // components/AgentDashboardTab.tsx's header comment for why this is

@@ -57,3 +57,51 @@ export function canAccessIps(profile: { role?: string | null; is_registered_rep?
   if (isOwnerLevelRole(profile.role)) return true;
   return profile.is_registered_rep === true && profile.role !== "bookkeeper";
 }
+
+// -----------------------------------------------------------------------------
+// Roles & Permissions switches. Each mirrors a Postgres helper in
+// supabase/migrations/20261218010000_align_role_switch_permissions.sql, which is
+// the real enforcement; keep the two in lockstep.
+// -----------------------------------------------------------------------------
+type RoleProfile = { role?: string | null } | null | undefined;
+type RoleAgency = { custom_roles?: unknown } | null | undefined;
+
+/** The role's explicit switch in agencies.custom_roles, or undefined when unset. */
+export function rolePermission(agency: RoleAgency, role: string | null | undefined, permission: string): boolean | undefined {
+  const roles = Array.isArray(agency?.custom_roles) ? (agency!.custom_roles as { id?: string; permissions?: Record<string, unknown> }[]) : [];
+  const value = roles.find((r) => r?.id === role)?.permissions?.[permission];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+/** user_can_manage_agency_settings(): owner always, bookkeeper never, else the switch (unset = admin only). */
+export function canManageAgencySettings(profile: RoleProfile, agency: RoleAgency): boolean {
+  const role = profile?.role;
+  if (role === "owner") return true;
+  if (!role || role === "bookkeeper") return false;
+  return rolePermission(agency, role, "manage_settings") ?? role === "admin";
+}
+
+/** user_can_edit_historical(): Settings access plus the edit_historical switch (unset = admin/manager). */
+export function canEditHistoricalData(profile: RoleProfile, agency: RoleAgency): boolean {
+  if (!canManageAgencySettings(profile, agency)) return false;
+  const role = profile?.role;
+  if (role === "owner") return true;
+  return rolePermission(agency, role, "edit_historical") ?? (role === "admin" || role === "manager");
+}
+
+/** user_can_manage_comp_plans(): the owner, or an admin holding manage_settings + view_team_comm. */
+export function canManageCompPlans(profile: RoleProfile, agency: RoleAgency): boolean {
+  const role = profile?.role;
+  if (role === "owner") return true;
+  if (role !== "admin") return false;
+  return canManageAgencySettings(profile, agency) && (rolePermission(agency, role, "view_team_comm") ?? true);
+}
+
+const ROLE_TAGS: Record<string, string> = { owner: "Owner", admin: "Admin", manager: "Manager" };
+
+/** Suffix for a roster row in pickers: "(You)" on your own row, else "(Owner)" / "(Admin)" / "(Manager)". */
+export function rosterRoleSuffix(member: { id: string; role?: string | null }, viewerId: string | null | undefined): string {
+  if (member.id === viewerId) return " (You)";
+  const tag = member.role ? ROLE_TAGS[member.role] : undefined;
+  return tag ? ` (${tag})` : "";
+}
